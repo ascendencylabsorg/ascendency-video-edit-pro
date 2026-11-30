@@ -1,0 +1,27 @@
+name: Feature proposal
+description: Suggest an improvement or a new capability
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: adr
+    attributes:
+      label: Scope
+      options:
+        - label: This changes architecture, the EDL format, a public interface or adds a runtime dependency (needs an ADR)
