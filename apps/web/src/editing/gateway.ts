@@ -5,7 +5,7 @@ import { findLook } from "@/colour/looks";
 import { editPlanSchema, planHash, type EditOperation, type EditPlan } from "./operations";
 import type { ElementProtection } from "./protection";
 import { revisionOf } from "./revision";
-import { allTracks, findElement, StagingError, stagePlan } from "./stage";
+import { findElement, StagingError, stagePlan } from "./stage";
 import { EditTransactionCommand } from "./transaction";
 import { validateOperations, validateProtection, type ValidationIssue } from "./validate";
 
@@ -20,7 +20,13 @@ export type ApplyOutcome =
 	| { status: "duplicate"; revisionId: string; message: string }
 	| { status: "invalid" | "stale" | "blocked" | "conflict"; issues: ValidationIssue[] };
 
+/** The visible history of applied plans. */
 const JOURNAL_LIMIT = 500;
+/**
+ * Delivery record used for idempotency, kept separately from the visible journal and much longer. Contract: a
+ * request key is recognised for its project's most recent 10,000 deliveries.
+ */
+const DELIVERED_LIMIT = 10_000;
 
 function percent(value: number | undefined): string {
 	return value === undefined ? "" : ` at ${Math.round(value * 100)}%`;
@@ -48,7 +54,23 @@ export function describeOperation({ operation, element }: { operation: EditOpera
 export class EditGateway {
 	constructor(private readonly editor: EditorCore) {}
 
-	private readonly publish = (tracks: SceneTracks): void => this.editor.timeline.updateTracks(tracks);
+	/** A publisher bound to one scene, so undo and redo always write to the scene the edit was made in. */
+	private publisherFor({ sceneId, allowProtectionChange = false }: { sceneId: string; allowProtectionChange?: boolean }) {
+		return (tracks: SceneTracks): void => {
+			if (this.editor.scenes.getActiveSceneOrNull()?.id === sceneId) {
+				if (allowProtectionChange) this.editor.timeline.updateTracksChangingProtection(tracks);
+				else this.editor.timeline.updateTracks(tracks);
+			} else {
+				this.editor.scenes.updateSceneTracks({ tracks, sceneId, allowProtectionChange });
+			}
+		};
+	}
+
+	private activeSceneId(): string {
+		const scene = this.editor.scenes.getActiveSceneOrNull();
+		if (!scene) throw new Error("No active scene");
+		return scene.id;
+	}
 
 	private tracks(): SceneTracks {
 		const scene = this.editor.scenes.getActiveSceneOrNull();
@@ -112,28 +134,22 @@ export class EditGateway {
 	preview(input: unknown): ValidationOutcome {
 		const outcome = this.validate(input);
 		if (!outcome.ok) return outcome;
-		const beforeById = new Map(allTracks(outcome.before).flatMap((track) => track.elements.map((e) => [e.id, e] as const)));
-		const updates = allTracks(outcome.after).flatMap((track) =>
-			track.elements
-				.filter((element) => beforeById.get(element.id) !== element)
-				.map((element) => ({ trackId: track.id, elementId: element.id, updates: element })),
-		);
-		this.editor.timeline.discardPreview();
-		this.editor.timeline.previewElements({ updates });
+		this.editor.timeline.showProposal({ sceneId: this.activeSceneId(), tracks: outcome.after });
 		return outcome;
 	}
 
 	discardPreview(): void {
-		this.editor.timeline.discardPreview();
+		this.editor.timeline.clearProposal();
 	}
 
 	apply({ plan: input, actor }: { plan: unknown; actor: Actor }): ApplyOutcome {
 		const parsed = editPlanSchema.safeParse(input);
 		if (parsed.success) {
-			const previous = this.journal().find((entry) => entry.idempotencyKey === parsed.data.idempotencyKey);
-			if (previous) {
-				if (previous.planHash === planHash(parsed.data)) {
-					return { status: "duplicate", revisionId: previous.resultRevisionId, message: "This plan was already applied; nothing was changed" };
+			const deliveredHash = this.delivered()[parsed.data.idempotencyKey];
+			if (deliveredHash !== undefined) {
+				if (deliveredHash === planHash(parsed.data)) {
+					const previous = this.journal().find((entry) => entry.idempotencyKey === parsed.data.idempotencyKey);
+					return { status: "duplicate", revisionId: previous?.resultRevisionId ?? this.currentRevision(), message: "This plan was already applied; nothing was changed" };
 				}
 				return { status: "conflict", issues: [{ code: "unknown_target", message: "This request key was already used for a different plan" }] };
 			}
@@ -141,9 +157,18 @@ export class EditGateway {
 		const outcome = this.validate(input);
 		if (!outcome.ok) return { status: outcome.status, issues: outcome.issues };
 
-		this.editor.timeline.discardPreview();
-		this.editor.command.execute({ command: new EditTransactionCommand({ before: outcome.before, after: outcome.after, label: outcome.plan.purpose, publish: this.publish }) });
+		this.editor.timeline.clearProposal();
+		const command = new EditTransactionCommand({
+			before: outcome.before,
+			after: outcome.after,
+			label: outcome.plan.purpose,
+			publish: this.publisherFor({ sceneId: this.activeSceneId() }),
+		});
+		this.editor.command.execute({ command });
 		const resultRevisionId = this.currentRevision();
+		if (resultRevisionId !== revisionOf({ tracks: outcome.after })) {
+			return { status: "blocked", issues: [{ code: "protection_violation", message: "The change was refused when it was published; nothing was applied" }] };
+		}
 		this.recordJournal({
 			idempotencyKey: outcome.plan.idempotencyKey,
 			planHash: outcome.hash,
@@ -177,13 +202,25 @@ export class EditGateway {
 			track.id === target.trackId ? { ...track, elements: track.elements.map((e) => (e.id === element.id ? element : e)) } : track;
 		const after: SceneTracks = { main: swap(before.main), overlay: before.overlay.map(swap), audio: before.audio.map(swap) };
 		const label = protection ? `Protect "${element.name}"` : `Remove protection from "${element.name}"`;
-		this.editor.command.execute({ command: new EditTransactionCommand({ before, after, label, publish: this.publish }) });
+		const command = new EditTransactionCommand({
+			before,
+			after,
+			label,
+			publish: this.publisherFor({ sceneId: this.activeSceneId(), allowProtectionChange: true }),
+		});
+		this.editor.command.execute({ command });
+	}
+
+	private delivered(): Record<string, string> {
+		return this.editor.project.getActiveOrNull()?.editing?.delivered ?? {};
 	}
 
 	private recordJournal(entry: TEditJournalEntry): void {
 		const project = this.editor.project.getActive();
 		const journal = [...(project.editing?.journal ?? []), entry].slice(-JOURNAL_LIMIT);
-		this.editor.project.setActiveProject({ project: { ...project, editing: { ...project.editing, journal } } });
+		const deliveredEntries = Object.entries({ ...this.delivered(), [entry.idempotencyKey]: entry.planHash }).slice(-DELIVERED_LIMIT);
+		const delivered = Object.fromEntries(deliveredEntries);
+		this.editor.project.setActiveProject({ project: { ...project, editing: { ...project.editing, journal, delivered } } });
 		this.editor.save.markDirty({ force: true });
 	}
 }

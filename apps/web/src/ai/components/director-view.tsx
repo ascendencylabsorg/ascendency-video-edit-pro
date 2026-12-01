@@ -46,7 +46,8 @@ export function DirectorView() {
 	const [instruction, setInstruction] = useState("");
 	const [proposal, setProposal] = useState<Proposal | null>(null);
 	const [notice, setNotice] = useState<{ message: string; suggestions: string[] } | null>(null);
-	const [showingProposal, setShowingProposal] = useState(false);
+	// What the viewer actually shows: a manual edit or a scene switch clears the proposal layer.
+	const showingProposal = useEditor((e) => e.timeline.hasProposal());
 	const [working, setWorking] = useState(false);
 
 	const isStale = proposal !== null && context !== null && proposal.plan.baseRevisionId !== context.revisionId;
@@ -54,13 +55,11 @@ export function DirectorView() {
 	const singleSelected = context?.selected.length === 1 ? context.selected[0] : null;
 
 	const showProposal = (plan: EditPlan) => {
-		const outcome = editor.editing.preview(plan);
-		setShowingProposal(outcome.ok);
+		editor.editing.preview(plan);
 	};
 
 	const showOriginal = () => {
 		editor.editing.discardPreview();
-		setShowingProposal(false);
 	};
 
 	const propose = async () => {
@@ -92,7 +91,6 @@ export function DirectorView() {
 	const accept = () => {
 		if (!proposal) return;
 		const outcome = editor.editing.apply({ plan: proposal.plan, actor: { kind: "agent", id: PROVIDER.id } });
-		setShowingProposal(false);
 		if (outcome.status === "applied") {
 			toast.success("Applied. Undo is one step if you change your mind.");
 			setProposal(null);

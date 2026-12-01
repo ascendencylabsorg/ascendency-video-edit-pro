@@ -4,6 +4,8 @@ import type { TProject } from "@/project/types";
 import type { SceneTracks, TextElement, VideoElement } from "@/timeline/types";
 import { mediaTimeFromSeconds } from "@/wasm";
 import { EditGateway } from "@/editing/gateway";
+import { ScenesManager } from "@/core/managers/scenes-manager";
+import { TimelineManager } from "@/core/managers/timeline-manager";
 import { defaultLocksForRole, type ElementProtection } from "@/editing/protection";
 
 const ticks = (seconds: number) => mediaTimeFromSeconds({ seconds });
@@ -67,10 +69,10 @@ export function sampleTracks(): SceneTracks {
 	};
 }
 
-/** A minimal editor: real CommandManager and gateway, in-memory scene, project and save state. */
-export function fakeEditor({ tracks = sampleTracks() }: { tracks?: SceneTracks } = {}) {
+/** Real CommandManager, ScenesManager, TimelineManager and gateway; in-memory project, selection and save state. */
+export function fakeEditor({ tracks = sampleTracks(), otherSceneTracks }: { tracks?: SceneTracks; otherSceneTracks?: SceneTracks } = {}) {
+	const scene = ({ id, sceneTracks }: { id: string; sceneTracks: SceneTracks }) => ({ id, name: id, isMain: id === "scene_1", tracks: sceneTracks, bookmarks: [], createdAt: new Date(), updatedAt: new Date() });
 	const state = {
-		tracks,
 		// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- test double: the gateway reads only these fields
 		project: {
 			metadata: { id: "project_1", name: "Test", duration: 0, createdAt: new Date(), updatedAt: new Date() },
@@ -79,21 +81,13 @@ export function fakeEditor({ tracks = sampleTracks() }: { tracks?: SceneTracks }
 			settings: {},
 			version: 32,
 		} as unknown as TProject,
-		previews: 0,
 		saves: 0,
-	};
-	// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- test double: implements only what CommandManager and EditGateway use
-	const editor = {
-		scenes: { getActiveSceneOrNull: () => ({ tracks: state.tracks }) },
-		timeline: {
-			updateTracks: (next: SceneTracks) => {
-				state.tracks = next;
-			},
-			discardPreview: () => {},
-			previewElements: () => {
-				state.previews += 1;
-			},
+		get tracks(): SceneTracks {
+			return editor.scenes.getActiveScene().tracks;
 		},
+	};
+	// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- test double: implements only what the managers and gateway use
+	const editor = {
 		selection: {
 			getSnapshot: () => ({ selectedElements: [] }),
 			applySelectionPatch: () => ({ selectedElements: [] }),
@@ -111,9 +105,11 @@ export function fakeEditor({ tracks = sampleTracks() }: { tracks?: SceneTracks }
 				state.saves += 1;
 			},
 		},
-	} as unknown as EditorCore & { command: CommandManager; editing: EditGateway };
-	const command = new CommandManager(editor);
-	Object.assign(editor, { command });
+	} as unknown as EditorCore & { command: CommandManager; editing: EditGateway; scenes: ScenesManager; timeline: TimelineManager };
+	Object.assign(editor, { command: new CommandManager(editor), scenes: new ScenesManager(editor), timeline: new TimelineManager(editor) });
+	const scenes = [scene({ id: "scene_1", sceneTracks: tracks }), ...(otherSceneTracks ? [scene({ id: "scene_2", sceneTracks: otherSceneTracks })] : [])];
+	editor.scenes.setScenes({ scenes, activeSceneId: "scene_1" });
 	const gateway = new EditGateway(editor);
-	return { editor, command, gateway, state };
+	Object.assign(editor, { editing: gateway });
+	return { editor, command: editor.command, gateway, state };
 }

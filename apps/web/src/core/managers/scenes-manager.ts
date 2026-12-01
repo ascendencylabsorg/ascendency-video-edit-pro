@@ -22,11 +22,14 @@ import {
 	UpdateBookmarkCommand,
 } from "@/commands/scene";
 import type { MediaTime } from "@/wasm";
+import { protectionViolations } from "@/editing/guard";
 
 export class ScenesManager {
 	private active: TScene | null = null;
 	private list: TScene[] = [];
 	private listeners = new Set<() => void>();
+	private lastRejection: string[] | null = null;
+	private rejectionListeners = new Set<(messages: string[]) => void>();
 
 	constructor(private editor: EditorCore) {}
 
@@ -90,6 +93,7 @@ export class ScenesManager {
 		if (!targetScene) {
 			throw new Error("Scene not found");
 		}
+		this.editor.timeline.clearProposal();
 
 		const activeProject = this.editor.project.getActive();
 
@@ -293,19 +297,33 @@ export class ScenesManager {
 		});
 	}
 
-	updateSceneTracks({ tracks }: { tracks: SceneTracks }): void {
-		if (!this.active) return;
+	/**
+	 * Publishes new tracks to a scene (the active one unless `sceneId` is given). Every change passes the protection
+	 * guard: one that alters something a person protected is refused, the scene keeps its tracks, and the refusal is
+	 * kept for `takeRejection()`. Only the explicit protect / unprotect action may change protection itself.
+	 */
+	updateSceneTracks({
+		tracks,
+		sceneId,
+		allowProtectionChange = false,
+	}: {
+		tracks: SceneTracks;
+		sceneId?: string;
+		allowProtectionChange?: boolean;
+	}): boolean {
+		const target = sceneId ? this.list.find((scene) => scene.id === sceneId) : this.active;
+		if (!target) return false;
 
-		const updatedScene: TScene = {
-			...this.active,
-			tracks,
-			updatedAt: new Date(),
-		};
+		const violations = protectionViolations({ before: target.tracks, after: tracks, allowProtectionChange });
+		if (violations.length > 0) {
+			this.lastRejection = violations;
+			this.rejectionListeners.forEach((listener) => listener(violations));
+			return false;
+		}
 
-		this.list = this.list.map((s) =>
-			s.id === this.active?.id ? updatedScene : s,
-		);
-		this.active = updatedScene;
+		const updatedScene: TScene = { ...target, tracks, updatedAt: new Date() };
+		this.list = this.list.map((scene) => (scene.id === target.id ? updatedScene : scene));
+		if (this.active?.id === target.id) this.active = updatedScene;
 		this.notify();
 
 		const activeProject = this.editor.project.getActive();
@@ -320,5 +338,19 @@ export class ScenesManager {
 			};
 			this.editor.project.setActiveProject({ project: updatedProject });
 		}
+		return true;
+	}
+
+	/** Returns and clears the most recent refusal, so a command can tell that its change was not published. */
+	takeRejection(): string[] | null {
+		const rejection = this.lastRejection;
+		this.lastRejection = null;
+		return rejection;
+	}
+
+	/** Lets the interface explain refusals to the person. */
+	onRejection(listener: (messages: string[]) => void): () => void {
+		this.rejectionListeners.add(listener);
+		return () => this.rejectionListeners.delete(listener);
 	}
 }

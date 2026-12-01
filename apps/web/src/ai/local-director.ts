@@ -80,6 +80,13 @@ export function proposeLook(request: DirectorRequest): DirectorResponse {
 			suggestions: SUGGESTIONS,
 		};
 	}
+	if (request.context.selected.length > 0 && !request.context.selected.some(isFootage)) {
+		return {
+			kind: "unsupported",
+			message: "Looks grade footage, and nothing you selected is footage. Select one or more clips, or clear the selection to grade every clip.",
+			suggestions: SUGGESTIONS,
+		};
+	}
 	const { targets, notes } = chooseTargets(request);
 	if (targets.length === 0) {
 		return { kind: "unsupported", message: "There is no unprotected footage to change. Select a clip, or relax a protection.", suggestions: SUGGESTIONS };

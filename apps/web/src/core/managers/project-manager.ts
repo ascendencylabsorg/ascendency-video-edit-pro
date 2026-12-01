@@ -202,8 +202,11 @@ export class ProjectManager {
 			};
 
 			await storageService.saveProject({ project: updatedProject });
-			this.active = updatedProject;
-			this.updateMetadata(updatedProject);
+			// Keep anything recorded while the save was in flight (for example an edit journal entry): only the
+			// saved metadata is carried forward, never the older snapshot as a whole.
+			const latest = this.active ?? updatedProject;
+			this.active = { ...latest, metadata: { ...latest.metadata, duration: updatedProject.metadata.duration, updatedAt: updatedProject.metadata.updatedAt } };
+			this.updateMetadata(this.active);
 		} catch (error) {
 			console.error("Failed to save project:", error);
 		}

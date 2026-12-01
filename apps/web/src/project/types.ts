@@ -55,6 +55,8 @@ export interface TEditJournalEntry {
 
 export interface TProjectEditing {
 	journal: TEditJournalEntry[];
+	/** Idempotency record: request key to plan hash, for the most recent 10,000 deliveries. */
+	delivered?: Record<string, string>;
 }
 
 export interface TProject {

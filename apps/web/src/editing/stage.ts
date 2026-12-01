@@ -84,13 +84,26 @@ function withLook({
 		params: lookParams({ lookId: operation.look.id, version: operation.look.version, parameters: operation.parameters }),
 	};
 	const effects = current ? existing.map((effect) => (effect.id === current.id ? look : effect)) : [...existing, look];
-	return { ...element, effects };
+	// A fresh look must not inherit animation left behind by an earlier look with the same deterministic ID.
+	const animations = current || !element.animations
+		? element.animations
+		: Object.fromEntries(Object.entries(element.animations).filter(([path]) => !path.startsWith(`effects.${look.id}.`)));
+	return { ...element, effects, animations };
+}
+
+/** Removes animation channels that belong to the given effect, so a later effect with the same ID starts clean. */
+function withoutEffectAnimations({ element, effectId }: { element: TimelineElement; effectId: string }): TimelineElement {
+	if (!element.animations) return element;
+	const prefix = `effects.${effectId}.`;
+	const kept = Object.fromEntries(Object.entries(element.animations).filter(([path]) => !path.startsWith(prefix)));
+	return { ...element, animations: kept };
 }
 
 function withoutLook({ element }: { element: TimelineElement }): TimelineElement {
 	if (element.type !== "video" && element.type !== "image") return element;
+	const removed = (element.effects ?? []).filter((effect) => effect.type === LOOK_EFFECT_TYPE);
 	const effects = (element.effects ?? []).filter((effect) => effect.type !== LOOK_EFFECT_TYPE);
-	return { ...element, effects };
+	return removed.reduce<TimelineElement>((current, effect) => withoutEffectAnimations({ element: current, effectId: effect.id }), { ...element, effects });
 }
 
 function applyOne({ tracks, operation, index }: { tracks: SceneTracks; operation: EditOperation; index: number }): SceneTracks {

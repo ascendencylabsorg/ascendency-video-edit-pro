@@ -27,8 +27,9 @@ export function transformProjectV31ToV32({
 
 	const existing = isRecord(project.editing) ? project.editing : {};
 	const journal = Array.isArray(existing.journal) ? existing.journal : [];
+	const delivered = isRecord(existing.delivered) ? existing.delivered : {};
 	return {
-		project: { ...project, editing: { ...existing, journal }, version: 32 },
+		project: { ...project, editing: { ...existing, journal, delivered }, version: 32 },
 		skipped: false,
 	};
 }

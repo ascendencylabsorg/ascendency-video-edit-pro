@@ -24,8 +24,10 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ShortcutsDialog } from "@/actions/components/shortcuts-dialog";
 import { BrandMark } from "../brand/wordmark";
 import { cn } from "@/utils/ui";
+import { useProtectionNotices } from "@/ai/components/use-protection-notices";
 
 export function EditorHeader() {
+	useProtectionNotices();
 	return (
 		<header className="bg-background border-border flex h-[3.4rem] items-center justify-between border-b px-3">
 			<div className="flex items-center gap-1">

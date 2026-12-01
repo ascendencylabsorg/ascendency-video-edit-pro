@@ -27,7 +27,12 @@ export class CommandManager {
 				? (this.editor.scenes.getActiveSceneOrNull()?.tracks ?? null)
 				: null;
 		const previousSelection = this.getSelectionSnapshot();
+		this.editor.scenes.takeRejection();
 		const result = command.execute();
+		if (this.editor.scenes.takeRejection()) {
+			// The protection guard refused the change: nothing was published, so nothing enters history.
+			return command;
+		}
 		this.applyRippleIfEnabled({ beforeTracks });
 		const selectionOverride = this.applySelectionOverride(result);
 		this.runReactors();
@@ -55,7 +60,12 @@ export class CommandManager {
 	undo(): void {
 		if (this.history.length === 0) return;
 		const entry = this.history.pop();
+		this.editor.scenes.takeRejection();
 		entry?.command.undo();
+		if (entry && this.editor.scenes.takeRejection()) {
+			this.history.push(entry);
+			return;
+		}
 		if (entry) {
 			// Only restore selection for commands that explicitly changed it.
 			// Commands without selection intent leave selection untouched,
@@ -83,7 +93,12 @@ export class CommandManager {
 				? (this.editor.scenes.getActiveSceneOrNull()?.tracks ?? null)
 				: null;
 		const previousSelection = this.getSelectionSnapshot();
+		this.editor.scenes.takeRejection();
 		const result = entry.command.redo();
+		if (this.editor.scenes.takeRejection()) {
+			this.redoStack.push(entry);
+			return;
+		}
 		this.applyRippleIfEnabled({ beforeTracks });
 		const selectionOverride = this.applySelectionOverride(result);
 		this.runReactors();
