@@ -10,9 +10,11 @@ All notable changes to this project are documented in this file. The format foll
 - CI runs type checking, the production build, unit tests and lint on every pull request. Upstream CI ran no tests. Tests and lint are gated against a recorded baseline (#9, #10).
 
 ### Changed
+- Rebranded as Ascendency Video Edit Pro: name, mark, metadata, onboarding and links. Privacy, terms and roadmap pages are rewritten for this project.
 - The editor is now a static, local-first site with no server ([ADR 0004](docs/adr/0004-static-local-first-deployment.md)). The editor lives at `/editor?project=<id>`.
 
 ### Removed
+- OpenCut's logos, social-share images, brand page, sponsor and vendor lists, and X/Discord links.
 - Accounts, database, Redis, feedback API, Freesound proxy and online sound library, blog/sponsors/contributors pages, BotID, and the Cloudflare/OpenNext deployment.
 - Third-party analytics (Databuddy), which was configured with OpenCut's client id.
 - OpenCut's in-app product changelog and its content pipeline. This file is the changelog.

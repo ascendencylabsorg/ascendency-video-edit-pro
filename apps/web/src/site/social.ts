@@ -1,5 +1,8 @@
+const REPO = "https://github.com/ascendencylabsorg/ascendency-video-edit-pro";
+
 export const SOCIAL_LINKS = {
-	x: "https://x.com/opencutapp",
-	github: "https://github.com/OpenCut-app/OpenCut",
-	discord: "https://discord.com/invite/Mu3acKZvCp",
+	github: REPO,
+	discussions: `${REPO}/discussions`,
+	issues: `${REPO}/issues`,
+	security: `${REPO}/security/advisories/new`,
 };

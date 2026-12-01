@@ -1,146 +1,88 @@
 import type { Metadata } from "next";
 import { BasePage } from "@/app/base-page";
-import { GitHubContributeSection } from "@/components/gitHub-contribute-section";
-import { Badge } from "@/components/ui/badge";
-import { ReactMarkdownWrapper } from "@/components/ui/react-markdown-wrapper";
-import { cn } from "@/utils/ui";
-
-const LAST_UPDATED = "February 25, 2026";
-
-type StatusType = "complete" | "pending" | "default" | "info";
-
-interface Status {
-	text: string;
-	type: StatusType;
-}
-
-interface RoadmapItem {
-	title: string;
-	description: string;
-	status: Status;
-}
-
-const roadmapItems: RoadmapItem[] = [
-	{
-		title: "Start",
-		description:
-			"This is where it all started. Repository created, initial project structure, and the vision for a free, open-source video editor. [Check out the first tweet](https://x.com/mazeincoding/status/1936706642512388188) to see where it started.",
-		status: {
-			text: "Completed",
-			type: "complete",
-		},
-	},
-	{
-		title: "Core UI",
-		description:
-			"Build the foundation - main layout, header, sidebar, timeline container, and basic component structure. Not all functionality yet, but the UI framework that everything else builds on.",
-		status: {
-			text: "Completed",
-			type: "complete",
-		},
-	},
-	{
-		title: "Essential functionality",
-		description:
-			"Everything that makes a video editor **useful**. Timeline interactivity, storage, effects, transitions, etc.",
-		status: {
-			text: "In progress",
-			type: "pending",
-		},
-	},
-	{
-		title: "Native app (mobile/desktop)",
-		description:
-			"Native OpenCut apps for Mac, Windows, Linux, and iOS/Android.",
-		status: {
-			text: "Not started",
-			type: "default",
-		},
-	},
-];
+import { Separator } from "@/components/ui/separator";
+import { SOCIAL_LINKS } from "@/site/social";
 
 export const metadata: Metadata = {
-	title: "Roadmap - OpenCut",
-	description:
-		"See what's coming next for OpenCut - the free, open-source video editor that respects your privacy.",
-	openGraph: {
-		title: "OpenCut Roadmap - What's Coming Next",
-		description:
-			"See what's coming next for OpenCut - the free, open-source video editor that respects your privacy.",
-		type: "website",
-		images: [
-			{
-				url: "/open-graph/roadmap.jpg",
-				width: 1200,
-				height: 630,
-				alt: "OpenCut Roadmap",
-			},
+	title: "Roadmap - Ascendency Video Edit Pro",
+	description: "Where Ascendency Video Edit Pro is heading, phase by phase.",
+};
+
+const PHASES: ReadonlyArray<{ name: string; status: string; items: string[] }> = [
+	{
+		name: "Phase 1: A working editor, live on the web",
+		status: "In progress",
+		items: [
+			"A multi-track browser editor, built on OpenCut",
+			"A security pass with no open known vulnerabilities, enforced in CI",
+			"A static, private-by-design site with no server, accounts or tracking",
 		],
 	},
-	twitter: {
-		card: "summary_large_image",
-		title: "OpenCut Roadmap - What's Coming Next",
-		description:
-			"See what's coming next for OpenCut - the free, open-source video editor that respects your privacy.",
-		images: ["/open-graph/roadmap.jpg"],
+	{
+		name: "Phase 2: The editor your AI can use",
+		status: "Next",
+		items: [
+			"An open, versioned edit decision list as the single source of truth",
+			"An MCP server so AI agents can propose and apply edits, with reasons",
+			"Transcript-first editing: cut by text and remove filler words and dead air",
+			"Automatic quality checks on every render",
+		],
 	},
-};
+	{
+		name: "Phase 3: Pro features, on your own machine",
+		status: "Later",
+		items: [
+			"Word-level captions",
+			"Background removal and text behind the subject",
+			"Face-tracked vertical reframing",
+			"Animated graphics, audio clean-up and templates",
+		],
+	},
+];
 
 export default function RoadmapPage() {
 	return (
 		<BasePage
 			title="Roadmap"
-			description={`What's coming next for OpenCut (last updated: ${LAST_UPDATED})`}
+			description="We build in the open. Each phase ends with something you can use."
 		>
-			<div className="mx-auto flex max-w-4xl flex-col gap-16">
-				<div className="flex flex-col gap-6">
-					{roadmapItems.map((item, index) => (
-						<RoadmapItem key={item.title} item={item} index={index} />
-					))}
-				</div>
-				<GitHubContributeSection
-					title="Want to help?"
-					description="OpenCut is open source and built by the community. Every contribution,
-          no matter how small, helps us build the best free video editor
-          possible."
-				/>
-			</div>
+			{PHASES.map((phase) => (
+				<section key={phase.name} className="space-y-3">
+					<div className="flex flex-wrap items-baseline gap-3">
+						<h2 className="text-xl font-semibold">{phase.name}</h2>
+						<span className="text-muted-foreground text-sm">{phase.status}</span>
+					</div>
+					<ul className="text-muted-foreground list-disc space-y-2 pl-5">
+						{phase.items.map((item) => (
+							<li key={item}>{item}</li>
+						))}
+					</ul>
+				</section>
+			))}
+
+			<Separator />
+
+			<p className="text-muted-foreground">
+				The detailed roadmap and decision records live on{" "}
+				<a
+					href={`${SOCIAL_LINKS.github}/blob/main/ROADMAP.md`}
+					target="_blank"
+					rel="noopener noreferrer"
+					className="text-primary hover:underline"
+				>
+					GitHub
+				</a>
+				. Ideas and feedback are welcome in{" "}
+				<a
+					href={SOCIAL_LINKS.discussions}
+					target="_blank"
+					rel="noopener noreferrer"
+					className="text-primary hover:underline"
+				>
+					Discussions
+				</a>
+				.
+			</p>
 		</BasePage>
-	);
-}
-
-function RoadmapItem({ item, index }: { item: RoadmapItem; index: number }) {
-	return (
-		<div className="flex flex-col gap-2">
-			<div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-lg font-medium">
-				<span className="leading-normal select-none">{index + 1}</span>
-				<h3>{item.title}</h3>
-				<StatusBadge status={item.status} className="ml-1" />
-			</div>
-			<div className="text-foreground/70 leading-relaxed">
-				<ReactMarkdownWrapper>{item.description}</ReactMarkdownWrapper>
-			</div>
-		</div>
-	);
-}
-
-function StatusBadge({
-	status,
-	className,
-}: {
-	status: Status;
-	className?: string;
-}) {
-	return (
-		<Badge
-			className={cn("shadow-none", className, {
-				"bg-green-500! text-white": status.type === "complete",
-				"bg-yellow-500! text-white": status.type === "pending",
-				"bg-blue-500! text-white": status.type === "info",
-				"bg-foreground/10! text-accent-foreground": status.type === "default",
-			})}
-		>
-			{status.text}
-		</Badge>
 	);
 }

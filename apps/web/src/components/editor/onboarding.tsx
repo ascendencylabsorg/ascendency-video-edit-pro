@@ -28,13 +28,13 @@ export function Onboarding() {
 	const getStepTitle = () => {
 		switch (step) {
 			case 0:
-				return "Welcome to OpenCut Beta! 🎉";
+				return "Welcome to Ascendency Video Edit Pro";
 			case 1:
-				return "⚠️ This is a super early beta!";
+				return "An early preview";
 			case 2:
-				return "🦋 Have fun testing!";
+				return "Help shape it";
 			default:
-				return "OpenCut Onboarding";
+				return "Getting started";
 		}
 	};
 
@@ -44,8 +44,8 @@ export function Onboarding() {
 				return (
 					<div className="space-y-5">
 						<div className="space-y-3">
-							<Title title="Welcome to OpenCut Beta! 🎉" />
-							<Description description="You're among the first to try OpenCut - the fully open source CapCut alternative." />
+							<Title title="Welcome to Ascendency Video Edit Pro" />
+							<Description description="A free, open-source video editor. Everything runs in your browser: your media and projects stay on your device." />
 						</div>
 						<NextButton onClick={handleNext}>Next</NextButton>
 					</div>
@@ -55,9 +55,9 @@ export function Onboarding() {
 					<div className="space-y-5">
 						<div className="space-y-3">
 							<Title title={getStepTitle()} />
-							<Description description="There's still a ton of things to do to make this editor amazing." />
-							<Description description="A lot of features are still missing. We're working hard to build them out!" />
-							<Description description="If you're curious, check out our roadmap [here](https://opencut.app/roadmap)" />
+							<Description description="This is an early preview and some features are still missing." />
+							<Description description="We build in the open, so you can see what's coming next." />
+							<Description description="See the [roadmap](/roadmap) for what's planned." />
 						</div>
 						<NextButton onClick={handleNext}>Next</NextButton>
 					</div>
@@ -68,7 +68,7 @@ export function Onboarding() {
 						<div className="space-y-3">
 							<Title title={getStepTitle()} />
 							<Description
-								description={`Join our [Discord](${SOCIAL_LINKS.discord}), chat with cool people and share feedback to help make OpenCut the best editor ever.`}
+								description={`Share ideas and feedback in our [GitHub Discussions](${SOCIAL_LINKS.discussions}).`}
 							/>
 						</div>
 						<NextButton onClick={handleClose}>Finish</NextButton>
