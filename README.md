@@ -6,9 +6,10 @@ Ascendency Video Edit Pro is a browser-based, multi-track video editor in the cl
 an AI agent to rough-cut your footage, which you then finish by hand on a real timeline. It is free to use, built in
 the open and licensed under [Apache-2.0](LICENSE).
 
-> **Status: Phase 0 (foundations).** This repository holds the project's charter, governance and engineering setup.
-> The first working editor lands in Phase 1. See the [roadmap](ROADMAP.md). The project is maintained by
-> [Ascendency Labs](https://github.com/ascendencylabsorg).
+> **Live preview: https://nice-sea-0341c1f0f.4.azurestaticapps.net**. Phase 1 (a working editor, live on the web) is
+> deployed. It is a static, private-by-design site: no server, no accounts, no tracking, and your media stays on your device.
+> Security headers grade **A+** on [Mozilla HTTP Observatory](https://developer.mozilla.org/en-US/observatory/analyze?host=nice-sea-0341c1f0f.4.azurestaticapps.net).
+> See the [roadmap](ROADMAP.md). The project is maintained by [Ascendency Labs](https://github.com/ascendencylabsorg).
 
 ## Why another editor?
 
