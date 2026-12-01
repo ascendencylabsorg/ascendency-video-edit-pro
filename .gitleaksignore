@@ -1,0 +1,6 @@
+# Reviewed false positives. Each line is an exact gitleaks fingerprint; anything new still fails the scan.
+# OpenCut history (imported 2026-12-01): the same published Marble CMS placeholder that OpenCut's docs label
+# "# example organization key" (README.md and apps/web/.env.example). Not a credential of this project.
+fe2762904cbb0f15a0ff1a0c1f33fd995242f149:README.md:generic-api-key:118
+e21c4674890a6f4b33d5623c19957b0741cde572:README.md:generic-api-key:118
+e21c4674890a6f4b33d5623c19957b0741cde572:apps/web/.env.example:generic-api-key:18

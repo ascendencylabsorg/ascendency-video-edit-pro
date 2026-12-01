@@ -3,5 +3,7 @@ Copyright 2026 Ascendency Labs and contributors
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
-Third-party software included in this repository is listed below with its licence.
-(None yet. Phase 1 will add OpenCut, MIT licence, Copyright (c) OpenCut contributors.)
+This product includes software developed by the OpenCut project
+(https://github.com/OpenCut-app/opencut-classic), Copyright 2025-2026 OpenCut,
+licensed under the MIT License. The full licence text is in LICENSES/OpenCut-MIT.txt.
+Imported at upstream commit cf5e79e919144200294fb9fed22a222592a0aeea; see docs/upstream/IMPORT.md.
