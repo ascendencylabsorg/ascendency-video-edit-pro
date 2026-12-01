@@ -56,6 +56,7 @@ export function Welcome({ onShowMeHow }: { onShowMeHow: () => void }) {
 							{MAKER.name}
 						</a>
 					</p>
+					<p className="text-muted-foreground -mt-3 text-xs">Also from {MAKER.name}: {MAKER.otherProducts.join(", ")}.</p>
 					<DialogDescription asChild>
 						<div className="text-foreground/90 text-[1.02rem]">
 							<SpokenText text={script.welcome.body} words={narration.words} wordIndex={narration.wordIndex} onSeek={narration.seekToWord} />

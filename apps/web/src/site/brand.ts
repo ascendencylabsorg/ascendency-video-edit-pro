@@ -17,4 +17,6 @@ export const MAKER = {
 	product: "Ascendency Video Edit Pro",
 	tagline: "Free and open-source, made by Ascendency Labs",
 	url: "https://github.com/ascendencylabsorg",
+	/** What else we make, said in the welcome and in What to do. */
+	otherProducts: ["Ascendency Mail"],
 } as const;

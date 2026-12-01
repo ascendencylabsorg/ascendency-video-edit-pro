@@ -32,6 +32,7 @@ import { useProtectionNotices } from "@/ai/components/use-protection-notices";
 export function EditorHeader() {
 	useProtectionNotices();
 	return (
+		<>
 		<header className="bg-background border-border flex h-[3.6rem] items-center justify-between gap-3 border-b px-3">
 			<div className="flex min-w-0 items-center gap-2">
 				<ProjectDropdown />
@@ -51,6 +52,10 @@ export function EditorHeader() {
 				</span>
 			</nav>
 		</header>
+		<div className="border-border flex justify-center border-b px-3 py-1 lg:hidden">
+			<MadeBy />
+		</div>
+		</>
 	);
 }
 

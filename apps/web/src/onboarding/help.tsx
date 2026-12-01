@@ -61,7 +61,7 @@ export function HelpPanel({ onTakeTour }: { onTakeTour: () => void }) {
 						<a href={MAKER.url} target="_blank" rel="noopener noreferrer" className="text-foreground font-semibold hover:underline">
 							{MAKER.name}
 						</a>
-						. Your footage stays on your computer.
+						. Your footage stays on your computer. Also from {MAKER.name}: {MAKER.otherProducts.join(", ")}.
 					</p>
 				</div>
 			</DialogContent>

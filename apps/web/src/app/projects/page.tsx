@@ -66,12 +66,7 @@ import { DeleteProjectDialog } from "@/project/components/delete-project-dialog"
 import { ProjectInfoDialog } from "@/project/components/project-info-dialog";
 import { RenameProjectDialog } from "@/project/components/rename-project-dialog";
 import { cn } from "@/utils/ui";
-import { Wordmark } from "@/components/brand/wordmark";
-import { MadeBy } from "@/components/brand/made-by";
-import { HeaderClock } from "@/components/brand/clock";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { HelpButtons } from "@/onboarding/help-buttons";
-import { OnboardingHost } from "@/onboarding/host";
+import { BrandBar } from "@/components/brand/brand-bar";
 import { editorHref } from "@/editor/routes";
 const formatProjectDuration = ({
 	duration,
@@ -147,19 +142,7 @@ function ProjectsHeader() {
 
 	return (
 		<header className="sticky top-0 z-20 px-8 bg-background flex flex-col gap-2">
-			<div className="border-border -mx-8 flex h-16 items-center justify-between gap-3 border-b px-8">
-				<Link href="/" aria-label="Ascendency Video Edit Pro, home">
-					<Wordmark />
-				</Link>
-				<nav aria-label="Brand and help" className="flex items-center gap-1.5">
-					<MadeBy className="hidden lg:inline-flex" />
-					<HeaderClock />
-					<HelpButtons inEditor={false} compact />
-					<ThemeToggle />
-				</nav>
-				<OnboardingHost inEditor={false} />
-			</div>
-			<MadeBy className="mt-2 self-start lg:hidden" />
+			<BrandBar className="-mx-8 px-8" />
 			<div className="flex items-center justify-between h-16 pt-2">
 				<div className="flex items-center gap-5">
 					<Breadcrumb>

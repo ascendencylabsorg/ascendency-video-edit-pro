@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "../ui/button";
+import { BrandBar } from "../brand/brand-bar";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { useRouter } from "next/navigation";
@@ -37,9 +38,10 @@ export function MobileGate({ children }: MobileGateProps) {
 
 	return (
 		<div className="bg-background relative flex h-screen w-screen flex-col overflow-hidden">
+			<BrandBar className="px-4" />
 			<Button
 				variant="text"
-				className="absolute top-6 left-6 flex items-center gap-1 text-muted-foreground"
+				className="text-muted-foreground mt-3 ml-4 flex items-center gap-1 self-start"
 				onClick={handleGoBack}
 			>
 				<HugeiconsIcon icon={ArrowLeft01Icon} className="size-4" />
