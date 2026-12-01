@@ -55,6 +55,11 @@ export default function PrivacyPage() {
 						downloaded from Hugging Face (huggingface.co). Transcription then runs on your device, and your audio is never
 						sent anywhere.
 					</li>
+					<li>
+						<strong>Read aloud:</strong> the first time you use it, the Kokoro voice model and the voice you choose are
+						downloaded from Hugging Face (huggingface.co) and kept by your browser. The speech is generated on your
+						device, and your script is never sent anywhere.
+					</li>
 				</ul>
 			</section>
 

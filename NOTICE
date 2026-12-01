@@ -13,3 +13,13 @@ The full licence texts are in apps/web/public/fonts/.
 - Instrument Serif, Copyright 2022 The Instrument Serif Project Authors
 - Instrument Sans, Copyright 2022 The Instrument Sans Project Authors
 - JetBrains Mono, Copyright 2020 The JetBrains Mono Project Authors
+
+This product includes pronunciation dictionaries from misaki (https://github.com/hexgrad/misaki),
+Copyright hexgrad, licensed under the Apache License, Version 2.0, at commit
+fba1236595f2d2bf21d414ba6e57d25256afada3 (apps/web/public/speech/, licence in LICENSE-misaki.txt).
+The text normalisation and voice-style selection in apps/web/src/speech/ and
+apps/web/src/services/speech/ are adapted from kokoro-js (https://github.com/hexgrad/kokoro),
+licensed under the Apache License, Version 2.0.
+Read aloud uses the Kokoro-82M voice model (onnx-community/Kokoro-82M-v1.0-ONNX, Apache-2.0), which is
+downloaded by the user's browser from Hugging Face and is not distributed with this product.
+This product does not include eSpeak NG.
