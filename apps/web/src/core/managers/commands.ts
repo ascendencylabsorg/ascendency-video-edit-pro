@@ -24,6 +24,13 @@ export class CommandManager {
 	private depth = 0;
 	/** Irreversible effects (storage writes, revoking files, clearing caches) held until the outermost change commits. */
 	private pendingEffects: Array<() => void> = [];
+	/** Clean-up for resources a change took before it was refused (e.g. a file URL created during undo). */
+	private pendingCompensations: Array<() => void> = [];
+
+	/** Registers clean-up to run only if the current change is refused or fails; outside any change it does nothing. */
+	onRollback(compensation: () => void): void {
+		if (this.depth > 0) this.pendingCompensations.push(compensation);
+	}
 
 	/**
 	 * Runs an irreversible effect only once the change that wants it has committed. Outside any command it runs now;
@@ -39,18 +46,26 @@ export class CommandManager {
 		const snapshot = this.capture();
 		this.editor.scenes.takeRejection();
 		this.depth += 1;
+		let failure: unknown = null;
 		try {
 			work();
+		} catch (error) {
+			failure = error ?? new Error("A command failed");
 		} finally {
 			this.depth -= 1;
 		}
 		const effects = this.pendingEffects;
+		const compensations = this.pendingCompensations;
 		this.pendingEffects = [];
-		if (this.editor.scenes.takeRejection()) {
-			// All or nothing: everything already published is rolled back, the held effects never run, and history is
-			// left exactly as it was.
+		this.pendingCompensations = [];
+		const refused = this.editor.scenes.takeRejection() !== null;
+		if (refused || failure !== null) {
+			// All or nothing: everything already published is rolled back, held effects never run, anything the change
+			// took is given back, and history is left exactly as it was. A crash is treated the same, then re-raised.
 			this.rollback(snapshot);
+			for (const compensation of compensations) compensation();
 			onRefused();
+			if (failure !== null) throw failure;
 			return false;
 		}
 		for (const effect of effects) effect();

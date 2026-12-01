@@ -6,6 +6,8 @@ import { generateUUID } from "@/utils/id";
 import { storageService } from "@/services/storage/service";
 import type { FrameRate } from "opencut-wasm";
 import { hasMediaId } from "@/timeline/element-utils";
+import type { TimelineElement } from "@/timeline/types";
+import { allTracks, withoutElements } from "@/editing/stage";
 import { frameRatesEqual, getHighestImportedVideoFps } from "@/fps/utils";
 import { UpdateProjectSettingsCommand } from "@/commands/project";
 
@@ -65,27 +67,13 @@ export class AddMediaAssetCommand extends Command {
 						assets: currentAssets.filter((asset) => asset.id !== this.assetId),
 					});
 
-					const currentTracks = editor.scenes.getActiveScene().tracks;
-					const orphanedElements: Array<{ trackId: string; elementId: string }> =
-						[];
-
-					for (const track of [
-						...currentTracks.overlay,
-						currentTracks.main,
-						...currentTracks.audio,
-					]) {
-						for (const element of track.elements) {
-							if (hasMediaId(element) && element.mediaId === this.assetId) {
-								orphanedElements.push({
-									trackId: track.id,
-									elementId: element.id,
-								});
-							}
-						}
-					}
-
-					if (orphanedElements.length > 0) {
-						editor.timeline.deleteElements({ elements: orphanedElements });
+					// Its clips go from every scene that used it, not only the one on screen.
+					const usesAsset = (element: TimelineElement) => hasMediaId(element) && element.mediaId === this.assetId;
+					for (const scene of editor.scenes.getScenes()) {
+						if (!allTracks(scene.tracks).some((track) => track.elements.some(usesAsset))) continue;
+						const tracks = withoutElements({ tracks: scene.tracks, remove: usesAsset });
+						if (scene.id === editor.scenes.getActiveSceneOrNull()?.id) editor.timeline.updateTracks(tracks);
+						else editor.scenes.updateSceneTracks({ tracks, sceneId: scene.id });
 					}
 
 					this.restoreProjectFpsAfterFailedSave({ editor });
@@ -106,6 +94,8 @@ export class AddMediaAssetCommand extends Command {
 		if (this.savedAssets) {
 			const editor = EditorCore.getInstance();
 			editor.media.setAssets({ assets: this.savedAssets });
+			// Importing may have raised the project's frame rate; undoing the import puts it back.
+			this.restoreProjectFpsAfterFailedSave({ editor });
 
 			if (this.createdAsset) {
 				editor.command.afterCommit(() => {

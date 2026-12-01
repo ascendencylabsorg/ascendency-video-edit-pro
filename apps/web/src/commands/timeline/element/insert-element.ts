@@ -1,3 +1,4 @@
+import type { TProjectSettings } from "@/project/types";
 import { Command, type CommandResult } from "@/commands/base-command";
 import { EditorCore } from "@/core";
 import type {
@@ -30,6 +31,7 @@ export interface InsertElementParams {
 }
 
 export class InsertElementCommand extends Command {
+	private savedSettings: TProjectSettings | null = null;
 	private elementId: string;
 	private savedState: SceneTracks | null = null;
 	private targetTrackId: string | null = null;
@@ -83,6 +85,8 @@ export class InsertElementCommand extends Command {
 		if (isFirstElement && isVisualMedia) {
 			const mediaAssets = editor.media.getAssets();
 			const activeProject = editor.project.getActive();
+			// The first clip sets the canvas and frame rate; undoing it puts the previous settings back.
+			this.savedSettings = activeProject.settings;
 			const asset = mediaAssets.find(
 				(item: MediaAsset) => item.id === newElement.mediaId,
 			);
@@ -128,6 +132,9 @@ export class InsertElementCommand extends Command {
 		if (this.savedState) {
 			const editor = EditorCore.getInstance();
 			editor.timeline.updateTracks(this.savedState);
+			if (this.savedSettings) {
+				editor.project.updateSettings({ settings: this.savedSettings, pushHistory: false });
+			}
 		}
 	}
 

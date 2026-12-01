@@ -94,10 +94,10 @@ export class RemoveMediaAssetCommand extends Command {
 		const editor = EditorCore.getInstance();
 
 		if (this.savedAssets && this.removedAsset) {
-			const restoredAsset: MediaAsset = {
-				...this.removedAsset,
-				url: URL.createObjectURL(this.removedAsset.file),
-			};
+			const url = URL.createObjectURL(this.removedAsset.file);
+			// If this undo is refused, the new URL is released rather than leaked.
+			editor.command.onRollback(() => URL.revokeObjectURL(url));
+			const restoredAsset: MediaAsset = { ...this.removedAsset, url };
 
 			editor.media.setAssets({
 				assets: this.savedAssets.map((a) =>
