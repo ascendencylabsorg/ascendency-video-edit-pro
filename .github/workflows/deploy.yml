@@ -1,0 +1,58 @@
+name: Deploy
+
+# Publishes the static editor to its isolated Azure Static Web App (ADR 0004).
+# Runs only for commits on the protected main branch, through the "production" environment, which is the only
+# place the deployment token exists. Pull requests, including those from forks, can never reach this job or the token.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://nice-sea-0341c1f0f.4.azurestaticapps.net
+    env:
+      NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SITE_URL: https://nice-sea-0341c1f0f.4.azurestaticapps.net
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76
+        with:
+          bun-version: 1.2.18
+      - name: Install (frozen lockfile)
+        run: bun install --frozen-lockfile
+      - name: Build static site and security headers
+        working-directory: apps/web
+        run: bun run build
+      - name: Verify the export before publishing
+        working-directory: apps/web/out
+        run: |
+          test -f index.html
+          test -f editor/index.html
+          test -f staticwebapp.config.json
+          for f in ort-wasm-simd-threaded.wasm ort-wasm-simd-threaded.jsep.wasm; do test -f "ort/$f"; done
+          if grep -rIl -E "BEGIN (RSA |EC )?PRIVATE KEY|ghp_[A-Za-z0-9]{36}|AKIA[0-9A-Z]{16}" . ; then
+            echo "::error::Credential-like content found in the build output"; exit 1
+          fi
+          grep -q '"Content-Security-Policy"' staticwebapp.config.json
+      - name: Publish to Azure Static Web Apps
+        uses: Azure/static-web-apps-deploy@1a947af9992250f3bc2e68ad0754c0b0c11566c9 # v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          action: upload
+          app_location: apps/web/out
+          skip_app_build: true
+          skip_api_build: true

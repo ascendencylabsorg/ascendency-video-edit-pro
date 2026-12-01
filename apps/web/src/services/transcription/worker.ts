@@ -1,4 +1,5 @@
 import {
+	env,
 	pipeline,
 	type AutomaticSpeechRecognitionPipeline,
 	type AutomaticSpeechRecognitionOutput,
@@ -8,6 +9,11 @@ import {
 	DEFAULT_CHUNK_LENGTH_SECONDS,
 	DEFAULT_STRIDE_SECONDS,
 } from "@/transcription/audio";
+
+// Load the ONNX Runtime from this site (public/ort/, copied at build time) instead of a public CDN, so the
+// Content-Security-Policy needs no third-party script host. Only model weights (data) come from Hugging Face.
+if (env.backends.onnx.wasm) env.backends.onnx.wasm.wasmPaths = "/ort/";
+env.allowLocalModels = false;
 
 export type WorkerMessage =
 	| { type: "init"; modelId: string }

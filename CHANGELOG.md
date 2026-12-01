@@ -20,6 +20,11 @@ All notable changes to this project are documented in this file. The format foll
 - OpenCut's in-app product changelog and its content pipeline. This file is the changelog.
 
 ### Security
+- Deployment hardening:
+  - static hosting in an isolated environment, published only from protected `main` through a GitHub environment holding the only deploy token;
+  - Content-Security-Policy with per-build hashes for every inline script and no `unsafe-inline` or `unsafe-eval` scripts;
+  - HSTS, framing protection, nosniff, a locked Permissions-Policy and same-origin isolation headers.
+- The ONNX Runtime used for in-browser captions is served from this site instead of a public CDN.
 - Upgraded every dependency with a known vulnerability: 72 high/critical findings and 156 in total, down to 0 open, with 3 reviewed exceptions in `osv-scanner.toml` (each with a reason and an expiry date). This includes Next.js 16.4.6, fixing a critical unauthenticated RCE in image optimisation.
 - Added a required **Dependency audit** CI job (osv-scanner) over both the npm and Rust lockfiles.
 - Removed the unfinished desktop app (763 Rust crates).
