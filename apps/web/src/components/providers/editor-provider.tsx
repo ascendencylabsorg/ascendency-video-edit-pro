@@ -10,6 +10,7 @@ import { useKeybindingsStore } from "@/actions/keybindings-store";
 import { useTimelineStore } from "@/timeline/timeline-store";
 import { useEditorActions } from "@/actions/use-editor-actions";
 import { loadFontAtlas } from "@/fonts/google-fonts";
+import { editorHref } from "@/editor/routes";
 import {
 	initializeGpuRenderer,
 	isGpuAvailable,
@@ -59,7 +60,7 @@ export function EditorProvider({ projectId, children }: EditorProviderProps) {
 						const newProjectId = await editor.project.createNewProject({
 							name: "Untitled Project",
 						});
-						router.replace(`/editor/${newProjectId}`);
+						router.replace(editorHref(newProjectId));
 					} catch (_createErr) {
 						setError("Failed to create project");
 						setIsLoading(false);

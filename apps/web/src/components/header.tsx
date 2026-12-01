@@ -34,18 +34,6 @@ export function Header() {
 			label: "Roadmap",
 			href: "/roadmap",
 		},
-		{
-			label: "Contributors",
-			href: "/contributors",
-		},
-		{
-			label: "Sponsors",
-			href: "/sponsors",
-		},
-		{
-			label: "Blog",
-			href: "/blog",
-		},
 	];
 
 	return (

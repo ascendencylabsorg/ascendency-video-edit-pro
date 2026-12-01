@@ -19,13 +19,10 @@ const links: CategoryLinks = {
 	resources: [
 		{ label: "Roadmap", href: "/roadmap" },
 		{ label: "Changelog", href: "/changelog" },
-		{ label: "Blog", href: "/blog" },
 		{ label: "Privacy", href: "/privacy" },
 		{ label: "Terms of use", href: "/terms" },
 	],
 	company: [
-		{ label: "Contributors", href: "/contributors" },
-		{ label: "Sponsors", href: "/sponsors" },
 		{ label: "Brand", href: "/brand" },
 		{ label: "About", href: `${SOCIAL_LINKS.github}/blob/main/README.md` },
 	],
