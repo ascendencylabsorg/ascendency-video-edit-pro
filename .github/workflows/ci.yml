@@ -77,7 +77,7 @@ jobs:
         if: matrix.task == 'lint'
         env:
           # Inherited: mostly @typescript-eslint/no-unsafe-type-assertion. Tracked in #10.
-          BASELINE_LINT_PROBLEMS: "126"
+          BASELINE_LINT_PROBLEMS: "124"
         run: |
           bunx eslint apps/web/src --ext .ts,.tsx -f json -o eslint.json || true
           problems=$(bun -e "const r=await Bun.file('eslint.json').json(); console.log(r.reduce((n,f)=>n+f.errorCount+f.warningCount,0))")
