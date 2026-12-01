@@ -15,6 +15,17 @@ interface CommandHistoryEntry {
 	selectionOverride?: EditorSelectionSnapshot;
 }
 
+/** Runs every step even if one throws; failures are logged, never allowed to break the change they belong to. */
+function runEach({ label, steps }: { label: string; steps: ReadonlyArray<() => void> }): void {
+	for (const step of steps) {
+		try {
+			step();
+		} catch (error) {
+			console.error(`Failed ${label}:`, error);
+		}
+	}
+}
+
 export class CommandManager {
 	public isRippleEnabled = false;
 	private history: CommandHistoryEntry[] = [];
@@ -63,12 +74,13 @@ export class CommandManager {
 			// All or nothing: everything already published is rolled back, held effects never run, anything the change
 			// took is given back, and history is left exactly as it was. A crash is treated the same, then re-raised.
 			this.rollback(snapshot);
-			for (const compensation of compensations) compensation();
 			onRefused();
+			runEach({ label: "clean-up after a refused change", steps: compensations });
 			if (failure !== null) throw failure;
 			return false;
 		}
-		for (const effect of effects) effect();
+		// The change is committed; one failing effect (a cache or storage call) must neither stop the others nor undo it.
+		runEach({ label: "effect after a committed change", steps: effects });
 		return true;
 	}
 

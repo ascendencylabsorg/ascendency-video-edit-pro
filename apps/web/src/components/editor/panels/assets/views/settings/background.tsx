@@ -1,5 +1,6 @@
 "use client";
 
+import { createBackgroundColourSession } from "@/project/background-colour-session";
 import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import {
 	Section,
@@ -198,25 +199,10 @@ export function BackgroundContent() {
 		[editor.project],
 	);
 
-	const previewBackgroundColor = useCallback(
-		async (color: string) => {
-			await editor.project.updateSettings({
-				settings: { background: { type: "color", color } },
-				pushHistory: false,
-			});
-		},
-		[editor.project],
-	);
-
-	const commitBackgroundColor = useCallback(
-		async (color: string) => {
-			await editor.project.updateSettings({
-				settings: { background: { type: "color", color } },
-				pushHistory: true,
-			});
-		},
-		[editor.project],
-	);
+	// One session per mounted picker: the committed colour undoes to the colour from before the preview began.
+	const colourSession = useMemo(() => createBackgroundColourSession({ project: editor.project }), [editor.project]);
+	const previewBackgroundColor = useCallback((color: string) => colourSession.preview(color), [colourSession]);
+	const commitBackgroundColor = useCallback((color: string) => colourSession.commit(color), [colourSession]);
 
 	const isBlurBackground = activeProject.settings.background.type === "blur";
 	const isColorBackground = activeProject.settings.background.type === "color";

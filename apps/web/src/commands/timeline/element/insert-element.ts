@@ -132,8 +132,10 @@ export class InsertElementCommand extends Command {
 		if (this.savedState) {
 			const editor = EditorCore.getInstance();
 			editor.timeline.updateTracks(this.savedState);
-			if (this.savedSettings) {
-				editor.project.updateSettings({ settings: this.savedSettings, pushHistory: false });
+			const project = editor.project.getActiveOrNull();
+			if (this.savedSettings && project && project.settings !== this.savedSettings) {
+				// Put back exactly the settings as they were, including fields the first clip added that were absent before.
+				editor.project.setActiveProject({ project: { ...project, settings: this.savedSettings } });
 			}
 		}
 	}

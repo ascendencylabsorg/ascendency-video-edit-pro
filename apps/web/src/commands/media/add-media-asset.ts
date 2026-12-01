@@ -62,13 +62,26 @@ export class AddMediaAssetCommand extends Command {
 				.catch((error) => {
 					console.error("Failed to save media item:", error);
 
+					// Its clips go from every scene that used it, not only the one on screen.
+					const usesAsset = (element: TimelineElement) => hasMediaId(element) && element.mediaId === this.assetId;
+					const protectedUser = editor.scenes
+						.getScenes()
+						.flatMap((scene) => allTracks(scene.tracks))
+						.flatMap((track): TimelineElement[] => track.elements)
+						.find((element) => element.protection && usesAsset(element));
+					if (protectedUser) {
+						// Removing it would break protected work: keep it in this session and say plainly that it is not saved.
+						toast.error(`"${createdAsset.name}" could not be saved to this browser`, {
+							description: `It is kept for now because your protected "${protectedUser.name}" uses it. Export your video before closing this tab, or free some space and import it again.`,
+						});
+						return;
+					}
+
 					const currentAssets = editor.media.getAssets();
 					editor.media.setAssets({
 						assets: currentAssets.filter((asset) => asset.id !== this.assetId),
 					});
 
-					// Its clips go from every scene that used it, not only the one on screen.
-					const usesAsset = (element: TimelineElement) => hasMediaId(element) && element.mediaId === this.assetId;
 					for (const scene of editor.scenes.getScenes()) {
 						if (!allTracks(scene.tracks).some((track) => track.elements.some(usesAsset))) continue;
 						const tracks = withoutElements({ tracks: scene.tracks, remove: usesAsset });
