@@ -7,9 +7,12 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Added
+- Local `colour-grade` renderer shader with a versioned uniform contract, golden-vector CPU tests, WGSL validation and an opt-in native GPU test.
+- Renderer build identity from the WASM binary, exposed in development and render performance diagnostics.
 - CI runs type checking, the production build, unit tests and lint on every pull request. Upstream CI ran no tests. Tests and lint are gated against a recorded baseline (#9, #10).
 
 ### Changed
+- Web builds consume locally generated WASM and verify its bytes in the installed package and static export. CI and deployment build Rust before installing web dependencies.
 - Rebranded as Ascendency Video Edit Pro: name, mark, metadata, onboarding and links. Privacy, terms and roadmap pages are rewritten for this project.
 - The editor is now a static, local-first site with no server ([ADR 0004](docs/adr/0004-static-local-first-deployment.md)). The editor lives at `/editor?project=<id>`.
 
