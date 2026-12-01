@@ -15,6 +15,7 @@ import { buildProjectContext } from "../context";
 import { localDirector } from "../local-director";
 import type { PlanProvider } from "../provider";
 import { ProtectionEditor } from "./protection-editor";
+import { AgentPanel } from "./agent-panel";
 
 type Proposal = {
 	plan: EditPlan;
@@ -230,6 +231,8 @@ export function DirectorView() {
 					</SectionContent>
 				</Section>
 			)}
+
+			<AgentPanel />
 
 			{journal.length > 0 && (
 				<Section>
