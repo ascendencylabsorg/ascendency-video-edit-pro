@@ -22,7 +22,6 @@ const links: CategoryLinks = {
 		{ label: "Terms of use", href: "/terms" },
 	],
 	company: [
-		{ label: "Brand", href: "/brand" },
 		{ label: "About", href: `${SOCIAL_LINKS.github}/blob/main/README.md` },
 	],
 };
