@@ -56,3 +56,6 @@ rust-migration-notes.md
 
 # Generated at build time (scripts/copy-ort-runtime.mjs)
 apps/web/public/ort/
+
+# Local agent tooling state
+.claude-flow/

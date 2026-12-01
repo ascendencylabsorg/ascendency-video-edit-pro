@@ -517,7 +517,7 @@ function NewProjectButton() {
 	return (
 		<Button
 			size="lg"
-			className="flex px-5 md:px-6"
+			className="bg-primary text-primary-foreground hover:bg-primary/90 flex px-5 md:px-6"
 			onClick={handleCreateProject}
 		>
 			<span className="text-sm font-medium hidden md:block">New project</span>
@@ -1007,7 +1007,7 @@ function EmptyState() {
 					videos. All privately.
 				</p>
 			</div>
-			<Button size="lg" className="gap-2" onClick={handleCreateProject}>
+			<Button size="lg" className="bg-primary text-primary-foreground hover:bg-primary/90 gap-2" onClick={handleCreateProject}>
 				<HugeiconsIcon icon={PlusSignIcon} />
 				Create your first project
 			</Button>

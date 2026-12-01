@@ -1,7 +1,10 @@
-import { Hero } from "@/components/landing/hero";
+import type { Metadata } from "next";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
-import type { Metadata } from "next";
+import { Hero } from "@/components/landing/hero";
+import { Principles } from "@/components/landing/principles";
+import { InDevelopment } from "@/components/landing/in-development";
+import { ClosingCall } from "@/components/landing/closing-call";
 import { SITE_URL } from "@/site/brand";
 
 export const metadata: Metadata = {
@@ -10,12 +13,17 @@ export const metadata: Metadata = {
 	},
 };
 
-export default async function Home() {
+export default function Home() {
 	return (
-		<div>
+		<>
 			<Header />
-			<Hero />
+			<main>
+				<Hero />
+				<Principles />
+				<InDevelopment />
+				<ClosingCall />
+			</main>
 			<Footer />
-		</div>
+		</>
 	);
 }

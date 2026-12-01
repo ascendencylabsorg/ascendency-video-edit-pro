@@ -138,21 +138,21 @@ function ParamInput({
 
 	if (param.type === "text") {
 		return (
-			<Textarea
+			<TextParamField
 				value={String(value)}
-				onChange={(event) => onPreview(event.currentTarget.value)}
-				onBlur={onCommit}
+				onPreview={onPreview}
+				onCommit={onCommit}
+				multiline
 			/>
 		);
 	}
 
 	if (param.type === "font") {
 		return (
-			<input
-				className="border-input bg-accent h-9 w-full rounded-md border px-3 text-sm outline-none"
+			<TextParamField
 				value={String(value)}
-				onChange={(event) => onPreview(event.currentTarget.value)}
-				onBlur={onCommit}
+				onPreview={onPreview}
+				onCommit={onCommit}
 			/>
 		);
 	}
@@ -219,6 +219,47 @@ function NumberParamField({
 			onScrub={previewFromDisplay}
 			onScrubEnd={onCommit}
 			onReset={handleReset}
+		/>
+	);
+}
+
+function parseText(input: string): string {
+	return input;
+}
+
+/**
+ * Free-text fields keep their own draft while focused. The committed value only changes on blur, so a field bound
+ * straight to it would snap back to the old text after every keystroke.
+ */
+function TextParamField({
+	value,
+	onPreview,
+	onCommit,
+	multiline = false,
+}: {
+	value: string;
+	onPreview: (value: ParamValue) => void;
+	onCommit: () => void;
+	multiline?: boolean;
+}) {
+	const draft = usePropertyDraft<string>({
+		displayValue: value,
+		parse: parseText,
+		onPreview,
+		onCommit,
+		supportsExpressions: false,
+	});
+	const fieldProps = {
+		value: draft.displayValue,
+		onFocus: draft.onFocus,
+		onChange: draft.onChange,
+		onBlur: draft.onBlur,
+	};
+	if (multiline) return <Textarea {...fieldProps} />;
+	return (
+		<input
+			className="border-input bg-accent h-9 w-full rounded-md border px-3 text-sm outline-none"
+			{...fieldProps}
 		/>
 	);
 }
