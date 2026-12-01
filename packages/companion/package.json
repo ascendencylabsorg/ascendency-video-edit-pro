@@ -1,0 +1,15 @@
+{
+  "name": "@ascendency/companion",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local companion that lets Claude Code, Codex or any MCP client direct the Ascendency Video Edit Pro editor open in your browser.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "ascendency-companion": "src/main.ts"
+  },
+  "scripts": {
+    "start": "bun src/main.ts",
+    "test": "bun test"
+  }
+}
