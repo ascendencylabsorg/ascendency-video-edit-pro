@@ -3,6 +3,7 @@ import type { Command, CommandResult } from "@/commands";
 import type { EditorSelectionSnapshot } from "@/selection/editor-selection";
 import { applyRippleAdjustments, computeRippleAdjustments } from "@/ripple";
 import type { SceneTracks } from "@/timeline/types";
+import { commandIncludesConsequences } from "@/editing/transaction";
 
 interface CommandHistoryEntry {
 	command: Command;
@@ -19,9 +20,12 @@ export class CommandManager {
 	constructor(private editor: EditorCore) {}
 
 	execute({ command }: { command: Command }): Command {
-		const beforeTracks = this.isRippleEnabled
-			? (this.editor.scenes.getActiveSceneOrNull()?.tracks ?? null)
-			: null;
+		// A staged edit transaction already contains its ripple consequences; applying ripple again would move
+		// attached material twice.
+		const beforeTracks =
+			this.isRippleEnabled && !commandIncludesConsequences(command)
+				? (this.editor.scenes.getActiveSceneOrNull()?.tracks ?? null)
+				: null;
 		const previousSelection = this.getSelectionSnapshot();
 		const result = command.execute();
 		this.applyRippleIfEnabled({ beforeTracks });
@@ -74,9 +78,10 @@ export class CommandManager {
 			return;
 		}
 
-		const beforeTracks = this.isRippleEnabled
-			? (this.editor.scenes.getActiveSceneOrNull()?.tracks ?? null)
-			: null;
+		const beforeTracks =
+			this.isRippleEnabled && !commandIncludesConsequences(entry.command)
+				? (this.editor.scenes.getActiveSceneOrNull()?.tracks ?? null)
+				: null;
 		const previousSelection = this.getSelectionSnapshot();
 		const result = entry.command.redo();
 		this.applyRippleIfEnabled({ beforeTracks });

@@ -1,0 +1,189 @@
+import type { EditorCore } from "@/core";
+import type { TEditJournalEntry } from "@/project/types";
+import type { SceneTracks, TimelineElement } from "@/timeline/types";
+import { findLook } from "@/colour/looks";
+import { editPlanSchema, planHash, type EditOperation, type EditPlan } from "./operations";
+import type { ElementProtection } from "./protection";
+import { revisionOf } from "./revision";
+import { allTracks, findElement, StagingError, stagePlan } from "./stage";
+import { EditTransactionCommand } from "./transaction";
+import { validateOperations, validateProtection, type ValidationIssue } from "./validate";
+
+export type Actor = { kind: "human" | "agent"; id: string };
+
+export type ValidationOutcome =
+	| { ok: true; plan: EditPlan; hash: string; before: SceneTracks; after: SceneTracks; changes: string[] }
+	| { ok: false; status: "invalid" | "stale" | "blocked" | "conflict"; issues: ValidationIssue[] };
+
+export type ApplyOutcome =
+	| { status: "applied"; revisionId: string; changes: string[] }
+	| { status: "duplicate"; revisionId: string; message: string }
+	| { status: "invalid" | "stale" | "blocked" | "conflict"; issues: ValidationIssue[] };
+
+const JOURNAL_LIMIT = 500;
+
+function percent(value: number | undefined): string {
+	return value === undefined ? "" : ` at ${Math.round(value * 100)}%`;
+}
+
+/** Describes an operation in editorial language, derived only from the operation data. */
+export function describeOperation({ operation, element }: { operation: EditOperation; element: TimelineElement | undefined }): string {
+	const name = element ? `"${element.name}"` : operation.target.elementId;
+	if (operation.kind === "apply_look") {
+		const look = findLook({ id: operation.look.id, version: operation.look.version });
+		const extras = Object.entries(operation.parameters)
+			.filter(([key, value]) => key !== "strength" && typeof value === "number" && value !== 0)
+			.map(([key, value]) => `${key} ${value > 0 ? "+" : ""}${Number(value).toFixed(2)}`);
+		return `Apply ${look?.name ?? operation.look.id}${percent(operation.parameters.strength)} to ${name}${extras.length ? ` (${extras.join(", ")})` : ""}`;
+	}
+	if (operation.kind === "remove_look") return `Remove the look from ${name}`;
+	return `Change ${Object.keys(operation.params).join(", ")} on ${name}`;
+}
+
+/**
+ * The edit gateway. Human controls and agents change a project through the same validated path: parse, check the
+ * base revision, check the operations, stage the whole plan on detached data, enforce protection on the staged
+ * outcome, then publish once as one undoable history entry and record it in the project's journal.
+ */
+export class EditGateway {
+	constructor(private readonly editor: EditorCore) {}
+
+	private readonly publish = (tracks: SceneTracks): void => this.editor.timeline.updateTracks(tracks);
+
+	private tracks(): SceneTracks {
+		const scene = this.editor.scenes.getActiveSceneOrNull();
+		if (!scene) throw new Error("No active scene");
+		return scene.tracks;
+	}
+
+	currentRevision(): string {
+		return revisionOf({ tracks: this.tracks() });
+	}
+
+	projectId(): string {
+		return this.editor.project.getActive().metadata.id;
+	}
+
+	journal(): readonly TEditJournalEntry[] {
+		return this.editor.project.getActiveOrNull()?.editing?.journal ?? [];
+	}
+
+	validate(input: unknown): ValidationOutcome {
+		const parsed = editPlanSchema.safeParse(input);
+		if (!parsed.success) {
+			return {
+				ok: false,
+				status: "invalid",
+				issues: parsed.error.issues.map((issue) => ({ code: "invalid_param" as const, message: `${issue.path.join(".")}: ${issue.message}` })),
+			};
+		}
+		const plan = parsed.data;
+		if (plan.projectId !== this.projectId()) {
+			return { ok: false, status: "conflict", issues: [{ code: "unknown_target", message: "The plan is for a different project" }] };
+		}
+		const before = this.tracks();
+		if (plan.baseRevisionId !== revisionOf({ tracks: before })) {
+			return {
+				ok: false,
+				status: "stale",
+				issues: [{ code: "unknown_target", message: "The project has changed since this plan was made; ask for a fresh proposal" }],
+			};
+		}
+		const operationIssues = validateOperations({ tracks: before, operations: plan.operations });
+		if (operationIssues.length > 0) return { ok: false, status: "invalid", issues: operationIssues };
+
+		let after: SceneTracks;
+		try {
+			after = stagePlan({ tracks: before, operations: plan.operations });
+		} catch (error) {
+			if (!(error instanceof StagingError)) throw error;
+			return { ok: false, status: "invalid", issues: [{ code: "unsupported_target", message: error.message, operationIndex: error.operationIndex }] };
+		}
+		const protectionIssues = validateProtection({ before, after });
+		if (protectionIssues.length > 0) return { ok: false, status: "blocked", issues: protectionIssues };
+
+		const changes = plan.operations.map((operation) =>
+			describeOperation({ operation, element: findElement({ tracks: before, ...operation.target })?.element }),
+		);
+		return { ok: true, plan, hash: planHash(plan), before, after, changes };
+	}
+
+	/** Shows the staged result in the viewer through the shared renderer, without changing the project. */
+	preview(input: unknown): ValidationOutcome {
+		const outcome = this.validate(input);
+		if (!outcome.ok) return outcome;
+		const beforeById = new Map(allTracks(outcome.before).flatMap((track) => track.elements.map((e) => [e.id, e] as const)));
+		const updates = allTracks(outcome.after).flatMap((track) =>
+			track.elements
+				.filter((element) => beforeById.get(element.id) !== element)
+				.map((element) => ({ trackId: track.id, elementId: element.id, updates: element })),
+		);
+		this.editor.timeline.discardPreview();
+		this.editor.timeline.previewElements({ updates });
+		return outcome;
+	}
+
+	discardPreview(): void {
+		this.editor.timeline.discardPreview();
+	}
+
+	apply({ plan: input, actor }: { plan: unknown; actor: Actor }): ApplyOutcome {
+		const parsed = editPlanSchema.safeParse(input);
+		if (parsed.success) {
+			const previous = this.journal().find((entry) => entry.idempotencyKey === parsed.data.idempotencyKey);
+			if (previous) {
+				if (previous.planHash === planHash(parsed.data)) {
+					return { status: "duplicate", revisionId: previous.resultRevisionId, message: "This plan was already applied; nothing was changed" };
+				}
+				return { status: "conflict", issues: [{ code: "unknown_target", message: "This request key was already used for a different plan" }] };
+			}
+		}
+		const outcome = this.validate(input);
+		if (!outcome.ok) return { status: outcome.status, issues: outcome.issues };
+
+		this.editor.timeline.discardPreview();
+		this.editor.command.execute({ command: new EditTransactionCommand({ before: outcome.before, after: outcome.after, label: outcome.plan.purpose, publish: this.publish }) });
+		const resultRevisionId = this.currentRevision();
+		this.recordJournal({
+			idempotencyKey: outcome.plan.idempotencyKey,
+			planHash: outcome.hash,
+			baseRevisionId: outcome.plan.baseRevisionId,
+			resultRevisionId,
+			appliedAt: new Date().toISOString(),
+			actor,
+			purpose: outcome.plan.purpose,
+			summary: outcome.changes,
+		});
+		return { status: "applied", revisionId: resultRevisionId, changes: outcome.changes };
+	}
+
+	/** Protection is a human decision: agents can read it but this is the only way to change it. */
+	setProtection({
+		target,
+		protection,
+		actor,
+	}: {
+		target: { trackId: string; elementId: string };
+		protection: ElementProtection | null;
+		actor: Actor;
+	}): void {
+		if (actor.kind !== "human") throw new Error("Only a person can change what is protected");
+		const before = this.tracks();
+		const located = findElement({ tracks: before, ...target });
+		if (!located) throw new Error("That element no longer exists");
+		const { protection: _previous, ...rest } = located.element;
+		const element = (protection ? { ...rest, protection } : rest) as TimelineElement;
+		const swap = <T extends { id: string; elements: TimelineElement[] }>(track: T): T =>
+			track.id === target.trackId ? { ...track, elements: track.elements.map((e) => (e.id === element.id ? element : e)) } : track;
+		const after: SceneTracks = { main: swap(before.main), overlay: before.overlay.map(swap), audio: before.audio.map(swap) };
+		const label = protection ? `Protect "${element.name}"` : `Remove protection from "${element.name}"`;
+		this.editor.command.execute({ command: new EditTransactionCommand({ before, after, label, publish: this.publish }) });
+	}
+
+	private recordJournal(entry: TEditJournalEntry): void {
+		const project = this.editor.project.getActive();
+		const journal = [...(project.editing?.journal ?? []), entry].slice(-JOURNAL_LIMIT);
+		this.editor.project.setActiveProject({ project: { ...project, editing: { ...project.editing, journal } } });
+		this.editor.save.markDirty({ force: true });
+	}
+}

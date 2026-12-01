@@ -61,7 +61,7 @@ jobs:
         working-directory: apps/web
         env:
           # Inherited: the WASM engine does not initialise under bun test. Tracked in #9.
-          BASELINE_TEST_FAILURES: "8"
+          BASELINE_TEST_FAILURES: "4"
         run: |
           set +e
           NODE_ENV=test bun test 2>&1 | tee ../../test-output.txt
