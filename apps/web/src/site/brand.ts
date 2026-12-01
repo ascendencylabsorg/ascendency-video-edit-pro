@@ -1,13 +1,12 @@
-export const SITE_URL = "https://opencut.app";
+/** Public URL of the deployed site, set at build time. Falls back to local development. */
+export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
 export const SITE_INFO = {
-	title: "OpenCut",
+	title: "Ascendency Video Edit Pro",
 	description:
-		"A simple but powerful video editor that gets the job done. In your browser.",
+		"A free, open-source video editor that you and your AI can both drive. It runs in your browser, and your media never leaves your device.",
 	url: SITE_URL,
-	openGraphImage: "/open-graph/default.jpg",
-	twitterImage: "/open-graph/default.jpg",
 	favicon: "/favicon.ico",
 };
 
-export const DEFAULT_LOGO_URL = "/logos/opencut/svg/logo.svg";
+export const DEFAULT_LOGO_URL = "/logos/ascendency/mark.svg";

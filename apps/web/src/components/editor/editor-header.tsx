@@ -13,7 +13,7 @@ import Link from "next/link";
 import { RenameProjectDialog } from "@/project/components/rename-project-dialog";
 import { DeleteProjectDialog } from "@/project/components/delete-project-dialog";
 import { useRouter } from "next/navigation";
-import { FaDiscord } from "react-icons/fa6";
+import { FaGithub } from "react-icons/fa6";
 import { ExportButton } from "./export-button";
 import { ThemeToggle } from "../theme-toggle";
 import { DEFAULT_LOGO_URL } from "@/site/brand";
@@ -137,13 +137,13 @@ function ProjectDropdown() {
 
 					<DropdownMenuSeparator />
 
-					<DropdownMenuItem asChild icon={<FaDiscord className="size-4!" />}>
+					<DropdownMenuItem asChild icon={<FaGithub className="size-4!" />}>
 						<Link
-							href={SOCIAL_LINKS.discord}
+							href={SOCIAL_LINKS.discussions}
 							target="_blank"
 							rel="noopener noreferrer"
 						>
-							Discord
+							Feedback and ideas
 						</Link>
 					</DropdownMenuItem>
 				</DropdownMenuContent>
