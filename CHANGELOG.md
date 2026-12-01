@@ -15,9 +15,10 @@ All notable changes to this project are documented in this file. The format foll
 ### Removed
 - Accounts, database, Redis, feedback API, Freesound proxy and online sound library, blog/sponsors/contributors pages, BotID, and the Cloudflare/OpenNext deployment.
 - Third-party analytics (Databuddy), which was configured with OpenCut's client id.
+- OpenCut's in-app product changelog and its content pipeline. This file is the changelog.
 
 ### Security
-- Upgraded every dependency with a known vulnerability: 72 high/critical findings and 156 in total, down to 0 open, with 5 reviewed exceptions in `osv-scanner.toml` (each with a reason and an expiry date). This includes Next.js 16.4.6, fixing a critical unauthenticated RCE in image optimisation.
+- Upgraded every dependency with a known vulnerability: 72 high/critical findings and 156 in total, down to 0 open, with 3 reviewed exceptions in `osv-scanner.toml` (each with a reason and an expiry date). This includes Next.js 16.4.6, fixing a critical unauthenticated RCE in image optimisation.
 - Added a required **Dependency audit** CI job (osv-scanner) over both the npm and Rust lockfiles.
 - Removed the unfinished desktop app (763 Rust crates).
 

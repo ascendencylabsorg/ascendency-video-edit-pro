@@ -18,7 +18,7 @@ type CategoryLinks = Record<Category, FooterLink[]>;
 const links: CategoryLinks = {
 	resources: [
 		{ label: "Roadmap", href: "/roadmap" },
-		{ label: "Changelog", href: "/changelog" },
+		{ label: "Changelog", href: `${SOCIAL_LINKS.github}/blob/main/CHANGELOG.md` },
 		{ label: "Privacy", href: "/privacy" },
 		{ label: "Terms of use", href: "/terms" },
 	],
