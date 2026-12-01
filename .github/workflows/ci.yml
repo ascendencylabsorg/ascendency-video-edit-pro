@@ -70,7 +70,7 @@ jobs:
         if: matrix.task == 'test'
         working-directory: apps/web
         env:
-          # Inherited: the WASM engine does not initialise under bun test. Tracked in #9.
+          # Inherited from upstream: 3 mask-snapping/insertion tests and 1 track-placement test.
           BASELINE_TEST_FAILURES: "4"
         run: |
           set +e
@@ -83,6 +83,10 @@ jobs:
           elif [ "$fails" -lt "$BASELINE_TEST_FAILURES" ]; then
             echo "::notice::Test failures fell to $fails. Lower BASELINE_TEST_FAILURES in ci.yml."
           fi
+      - name: Agent companion tests (pairing, origin allowlist, tool bridge)
+        if: matrix.task == 'test'
+        working-directory: packages/companion
+        run: bun test
       - name: Lint (ratchet against the recorded baseline)
         if: matrix.task == 'lint'
         env:
