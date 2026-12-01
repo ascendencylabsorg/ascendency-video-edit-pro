@@ -55,7 +55,10 @@ jobs:
       - name: Type check (all errors)
         if: matrix.task == 'typecheck'
         working-directory: apps/web
-        run: bunx tsc --noEmit --pretty false
+        run: |
+          # content-collections generates its module at build time; generate it before a standalone type check.
+          bun -e "const { createBuilder } = await import('@content-collections/core'); const b = await createBuilder('content-collections.ts'); await b.build();"
+          bunx tsc --noEmit --pretty false
       - name: Unit tests
         if: matrix.task == 'test'
         working-directory: apps/web
