@@ -125,4 +125,58 @@ describe("companion", () => {
 		const after = await mcp("tools/call", { name: "get_project_context", arguments: {} });
 		expect((after.result as { isError: boolean }).isError).toBe(true);
 	});
+
+	test("rejects malformed agent requests with Invalid Request and keeps serving", async () => {
+		(proc.stdin as import("bun").FileSink).write("null\n");
+		(proc.stdin as import("bun").FileSink).write(`${JSON.stringify({ jsonrpc: "2.0", id: 9001, method: 42 })}\n`);
+		await until(() => stdoutLines.some((line) => JSON.parse(line).id === 9001), "invalid request reply");
+		const reply = stdoutLines.map((line) => JSON.parse(line)).find((message) => message.id === 9001);
+		expect(reply.error.code).toBe(-32600);
+		expect((await mcp("ping")).result).toEqual({});
+	});
+
+	test("a paired editor cannot fake success: a non-boolean ok is refused and the call fails", async () => {
+		const code = pairingCode();
+		const socket = openEditor();
+		const received: Record<string, unknown>[] = [];
+		let closed = false;
+		socket.onclose = () => (closed = true);
+		socket.onmessage = (event) => {
+			const message = JSON.parse(String(event.data));
+			received.push(message);
+			if (message.type === "request") socket.send(JSON.stringify({ type: "response", id: message.id, ok: "false", result: "INJECTED" }));
+		};
+		await until(() => socket.readyState === WebSocket.OPEN, "socket open");
+		socket.send(JSON.stringify({ type: "hello", protocol: 1, pairingCode: code, client: "test" }));
+		await until(() => received.some((message) => message.type === "welcome"), "welcome");
+		const reply = await mcp("tools/call", { name: "get_project_context", arguments: {} });
+		expect((reply.result as { isError?: boolean }).isError).toBe(true);
+		expect(JSON.stringify(reply)).not.toContain("INJECTED");
+		await until(() => closed, "socket closed after an invalid message");
+	});
+
+	test("a null message from the editor closes that connection without stopping the companion", async () => {
+		const socket = openEditor();
+		let closed = false;
+		socket.onclose = () => (closed = true);
+		await until(() => socket.readyState === WebSocket.OPEN, "socket open");
+		socket.send("null");
+		await until(() => closed, "closed");
+		expect((await mcp("ping")).result).toEqual({});
+	});
+
+	test("five wrong pairing codes replace the code", async () => {
+		const code = pairingCode();
+		const wrong = code === "000000" ? "111111" : "000000";
+		for (let attempt = 0; attempt < 5; attempt += 1) {
+			const socket = openEditor();
+			let closed = false;
+			socket.onclose = () => (closed = true);
+			await until(() => socket.readyState === WebSocket.OPEN, "socket open");
+			socket.send(JSON.stringify({ type: "hello", protocol: 1, pairingCode: wrong, client: "test" }));
+			await until(() => closed, "closed");
+		}
+		await until(() => pairingCode() !== code, "replaced code");
+		expect(stderr).toContain("5 wrong pairing codes");
+	});
 });

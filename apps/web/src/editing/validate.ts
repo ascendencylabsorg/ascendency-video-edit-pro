@@ -7,6 +7,7 @@ import { ASPECT_LABELS, PROTECTION_ASPECTS, ROLE_LABELS, type ProtectionAspect }
 import { allTracks, findElement } from "./stage";
 
 export type IssueCode =
+	| "stale_revision"
 	| "unknown_target"
 	| "unsupported_target"
 	| "unknown_look"
@@ -116,6 +117,19 @@ export function aspectState({ element, aspect }: { element: TimelineElement; asp
 	return canonicalJson([params.visual, record.effects ?? [], record.masks ?? [], element.animations ?? null, record.hidden ?? null]);
 }
 
+/**
+ * What the containing track does to an element: a hidden track hides its picture and a muted track silences it, so
+ * hiding, muting or moving protected material onto such a track changes what the film shows and sounds like.
+ */
+function trackEffects(tracks: SceneTracks): Map<string, { hidden: boolean; muted: boolean }> {
+	const effects = new Map<string, { hidden: boolean; muted: boolean }>();
+	for (const track of allTracks(tracks)) {
+		const state = { hidden: "hidden" in track && track.hidden === true, muted: "muted" in track && track.muted === true };
+		for (const element of track.elements) effects.set(element.id, state);
+	}
+	return effects;
+}
+
 function elementEnd(element: TimelineElement): number {
 	return element.startTime + element.duration;
 }
@@ -128,6 +142,8 @@ export function validateProtection({ before, after }: { before: SceneTracks; aft
 	const issues: ValidationIssue[] = [];
 	const afterElements = new Map(allTracks(after).flatMap((track) => track.elements.map((element) => [element.id, element] as const)));
 	const sequenceEnd = Math.max(0, ...allTracks(after).flatMap((track) => track.elements.map(elementEnd)));
+	const beforeTrackEffects = trackEffects(before);
+	const afterTrackEffects = trackEffects(after);
 
 	for (const track of allTracks(before)) {
 		for (const element of track.elements) {
@@ -147,6 +163,14 @@ export function validateProtection({ before, after }: { before: SceneTracks; aft
 						elementId: element.id,
 					});
 				}
+			}
+			const wasOn = beforeTrackEffects.get(element.id);
+			const isOn = afterTrackEffects.get(element.id);
+			if (protection.locks.visual && wasOn && isOn && wasOn.hidden !== isOn.hidden) {
+				issues.push({ code: "protection_violation", message: `This would ${isOn.hidden ? "hide" : "unhide"} ${label} (its track visibility)`, elementId: element.id });
+			}
+			if (protection.locks.audio && wasOn && isOn && wasOn.muted !== isOn.muted) {
+				issues.push({ code: "protection_violation", message: `This would ${isOn.muted ? "silence" : "unmute"} ${label} (its track mute)`, elementId: element.id });
 			}
 			if (protection.role === "opening" && staged.startTime !== 0) {
 				issues.push({ code: "role_violation", message: `${label} must stay at the start of the film`, elementId: element.id });

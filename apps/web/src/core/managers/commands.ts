@@ -7,6 +7,9 @@ import { commandIncludesConsequences } from "@/editing/transaction";
 
 interface CommandHistoryEntry {
 	command: Command;
+	/** Where the change was made: undo and redo return there first, so a command never acts on another scene. */
+	projectId: string | null;
+	sceneId: string | null;
 	previousSelection: EditorSelectionSnapshot;
 	selectionOverride?: EditorSelectionSnapshot;
 }
@@ -20,6 +23,7 @@ export class CommandManager {
 	constructor(private editor: EditorCore) {}
 
 	execute({ command }: { command: Command }): Command {
+		const location = this.currentLocation();
 		// A staged edit transaction already contains its ripple consequences; applying ripple again would move
 		// attached material twice.
 		const beforeTracks =
@@ -38,6 +42,7 @@ export class CommandManager {
 		this.runReactors();
 		this.history.push({
 			command,
+			...location,
 			previousSelection,
 			selectionOverride,
 		});
@@ -48,6 +53,7 @@ export class CommandManager {
 	push({ command }: { command: Command }): void {
 		this.history.push({
 			command,
+			...this.currentLocation(),
 			previousSelection: this.getSelectionSnapshot(),
 		});
 		this.redoStack = [];
@@ -60,6 +66,11 @@ export class CommandManager {
 	undo(): void {
 		if (this.history.length === 0) return;
 		const entry = this.history.pop();
+		if (entry && !this.returnTo(entry)) {
+			// Made in a project that is no longer open: it cannot be undone here, and older entries are equally stale.
+			this.clear();
+			return;
+		}
 		this.editor.scenes.takeRejection();
 		entry?.command.undo();
 		if (entry && this.editor.scenes.takeRejection()) {
@@ -87,6 +98,10 @@ export class CommandManager {
 		if (!entry) {
 			return;
 		}
+		if (!this.returnTo(entry)) {
+			this.clear();
+			return;
+		}
 
 		const beforeTracks =
 			this.isRippleEnabled && !commandIncludesConsequences(entry.command)
@@ -105,6 +120,8 @@ export class CommandManager {
 
 		this.history.push({
 			command: entry.command,
+			projectId: entry.projectId,
+			sceneId: entry.sceneId,
 			previousSelection,
 			selectionOverride,
 		});
@@ -121,6 +138,24 @@ export class CommandManager {
 	clear(): void {
 		this.history = [];
 		this.redoStack = [];
+	}
+
+	private currentLocation(): { projectId: string | null; sceneId: string | null } {
+		return {
+			projectId: this.editor.project.getActiveOrNull()?.metadata.id ?? null,
+			sceneId: this.editor.scenes.getActiveSceneOrNull()?.id ?? null,
+		};
+	}
+
+	/** Brings the entry's scene forward; false if the entry belongs to a project that is not open. */
+	private returnTo(entry: CommandHistoryEntry): boolean {
+		const here = this.currentLocation();
+		if (entry.projectId !== here.projectId) return false;
+		if (entry.sceneId && entry.sceneId !== here.sceneId) {
+			if (!this.editor.scenes.getScenes().some((scene) => scene.id === entry.sceneId)) return false;
+			this.editor.scenes.activateScene({ sceneId: entry.sceneId });
+		}
+		return true;
 	}
 
 	private getSelectionSnapshot(): EditorSelectionSnapshot {

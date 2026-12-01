@@ -72,7 +72,7 @@ export class TimelineManager {
 	 * A director or agent proposal shown in the viewer. Kept apart from the interactive preview overlay so that a
 	 * property commit can never publish an unaccepted proposal, and bound to its scene so it cannot leak into another.
 	 */
-	private proposal: { sceneId: string; tracks: SceneTracks } | null = null;
+	private proposal: { id: string; sceneId: string; tracks: SceneTracks } | null = null;
 	public readonly dragSource = new TimelineDragSource();
 
 	constructor(private editor: EditorCore) {}
@@ -766,10 +766,18 @@ export class TimelineManager {
 		}
 	}
 
-	showProposal({ sceneId, tracks }: { sceneId: string; tracks: SceneTracks }): void {
+	showProposal({ id, sceneId, tracks }: { id: string; sceneId: string; tracks: SceneTracks }): void {
 		this.previewOverlay.clear();
 		this.previewTracks = null;
-		this.proposal = { sceneId, tracks };
+		this.proposal = { id, sceneId, tracks };
+		this.notify();
+	}
+
+	/** Drops every transient preview (manual property preview and proposal), e.g. on scene switch or project load. */
+	resetTransientState(): void {
+		this.previewOverlay.clear();
+		this.previewTracks = null;
+		this.proposal = null;
 		this.notify();
 	}
 
@@ -777,6 +785,11 @@ export class TimelineManager {
 		if (!this.proposal) return;
 		this.proposal = null;
 		this.notify();
+	}
+
+	/** The id of the proposal on screen, if it belongs to the active scene. */
+	shownProposalId(): string | null {
+		return this.hasProposal() ? (this.proposal?.id ?? null) : null;
 	}
 
 	hasProposal(): boolean {

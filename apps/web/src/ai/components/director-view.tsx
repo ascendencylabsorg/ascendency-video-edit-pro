@@ -18,6 +18,8 @@ import { ProtectionEditor } from "./protection-editor";
 import { AgentPanel } from "./agent-panel";
 
 type Proposal = {
+	/** The gateway's id for this proposal; null when it could not be staged (shown with its issues only). */
+	proposalId: string | null;
 	plan: EditPlan;
 	rationale: string[];
 	changes: string[];
@@ -48,26 +50,26 @@ export function DirectorView() {
 	const [proposal, setProposal] = useState<Proposal | null>(null);
 	const [notice, setNotice] = useState<{ message: string; suggestions: string[] } | null>(null);
 	// What the viewer actually shows: a manual edit or a scene switch clears the proposal layer.
-	const showingProposal = useEditor((e) => e.timeline.hasProposal());
+	const shownProposalId = useEditor((e) => e.timeline.shownProposalId());
+	const currentProposalId = useEditor((e) => e.editing.currentProposal()?.id ?? null);
+	const showingProposal = proposal?.proposalId != null && shownProposalId === proposal.proposalId;
+	// Another proposal (for example from a connected agent) has taken the viewer; this one can no longer be accepted.
+	const isReplaced = proposal?.proposalId != null && currentProposalId !== proposal.proposalId;
 	const [working, setWorking] = useState(false);
 
-	const isStale = proposal !== null && context !== null && proposal.plan.baseRevisionId !== context.revisionId;
+	const isStale = proposal !== null && ((context !== null && proposal.plan.baseRevisionId !== context.revisionId) || isReplaced);
 	const protectedElements = context?.elements.filter((element) => element.protection) ?? [];
 	const singleSelected = context?.selected.length === 1 ? context.selected[0] : null;
 
-	const showProposal = (plan: EditPlan) => {
-		editor.editing.preview(plan);
-	};
-
-	const showOriginal = () => {
-		editor.editing.discardPreview();
+	const setVisible = (visible: boolean) => {
+		if (proposal?.proposalId) editor.editing.showProposal({ proposalId: proposal.proposalId, visible });
 	};
 
 	const propose = async () => {
 		if (!context || instruction.trim().length === 0) return;
 		setWorking(true);
 		setNotice(null);
-		showOriginal();
+		if (proposal?.proposalId) editor.editing.discardProposal({ proposalId: proposal.proposalId });
 		try {
 			const response = await PROVIDER.propose({ instruction, context, requestId: generateUUID() });
 			if (response.kind === "unsupported") {
@@ -75,23 +77,23 @@ export function DirectorView() {
 				setNotice({ message: response.message, suggestions: response.suggestions });
 				return;
 			}
-			const outcome = editor.editing.validate(response.plan);
+			const outcome = editor.editing.propose({ plan: response.plan, owner: PROVIDER.id });
 			setProposal({
+				proposalId: outcome.ok ? outcome.proposalId : null,
 				plan: response.plan,
 				rationale: response.rationale,
 				changes: outcome.ok ? outcome.changes : [],
 				issues: outcome.ok ? [] : outcome.issues,
 				status: outcome.ok ? "ready" : outcome.status,
 			});
-			if (outcome.ok) showProposal(response.plan);
 		} finally {
 			setWorking(false);
 		}
 	};
 
 	const accept = () => {
-		if (!proposal) return;
-		const outcome = editor.editing.apply({ plan: proposal.plan, actor: { kind: "agent", id: PROVIDER.id } });
+		if (!proposal?.proposalId) return;
+		const outcome = editor.editing.acceptProposal({ proposalId: proposal.proposalId, actor: { kind: "agent", id: PROVIDER.id } });
 		if (outcome.status === "applied") {
 			toast.success("Applied. Undo is one step if you change your mind.");
 			setProposal(null);
@@ -105,7 +107,7 @@ export function DirectorView() {
 	};
 
 	const discard = () => {
-		showOriginal();
+		if (proposal?.proposalId) editor.editing.discardProposal({ proposalId: proposal.proposalId });
 		setProposal(null);
 	};
 
@@ -195,7 +197,11 @@ export function DirectorView() {
 						{(isStale || proposal.status !== "ready") && (
 							<div role="alert" className="bg-destructive/10 border-destructive/20 rounded-md border p-3 text-sm">
 								{isStale ? (
-									<p>The project changed after this proposal was made. Propose again to see an up-to-date change.</p>
+									<p>
+										{isReplaced
+											? "A newer proposal is now on screen, so this one can no longer be accepted. Propose again if you still want it."
+											: "The project changed after this proposal was made. Propose again to see an up-to-date change."}
+									</p>
 								) : (
 									proposal.issues.map((issue) => <p key={issue.message}>{issue.message}</p>)
 								)}
@@ -207,7 +213,7 @@ export function DirectorView() {
 									type="button"
 									variant="outline"
 									aria-pressed={showingProposal}
-									onClick={() => (showingProposal ? showOriginal() : showProposal(proposal.plan))}
+									onClick={() => setVisible(!showingProposal)}
 								>
 									{showingProposal ? "Showing the proposal · show original" : "Showing the original · show proposal"}
 								</Button>

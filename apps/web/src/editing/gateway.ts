@@ -20,6 +20,11 @@ export type ApplyOutcome =
 	| { status: "duplicate"; revisionId: string; message: string }
 	| { status: "invalid" | "stale" | "blocked" | "conflict"; issues: ValidationIssue[] };
 
+export type ProposeOutcome = (ValidationOutcome & { ok: false }) | (ValidationOutcome & { ok: true; proposalId: string });
+
+/** The one proposal that may currently be shown and accepted, and what it is bound to. */
+type ActiveProposal = { id: string; owner: string; projectId: string; sceneId: string; stagedRevisionId: string };
+
 /** The visible history of applied plans. */
 const JOURNAL_LIMIT = 500;
 /**
@@ -52,7 +57,15 @@ export function describeOperation({ operation, element }: { operation: EditOpera
  * outcome, then publish once as one undoable history entry and record it in the project's journal.
  */
 export class EditGateway {
+	private proposal: ActiveProposal | null = null;
+	private proposalCounter = 0;
+	private readonly pendingPlans = new Map<string, EditPlan>();
+
 	constructor(private readonly editor: EditorCore) {}
+
+	private activeSceneIdOrNull(): string | null {
+		return this.editor.scenes.getActiveSceneOrNull()?.id ?? null;
+	}
 
 	/** A publisher bound to one scene, so undo and redo always write to the scene the edit was made in. */
 	private publisherFor({ sceneId, allowProtectionChange = false }: { sceneId: string; allowProtectionChange?: boolean }) {
@@ -108,7 +121,7 @@ export class EditGateway {
 			return {
 				ok: false,
 				status: "stale",
-				issues: [{ code: "unknown_target", message: "The project has changed since this plan was made; ask for a fresh proposal" }],
+				issues: [{ code: "stale_revision", message: "The project has changed since this plan was made; ask for a fresh proposal" }],
 			};
 		}
 		const operationIssues = validateOperations({ tracks: before, operations: plan.operations });
@@ -130,16 +143,81 @@ export class EditGateway {
 		return { ok: true, plan, hash: planHash(plan), before, after, changes };
 	}
 
-	/** Shows the staged result in the viewer through the shared renderer, without changing the project. */
-	preview(input: unknown): ValidationOutcome {
+	/**
+	 * Makes `input` THE proposal and shows its staged result in the viewer through the shared renderer, without changing
+	 * the project. There is only ever one proposal: a new one (from the director or an agent) replaces the previous one,
+	 * which can then no longer be accepted.
+	 */
+	propose({ plan: input, owner }: { plan: unknown; owner: string }): ProposeOutcome {
 		const outcome = this.validate(input);
 		if (!outcome.ok) return outcome;
-		this.editor.timeline.showProposal({ sceneId: this.activeSceneId(), tracks: outcome.after });
-		return outcome;
+		this.proposalCounter += 1;
+		const proposal: ActiveProposal = {
+			id: `proposal_${this.proposalCounter}`,
+			owner,
+			projectId: this.projectId(),
+			sceneId: this.activeSceneId(),
+			stagedRevisionId: revisionOf({ tracks: outcome.after }),
+		};
+		this.proposal = proposal;
+		this.pendingPlans.clear();
+		this.pendingPlans.set(proposal.id, outcome.plan);
+		this.editor.timeline.showProposal({ id: proposal.id, sceneId: proposal.sceneId, tracks: outcome.after });
+		return { ...outcome, proposalId: proposal.id };
 	}
 
-	discardPreview(): void {
+	/** The A/B toggle: shows the proposal or the original. Only the current proposal, in its own scene, can be shown. */
+	showProposal({ proposalId, visible }: { proposalId: string; visible: boolean }): boolean {
+		if (!this.isCurrent(proposalId)) return false;
+		if (!visible) {
+			this.editor.timeline.clearProposal();
+			return true;
+		}
+		const project = this.editor.project.getActive();
+		const plan = this.pendingPlans.get(proposalId);
+		const outcome = plan ? this.validate(plan) : null;
+		if (!outcome?.ok || !project) return false;
+		this.editor.timeline.showProposal({ id: proposalId, sceneId: this.activeSceneId(), tracks: outcome.after });
+		return true;
+	}
+
+	discardProposal({ proposalId }: { proposalId: string }): void {
+		if (this.proposal?.id !== proposalId) return;
+		this.proposal = null;
+		this.pendingPlans.delete(proposalId);
 		this.editor.timeline.clearProposal();
+	}
+
+	/** Which proposal is current, and whose, so each panel can tell when its proposal has been replaced. */
+	currentProposal(): { id: string; owner: string } | null {
+		return this.proposal ? { id: this.proposal.id, owner: this.proposal.owner } : null;
+	}
+
+	/**
+	 * Commits exactly the change that was previewed. Refused as stale if the proposal was replaced, the person moved to
+	 * another scene or project, or the project changed so that the same plan would now produce a different result.
+	 */
+	acceptProposal({ proposalId, actor }: { proposalId: string; actor: Actor }): ApplyOutcome {
+		const proposal = this.proposal;
+		const plan = this.pendingPlans.get(proposalId);
+		if (!proposal || proposal.id !== proposalId || !plan) {
+			return { status: "stale", issues: [{ code: "stale_revision", message: "This proposal was replaced by a newer one; nothing was applied" }] };
+		}
+		if (!this.isCurrent(proposalId)) {
+			return { status: "stale", issues: [{ code: "stale_revision", message: "This proposal was made for another scene or project; nothing was applied" }] };
+		}
+		const outcome = this.validate(plan);
+		if (outcome.ok && revisionOf({ tracks: outcome.after }) !== proposal.stagedRevisionId) {
+			return { status: "stale", issues: [{ code: "stale_revision", message: "The project changed since this was previewed; nothing was applied" }] };
+		}
+		const applied = this.apply({ plan, actor });
+		if (applied.status === "applied" || applied.status === "duplicate") this.discardProposal({ proposalId });
+		return applied;
+	}
+
+	private isCurrent(proposalId: string): boolean {
+		const proposal = this.proposal;
+		return proposal !== null && proposal.id === proposalId && proposal.projectId === this.projectId() && proposal.sceneId === this.activeSceneIdOrNull();
 	}
 
 	apply({ plan: input, actor }: { plan: unknown; actor: Actor }): ApplyOutcome {

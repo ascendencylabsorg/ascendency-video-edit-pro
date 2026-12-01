@@ -16,6 +16,8 @@ import {
 export type BridgeStatus = "disconnected" | "connecting" | "connected";
 
 export interface AgentProposal {
+	/** The gateway's id: Accept commits only this proposal, and only while it is still the current one. */
+	proposalId: string;
 	requestId: string;
 	agentName: string;
 	plan: EditPlan;
@@ -76,11 +78,11 @@ export class AgentBridge {
 		const proposal = useAgentBridgeStore.getState().proposal;
 		if (!proposal) return;
 		if (!accept) {
-			this.editor.editing.discardPreview();
+			this.editor.editing.discardProposal({ proposalId: proposal.proposalId });
 			this.settleProposal({ decision: "discarded" });
 			return;
 		}
-		const outcome = this.editor.editing.apply({ plan: proposal.plan, actor: { kind: "agent", id: `agent:${proposal.agentName}` } });
+		const outcome = this.editor.editing.acceptProposal({ proposalId: proposal.proposalId, actor: { kind: "agent", id: `agent:${proposal.agentName}` } });
 		this.settleProposal({ decision: outcome.status === "applied" ? "accepted" : "failed", outcome });
 	}
 
@@ -136,11 +138,12 @@ export class AgentBridge {
 			return { ok: false, status: "busy", issues: [{ message: "The person is still reviewing an earlier proposal" }] };
 		}
 		const rationale = Array.isArray(args.rationale) ? args.rationale.filter((line): line is string => typeof line === "string").slice(0, 20) : [];
-		this.editor.editing.preview(outcome.plan);
+		const shown = this.editor.editing.propose({ plan: outcome.plan, owner: "agent" });
+		if (!shown.ok) return { ok: false, status: shown.status, issues: shown.issues };
 		const agentName = useAgentBridgeStore.getState().agentName ?? "agent";
 		return new Promise((resolve) => {
 			this.decide = resolve;
-			useAgentBridgeStore.setState({ proposal: { requestId: outcome.plan.idempotencyKey, agentName, plan: outcome.plan, rationale, changes: outcome.changes } });
+			useAgentBridgeStore.setState({ proposal: { proposalId: shown.proposalId, requestId: outcome.plan.idempotencyKey, agentName, plan: outcome.plan, rationale, changes: outcome.changes } });
 		});
 	}
 }

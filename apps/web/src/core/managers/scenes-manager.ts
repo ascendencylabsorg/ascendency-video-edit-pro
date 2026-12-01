@@ -88,12 +88,23 @@ export class ScenesManager {
 	}
 
 	async switchToScene({ sceneId }: { sceneId: string }): Promise<void> {
+		this.activateScene({ sceneId });
+	}
+
+	/**
+	 * Makes a scene active synchronously. Undo and redo use it to return to the scene a change was made in, so every
+	 * command reads and writes its own scene. Any preview or proposal belongs to the scene being left and is dropped.
+	 */
+	activateScene({ sceneId }: { sceneId: string }): void {
 		const targetScene = this.list.find((s) => s.id === sceneId);
 
 		if (!targetScene) {
 			throw new Error("Scene not found");
 		}
-		this.editor.timeline.clearProposal();
+		if (this.active?.id === sceneId) {
+			return;
+		}
+		this.editor.timeline.resetTransientState();
 
 		const activeProject = this.editor.project.getActive();
 
@@ -258,13 +269,34 @@ export class ScenesManager {
 		return this.list;
 	}
 
+	/**
+	 * Publishes a whole scene list (scene and bookmark commands, and their undo). Like a track update, it is refused if
+	 * it would change protected work in any scene, or delete a scene that holds protected work.
+	 */
 	setScenes({
 		scenes,
 		activeSceneId,
 	}: {
 		scenes: TScene[];
 		activeSceneId?: string;
-	}): void {
+	}): boolean {
+		const next = new Map(scenes.map((scene) => [scene.id, scene]));
+		const messages = this.list.flatMap((previous) => {
+			const replacement = next.get(previous.id);
+			if (!replacement) {
+				const holdsProtectedWork = protectionViolations({
+					before: previous.tracks,
+					after: { ...previous.tracks, main: { ...previous.tracks.main, elements: [] }, overlay: [], audio: [] },
+					allowProtectionChange: false,
+				});
+				return holdsProtectedWork.length > 0 ? [`Scene "${previous.name}" holds protected work and cannot be removed`] : [];
+			}
+			return protectionViolations({ before: previous.tracks, after: replacement.tracks, allowProtectionChange: false });
+		});
+		if (messages.length > 0) {
+			this.reject(messages);
+			return false;
+		}
 		this.list = scenes;
 		const nextActiveSceneId = activeSceneId ?? this.active?.id ?? null;
 		this.active = nextActiveSceneId
@@ -284,6 +316,7 @@ export class ScenesManager {
 			};
 			this.editor.project.setActiveProject({ project: updatedProject });
 		}
+		return true;
 	}
 
 	subscribe(listener: () => void): () => void {
@@ -316,8 +349,7 @@ export class ScenesManager {
 
 		const violations = protectionViolations({ before: target.tracks, after: tracks, allowProtectionChange });
 		if (violations.length > 0) {
-			this.lastRejection = violations;
-			this.rejectionListeners.forEach((listener) => listener(violations));
+			this.reject(violations);
 			return false;
 		}
 
@@ -339,6 +371,11 @@ export class ScenesManager {
 			this.editor.project.setActiveProject({ project: updatedProject });
 		}
 		return true;
+	}
+
+	private reject(messages: string[]): void {
+		this.lastRejection = messages;
+		this.rejectionListeners.forEach((listener) => listener(messages));
 	}
 
 	/** Returns and clears the most recent refusal, so a command can tell that its change was not published. */

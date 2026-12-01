@@ -53,3 +53,19 @@ export const companionMessageSchema = z.discriminatedUnion("type", [
 	}),
 	z.object({ type: z.literal("bye"), reason: z.string().max(500) }),
 ]);
+
+/** What the companion accepts from the editor. Validated at runtime: a paired client is still untrusted input. */
+export const browserMessageSchema = z.union([
+	z.object({ type: z.literal("hello"), protocol: z.number().int(), pairingCode: z.string().regex(/^\d{6}$/), client: z.string().max(200) }).strict(),
+	z.object({ type: z.literal("response"), id: z.string().min(1).max(100), ok: z.literal(true), result: z.unknown() }).strict(),
+	z.object({ type: z.literal("response"), id: z.string().min(1).max(100), ok: z.literal(false), error: z.string().max(2000) }).strict(),
+	z.object({ type: z.literal("bye"), reason: z.string().max(500) }).strict(),
+]);
+
+/** A JSON-RPC 2.0 request or notification from the agent over stdio. */
+export const mcpRequestSchema = z.object({
+	jsonrpc: z.literal("2.0"),
+	id: z.union([z.string().max(200), z.number().int()]).optional(),
+	method: z.string().min(1).max(200),
+	params: z.record(z.string(), z.unknown()).optional(),
+});

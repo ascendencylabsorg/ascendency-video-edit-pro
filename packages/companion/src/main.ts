@@ -20,8 +20,9 @@ import {
 	BRIDGE_PROTOCOL_VERSION,
 	TOOL_DESCRIPTIONS,
 	isAgentTool,
+	browserMessageSchema,
+	mcpRequestSchema,
 	type AgentTool,
-	type BrowserToCompanion,
 	type CompanionToBrowser,
 } from "../../../apps/web/src/ai/bridge/protocol";
 import { ALLOWED_ORIGINS, isAllowedOrigin } from "./origins";
@@ -30,9 +31,21 @@ const VERSION = "0.1.0";
 const MCP_PROTOCOL_VERSION = "2025-06-18";
 const PROPOSAL_TIMEOUT_MS = 10 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 30 * 1000;
+/** A pairing code is valid for ten minutes and for five wrong guesses, whichever comes first. */
+const PAIRING_CODE_LIFETIME_MS = 10 * 60 * 1000;
+const MAX_FAILED_PAIRINGS = 5;
 
 const port = Number(process.env.ASCENDENCY_BRIDGE_PORT ?? BRIDGE_DEFAULT_PORT);
-let pairingCode = String(randomInt(0, 1_000_000)).padStart(6, "0");
+let pairingCode = "";
+let pairingCodeIssuedAt = 0;
+let failedPairings = 0;
+
+function issuePairingCode(reason: string): void {
+	pairingCode = String(randomInt(0, 1_000_000)).padStart(6, "0");
+	pairingCodeIssuedAt = Date.now();
+	failedPairings = 0;
+	process.stderr.write(`[ascendency-companion] ${reason}. Pairing code: ${pairingCode}  (Editor > Director > Connect an agent)\n`);
+}
 let agentName = "agent";
 
 type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> };
@@ -83,26 +96,34 @@ Bun.serve<{ paired: boolean }>({
 	},
 	websocket: {
 		message(socket, raw) {
-			let message: BrowserToCompanion;
+			let json: unknown;
 			try {
-				message = JSON.parse(String(raw)) as BrowserToCompanion;
+				json = JSON.parse(String(raw));
 			} catch {
 				socket.close(1003, "Invalid JSON");
 				return;
 			}
+			const parsed = browserMessageSchema.safeParse(json);
+			if (!parsed.success) {
+				socket.close(1003, "Invalid message");
+				return;
+			}
+			const message = parsed.data;
 			const send = (reply: CompanionToBrowser) => socket.send(JSON.stringify(reply));
 			if (!socket.data.paired) {
+				if (Date.now() - pairingCodeIssuedAt > PAIRING_CODE_LIFETIME_MS) issuePairingCode("The pairing code expired");
 				if (message.type !== "hello" || message.protocol !== BRIDGE_PROTOCOL_VERSION || message.pairingCode !== pairingCode) {
+					failedPairings += 1;
 					send({ type: "rejected", reason: "That pairing code is not right. Check the code in the companion's terminal." });
 					socket.close(4001, "Pairing failed");
+					if (failedPairings >= MAX_FAILED_PAIRINGS) issuePairingCode(`${MAX_FAILED_PAIRINGS} wrong pairing codes; the code was replaced`);
 					return;
 				}
 				editor?.close();
 				socket.data.paired = true;
 				editor = { send, close: () => socket.close(4000, "Replaced by a newer editor connection") };
-				pairingCode = String(randomInt(0, 1_000_000)).padStart(6, "0");
 				send({ type: "welcome", agentName, sessionId: randomUUID() });
-				log(`editor connected. New pairing code for the next connection: ${pairingCode}`);
+				issuePairingCode("Editor connected; the code it used is spent");
 				return;
 			}
 			if (message.type === "response") {
@@ -110,7 +131,7 @@ Bun.serve<{ paired: boolean }>({
 				if (!entry) return;
 				clearTimeout(entry.timer);
 				pending.delete(message.id);
-				if (message.ok) entry.resolve(message.result);
+				if (message.ok === true) entry.resolve(message.result);
 				else entry.reject(new Error(message.error));
 			} else if (message.type === "bye") {
 				log(`editor disconnected: ${message.reason}`);
@@ -128,7 +149,7 @@ Bun.serve<{ paired: boolean }>({
 });
 
 log(`listening on ws://127.0.0.1:${port}${BRIDGE_PATH} (accepted origins: ${ALLOWED_ORIGINS.join(", ")})`);
-log(`pairing code: ${pairingCode}  (Editor > Director > Connect an agent)`);
+issuePairingCode("Ready");
 
 // ---- MCP over stdio (JSON-RPC 2.0, one message per line) ----
 
@@ -153,11 +174,18 @@ const toolSchemas: Record<AgentTool, object> = {
 
 const write = (message: object) => process.stdout.write(`${JSON.stringify(message)}\n`);
 
-async function handle(message: { id?: number | string; method?: string; params?: Record<string, unknown> }) {
-	const { id, method, params } = message;
+async function handle(raw: unknown) {
+	const parsed = mcpRequestSchema.safeParse(raw);
+	if (!parsed.success) {
+		const id = typeof raw === "object" && raw !== null && "id" in raw && (typeof raw.id === "string" || typeof raw.id === "number") ? raw.id : null;
+		return write({ jsonrpc: "2.0", id, error: { code: -32600, message: "Invalid Request" } });
+	}
+	const { id, method, params } = parsed.data;
 	if (method === "initialize") {
-		const clientInfo = params?.clientInfo as { name?: string } | undefined;
-		if (clientInfo?.name) agentName = clientInfo.name;
+		const clientInfo = params?.clientInfo;
+		if (typeof clientInfo === "object" && clientInfo !== null && "name" in clientInfo && typeof clientInfo.name === "string") {
+			agentName = clientInfo.name.slice(0, 100);
+		}
 		write({
 			jsonrpc: "2.0",
 			id,
@@ -181,7 +209,11 @@ async function handle(message: { id?: number | string; method?: string; params?:
 	}
 	if (method === "tools/call") {
 		const name = params?.name;
-		const args = (params?.arguments ?? {}) as Record<string, unknown>;
+		const rawArgs = params?.arguments ?? {};
+		if (typeof rawArgs !== "object" || rawArgs === null || Array.isArray(rawArgs)) {
+			return write({ jsonrpc: "2.0", id, error: { code: -32602, message: "Tool arguments must be an object" } });
+		}
+		const args = Object.fromEntries(Object.entries(rawArgs));
 		if (!isAgentTool(name)) {
 			return write({ jsonrpc: "2.0", id, error: { code: -32602, message: `Unknown tool: ${String(name)}` } });
 		}

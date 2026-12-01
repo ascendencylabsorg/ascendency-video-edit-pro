@@ -108,6 +108,7 @@ export class ProjectManager {
 		this.active = newProject;
 		this.notify();
 
+		this.leaveCurrentProject();
 		this.editor.media.clearAllAssets();
 		this.editor.scenes.initializeScenes({
 			scenes: newProject.scenes,
@@ -125,6 +126,12 @@ export class ProjectManager {
 		}
 	}
 
+	/** Undo history, previews and proposals belong to the project they were made in; none may act on another. */
+	private leaveCurrentProject(): void {
+		this.editor.command.clear();
+		this.editor.timeline.resetTransientState();
+	}
+
 	async loadProject({ id }: { id: string }): Promise<void> {
 		if (!this.isInitialized) {
 			this.isLoading = true;
@@ -133,6 +140,7 @@ export class ProjectManager {
 
 		this.editor.save.pause();
 		await this.ensureStorageMigrations();
+		this.leaveCurrentProject();
 		this.editor.media.clearAllAssets();
 		this.editor.scenes.clearScenes();
 

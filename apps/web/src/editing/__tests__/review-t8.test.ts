@@ -66,7 +66,7 @@ describe("T8 review regressions", () => {
 
 	test("2. a proposal preview does not follow the person into another scene", async () => {
 		const { editor, gateway } = fakeEditor({ otherSceneTracks: otherScene() });
-		gateway.preview(lookPlan({ base: gateway.currentRevision(), key: "k2" }));
+		gateway.propose({ plan: lookPlan({ base: gateway.currentRevision(), key: "k2" }), owner: "test" });
 		expect(editor.timeline.hasProposal()).toBe(true);
 		await editor.scenes.switchToScene({ sceneId: "scene_2" });
 		expect(editor.timeline.hasProposal()).toBe(false);
@@ -75,7 +75,7 @@ describe("T8 review regressions", () => {
 
 	test("3. committing a manual property preview never accepts a pending proposal", () => {
 		const { editor, gateway, state } = fakeEditor();
-		gateway.preview(lookPlan({ base: gateway.currentRevision(), key: "k3" }));
+		gateway.propose({ plan: lookPlan({ base: gateway.currentRevision(), key: "k3" }), owner: "test" });
 		const b = element({ tracks: state.tracks, elementId: "b" })!;
 		editor.timeline.previewElements({ updates: [{ trackId: "main", elementId: "b", updates: { params: { ...b.params, opacity: 0.5 } } }] });
 		editor.timeline.commitPreview();
