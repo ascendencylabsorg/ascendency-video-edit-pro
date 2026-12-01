@@ -4,3 +4,6 @@
 fe2762904cbb0f15a0ff1a0c1f33fd995242f149:README.md:generic-api-key:118
 e21c4674890a6f4b33d5623c19957b0741cde572:README.md:generic-api-key:118
 e21c4674890a6f4b33d5623c19957b0741cde572:apps/web/.env.example:generic-api-key:18
+# Companion test (2026-12-01): the RFC 6455 example handshake nonce, base64 of "the sample nonce". A protocol test
+# value, not a credential; the test now generates a random key instead.
+f32b2a8d3860e941d1374e7673244a1f20b55b08:packages/companion/test/companion.test.ts:generic-api-key:88

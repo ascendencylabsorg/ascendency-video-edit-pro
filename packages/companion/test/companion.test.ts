@@ -85,7 +85,7 @@ describe("companion", () => {
 	});
 
 	test("refuses connections from other websites", async () => {
-		const response = await fetch(`http://127.0.0.1:${PORT}/bridge`, { headers: { Origin: "https://evil.example", Upgrade: "websocket", Connection: "Upgrade", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==", "Sec-WebSocket-Version": "13" } });
+		const response = await fetch(`http://127.0.0.1:${PORT}/bridge`, { headers: { Origin: "https://evil.example", Upgrade: "websocket", Connection: "Upgrade", "Sec-WebSocket-Key": btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))), "Sec-WebSocket-Version": "13" } });
 		expect(response.status).toBe(403);
 	});
 
