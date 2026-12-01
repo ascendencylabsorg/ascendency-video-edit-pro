@@ -1,4 +1,4 @@
-import { betterAuth, type RateLimit } from "better-auth";
+import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { Redis } from "@upstash/redis";
 import { db } from "@/db";
@@ -24,14 +24,20 @@ export const auth = betterAuth({
 		enabled: true,
 	},
 	rateLimit: {
-		storage: "secondary-storage",
 		customStorage: {
-			get: async (key) => {
-				const value = await redis.get(key);
-				return value as RateLimit | undefined;
-			},
-			set: async (key, value) => {
-				await redis.set(key, value);
+			// Atomic fixed-window limiter (better-auth >= 1.7 requires a single consume step):
+			// INCR is atomic in Redis, so concurrent requests cannot all pass on a stale count.
+			consume: async (key, rule) => {
+				const counterKey = `rate-limit:${key}`;
+				const count = await redis.incr(counterKey);
+				if (count === 1) {
+					await redis.expire(counterKey, rule.window);
+				}
+				if (count > rule.max) {
+					const ttl = await redis.ttl(counterKey);
+					return { allowed: false, retryAfter: ttl > 0 ? ttl : rule.window };
+				}
+				return { allowed: true, retryAfter: null };
 			},
 		},
 	},
