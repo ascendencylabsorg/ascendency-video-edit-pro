@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 /**
  * The agent bridge protocol: JSON messages over a WebSocket between the editor tab and a local companion process.
  * The companion exposes the editor to an agent (Claude Code, Codex, any MCP client) as a small set of tools; every
@@ -38,3 +40,16 @@ export const TOOL_DESCRIPTIONS: Record<AgentTool, string> = {
 		"Show an edit plan to the person: it is previewed in their viewer with your rationale, and waits until they accept or discard it (up to 10 minutes). Returns their decision and, if accepted, the new revision. Protected elements cannot be changed, and you cannot change what is protected.",
 	get_edit_history: "Read the journal of edits applied through the director and agents in this project.",
 };
+
+/** Validates every message the editor receives from the companion: a system boundary, so nothing is trusted. */
+export const companionMessageSchema = z.discriminatedUnion("type", [
+	z.object({ type: z.literal("welcome"), agentName: z.string().min(1).max(100), sessionId: z.string().min(1).max(100) }),
+	z.object({ type: z.literal("rejected"), reason: z.string().max(500) }),
+	z.object({
+		type: z.literal("request"),
+		id: z.string().min(1).max(100),
+		tool: z.enum(AGENT_TOOLS),
+		args: z.record(z.string(), z.unknown()),
+	}),
+	z.object({ type: z.literal("bye"), reason: z.string().max(500) }),
+]);

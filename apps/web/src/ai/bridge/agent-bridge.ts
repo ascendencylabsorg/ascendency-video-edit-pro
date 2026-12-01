@@ -10,6 +10,7 @@ import {
 	type AgentTool,
 	type BrowserToCompanion,
 	type CompanionToBrowser,
+	companionMessageSchema,
 } from "./protocol";
 
 export type BridgeStatus = "disconnected" | "connecting" | "connected";
@@ -97,7 +98,9 @@ export class AgentBridge {
 	private async onMessage(raw: string): Promise<void> {
 		let message: CompanionToBrowser;
 		try {
-			message = JSON.parse(raw) as CompanionToBrowser;
+			const parsed = companionMessageSchema.safeParse(JSON.parse(raw));
+			if (!parsed.success) return;
+			message = parsed.data;
 		} catch {
 			return;
 		}
