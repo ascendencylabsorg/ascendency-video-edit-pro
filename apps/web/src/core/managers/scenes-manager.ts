@@ -303,9 +303,13 @@ export class ScenesManager {
 		}
 		this.list = scenes;
 		const nextActiveSceneId = activeSceneId ?? this.active?.id ?? null;
-		this.active = nextActiveSceneId
-			? (scenes.find((scene) => scene.id === nextActiveSceneId) ?? null)
-			: null;
+		// If the active scene is no longer in the list (e.g. undoing the creation of the scene you were in), fall back to
+		// the main scene, then the first: never leave scenes with none active.
+		this.active =
+			(nextActiveSceneId ? scenes.find((scene) => scene.id === nextActiveSceneId) : undefined) ??
+			scenes.find((scene) => scene.isMain) ??
+			scenes[0] ??
+			null;
 		this.notify();
 
 		const activeProject = this.editor.project.getActive();
@@ -395,6 +399,11 @@ export class ScenesManager {
 		if (activeProject) {
 			this.editor.project.setActiveProject({ project: { ...activeProject, scenes: list, currentSceneId: activeId ?? activeProject.currentSceneId } });
 		}
+	}
+
+	/** Refuses a change before it is attempted (for commands with side effects outside the scenes, such as storage). */
+	refuse(messages: string[]): void {
+		this.reject(messages);
 	}
 
 	private reject(messages: string[]): void {

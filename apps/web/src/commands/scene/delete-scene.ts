@@ -4,7 +4,10 @@ import type { TScene } from "@/timeline";
 import { canDeleteScene, getFallbackSceneAfterDelete } from "@/timeline/scenes";
 
 export class DeleteSceneCommand extends Command {
-	override readonly scope = "project" as const;
+	override getScope(): "project" {
+		return "project";
+	}
+
 	private savedScenes: TScene[] | null = null;
 	private savedActiveSceneId: string | null = null;
 	private deletedScene: TScene | null = null;

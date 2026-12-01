@@ -23,7 +23,7 @@ type OnboardingState = {
 	/** The tour moves on by itself after each step's narration, until the person pauses it. */
 	tourAutoAdvance: boolean;
 	setTourAutoAdvance: (value: boolean) => void;
-	/** Increases every time the tour starts, so a timer from an earlier run can never move a new one. */
+	/** Changes on every start, step change, pause or resume, so a timer set before any of them can never move the tour. */
 	tourRun: number;
 	/** After a step's narration ends: moves on from `fromStep` after `delayMs`, only if nothing has changed meanwhile. */
 	scheduleTourAdvance: (args: { fromStep: number; delayMs: number }) => void;
@@ -50,13 +50,15 @@ export const useOnboardingStore = create<OnboardingState>()(
 			helpOpen: false,
 			tourPending: false,
 			tourAutoAdvance: true,
-			setTourAutoAdvance: (tourAutoAdvance) => set({ tourAutoAdvance }),
+			setTourAutoAdvance: (tourAutoAdvance) => set((state) => ({ tourAutoAdvance, tourRun: state.tourRun + 1 })),
 			tourRun: 0,
 			scheduleTourAdvance: ({ fromStep, delayMs }) => {
 				const run = get().tourRun;
 				setTimeout(() => {
 					const state = get();
-					if (state.tourOpen && state.tourRun === run && state.tourStep === fromStep && state.tourAutoAdvance) set({ tourStep: fromStep + 1 });
+					if (state.tourOpen && state.tourRun === run && state.tourStep === fromStep && state.tourAutoAdvance) {
+						set({ tourStep: fromStep + 1, tourRun: state.tourRun + 1 });
+					}
 				}, delayMs);
 			},
 			openWelcome: () => set({ welcomeOpen: true }),
@@ -79,7 +81,7 @@ export const useOnboardingStore = create<OnboardingState>()(
 				useKeybindingsStore.getState().closeOverlay(TOUR_OVERLAY_ID);
 				set({ tourOpen: false });
 			},
-			setTourStep: (tourStep) => set({ tourStep }),
+			setTourStep: (tourStep) => set((state) => ({ tourStep, tourRun: state.tourRun + 1 })),
 			setHelpOpen: (helpOpen) => set({ helpOpen }),
 			setVoice: (voice) => set({ voice }),
 			setSpeed: (speed) => set({ speed: Math.min(2, Math.max(0.5, speed)) }),

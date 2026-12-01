@@ -6,6 +6,8 @@ import { storageService } from "@/services/storage/service";
 import { videoCache } from "@/services/video-cache/service";
 import { waveformCache } from "@/services/waveform-cache/service";
 import { hasMediaId } from "@/timeline/element-utils";
+import type { TimelineElement } from "@/timeline/types";
+import { allTracks } from "@/editing/stage";
 import type { SceneTracks } from "@/timeline";
 
 export class RemoveMediaAssetCommand extends Command {
@@ -40,6 +42,22 @@ export class RemoveMediaAssetCommand extends Command {
 
 		if (!this.removedAsset) {
 			console.error("Media asset not found:", this.assetId);
+			return;
+		}
+
+		// Protection first, before anything irreversible (revoking the file, clearing caches, deleting from storage):
+		// media used by a protected element in any scene cannot be removed.
+		const protectedUsers = editor.scenes
+			.getScenes()
+			.flatMap((scene) => allTracks(scene.tracks))
+			.flatMap((track): TimelineElement[] => track.elements)
+			.filter((element) => element.protection && hasMediaId(element) && element.mediaId === this.assetId);
+		if (protectedUsers.length > 0) {
+			const name = this.removedAsset.name;
+			this.removedAsset = null;
+			editor.scenes.refuse([
+				`"${name}" is used by protected work (${protectedUsers.map((element) => element.name).join(", ")}) and cannot be removed. Remove the protection in the Director panel first.`,
+			]);
 			return;
 		}
 

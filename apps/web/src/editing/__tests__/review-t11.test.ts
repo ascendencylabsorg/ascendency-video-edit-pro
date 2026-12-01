@@ -101,7 +101,7 @@ describe("T11 review regressions", () => {
 		const { storageService } = await import("@/services/storage/service");
 		const { editor, gateway, state } = fakeEditor();
 		Object.assign(editor, {
-			media: { clearAllAssets: () => {}, loadProjectMedia: () => Promise.resolve() },
+			media: { clearAllAssets: () => {}, loadProjectMedia: () => Promise.resolve(), getAssets: () => [], setAssets: () => {} },
 			save: { pause: () => {}, resume: () => {}, markDirty: () => {} },
 		});
 		const manager = new ProjectManager(editor);

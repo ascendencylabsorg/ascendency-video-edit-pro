@@ -23,7 +23,9 @@ export abstract class Command {
 	 * "scene": acts on the scene it was made in, so undo and redo return to that scene first (the default).
 	 * "project": changes the scene list itself (create, delete, rename a scene), so it needs no particular scene active.
 	 */
-	readonly scope: "scene" | "project" = "scene";
+	getScope(): "scene" | "project" {
+		return "scene";
+	}
 
 	abstract execute(): CommandResult | undefined;
 

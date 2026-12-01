@@ -105,6 +105,15 @@ export function fakeEditor({ tracks = sampleTracks(), otherSceneTracks }: { trac
 				state.saves += 1;
 			},
 		},
+		media: {
+			assets: [] as unknown[],
+			getAssets() {
+				return this.assets;
+			},
+			setAssets({ assets }: { assets: unknown[] }) {
+				this.assets = assets;
+			},
+		},
 	} as unknown as EditorCore & { command: CommandManager; editing: EditGateway; scenes: ScenesManager; timeline: TimelineManager };
 	Object.assign(editor, { command: new CommandManager(editor), scenes: new ScenesManager(editor), timeline: new TimelineManager(editor) });
 	const scenes = [scene({ id: "scene_1", sceneTracks: tracks }), ...(otherSceneTracks ? [scene({ id: "scene_2", sceneTracks: otherSceneTracks })] : [])];

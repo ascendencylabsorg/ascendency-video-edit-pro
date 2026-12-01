@@ -24,7 +24,7 @@ export class CommandManager {
 	constructor(private editor: EditorCore) {}
 
 	execute({ command }: { command: Command }): Command {
-		const location = { ...this.currentLocation(), scope: command.scope };
+		const location = { ...this.currentLocation(), scope: command.getScope() };
 		// A staged edit transaction already contains its ripple consequences; applying ripple again would move
 		// attached material twice.
 		const beforeTracks =
@@ -32,13 +32,13 @@ export class CommandManager {
 				? (this.editor.scenes.getActiveSceneOrNull()?.tracks ?? null)
 				: null;
 		const previousSelection = this.getSelectionSnapshot();
-		const snapshot = this.editor.scenes.captureState();
+		const snapshot = this.capture();
 		this.editor.scenes.takeRejection();
 		const result = command.execute();
 		if (this.editor.scenes.takeRejection()) {
 			// All or nothing: if any part was refused, every part already published (e.g. earlier children of a batch) is
 			// rolled back, so nothing changed and nothing enters history.
-			this.editor.scenes.restoreState(snapshot);
+			this.rollback(snapshot);
 			return command;
 		}
 		this.applyRippleIfEnabled({ beforeTracks });
@@ -58,7 +58,7 @@ export class CommandManager {
 		this.history.push({
 			command,
 			...this.currentLocation(),
-			scope: command.scope,
+			scope: command.getScope(),
 			previousSelection: this.getSelectionSnapshot(),
 		});
 		this.redoStack = [];
@@ -76,11 +76,11 @@ export class CommandManager {
 			this.clear();
 			return;
 		}
-		const snapshot = this.editor.scenes.captureState();
+		const snapshot = this.capture();
 		this.editor.scenes.takeRejection();
 		entry?.command.undo();
 		if (entry && this.editor.scenes.takeRejection()) {
-			this.editor.scenes.restoreState(snapshot);
+			this.rollback(snapshot);
 			this.history.push(entry);
 			return;
 		}
@@ -115,11 +115,11 @@ export class CommandManager {
 				? (this.editor.scenes.getActiveSceneOrNull()?.tracks ?? null)
 				: null;
 		const previousSelection = this.getSelectionSnapshot();
-		const snapshot = this.editor.scenes.captureState();
+		const snapshot = this.capture();
 		this.editor.scenes.takeRejection();
 		const result = entry.command.redo();
 		if (this.editor.scenes.takeRejection()) {
-			this.editor.scenes.restoreState(snapshot);
+			this.rollback(snapshot);
 			this.redoStack.push(entry);
 			return;
 		}
@@ -150,6 +150,24 @@ export class CommandManager {
 		this.redoStack = [];
 	}
 
+	/** Everything a command can publish: the project (settings included), its scenes, and the media list. */
+	private capture() {
+		return {
+			project: this.editor.project.getActiveOrNull(),
+			scenes: this.editor.scenes.captureState(),
+			assets: this.editor.media.getAssets(),
+		};
+	}
+
+	/** Puts back exactly what was captured, so a refused change leaves no part of itself behind. */
+	private rollback(snapshot: ReturnType<CommandManager["capture"]>): void {
+		if (snapshot.project && this.editor.project.getActiveOrNull() !== snapshot.project) {
+			this.editor.project.setActiveProject({ project: snapshot.project });
+		}
+		this.editor.scenes.restoreState(snapshot.scenes);
+		if (this.editor.media.getAssets() !== snapshot.assets) this.editor.media.setAssets({ assets: snapshot.assets });
+	}
+
 	private currentLocation(): { projectId: string | null; sceneId: string | null } {
 		return {
 			projectId: this.editor.project.getActiveOrNull()?.metadata.id ?? null,
@@ -161,13 +179,14 @@ export class CommandManager {
 	private returnTo(entry: CommandHistoryEntry): boolean {
 		const here = this.currentLocation();
 		if (entry.projectId !== here.projectId) return false;
-		// A scene-list change (e.g. deleting the scene that was active) is undone from wherever the person now is.
-		if (entry.scope === "project") return true;
-		if (entry.sceneId && entry.sceneId !== here.sceneId) {
-			if (!this.editor.scenes.getScenes().some((scene) => scene.id === entry.sceneId)) return false;
+		if (!entry.sceneId || entry.sceneId === here.sceneId) return true;
+		if (this.editor.scenes.getScenes().some((scene) => scene.id === entry.sceneId)) {
 			this.editor.scenes.activateScene({ sceneId: entry.sceneId });
+			return true;
 		}
-		return true;
+		// The scene is gone. Only a change to the scene list itself (for example deleting that scene) can be undone
+		// from elsewhere; a change made inside a scene that no longer exists cannot.
+		return entry.scope === "project";
 	}
 
 	private getSelectionSnapshot(): EditorSelectionSnapshot {
