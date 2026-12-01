@@ -50,6 +50,11 @@ export default function PrivacyPage() {
 					<li>
 						<strong>Platform logos in guides:</strong> small logos are loaded from Brandfetch (cdn.brandfetch.io).
 					</li>
+					<li>
+						<strong>Automatic captions:</strong> the first time you generate captions, the speech-recognition model is
+						downloaded from Hugging Face (huggingface.co). Transcription then runs on your device, and your audio is never
+						sent anywhere.
+					</li>
 				</ul>
 			</section>
 

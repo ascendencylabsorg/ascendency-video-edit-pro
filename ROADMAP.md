@@ -18,7 +18,7 @@ are not promised. Scope and decisions are recorded as [ADRs](docs/adr/).
 - Rebrand, set up a reproducible build, add unit tests and CI build/test/lint.
   - [x] CI: type check and production build required; tests and lint gated against a recorded baseline
   - [ ] Clear inherited test failures ([#9](https://github.com/ascendencylabsorg/ascendency-video-edit-pro/issues/9)) and lint problems ([#10](https://github.com/ascendencylabsorg/ascendency-video-edit-pro/issues/10))
-- Deploy a free public build.
+- [x] Deploy a free public build: static, isolated hosting with strict security headers ([ADR 0004](docs/adr/0004-static-local-first-deployment.md)).
 
 ## Phase 2: The editor your AI can use
 - Make the edit decision list (EDL) the single source of truth: open, versioned and documented.
