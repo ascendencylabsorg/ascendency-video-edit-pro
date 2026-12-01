@@ -1,5 +1,5 @@
 import { getRendererBuildInfo } from "opencut-wasm";
-import { z } from "zod";
+import { z } from "@/utils/zod";
 
 const buildInfoSchema = z.object({
 	crateVersion: z.string(),

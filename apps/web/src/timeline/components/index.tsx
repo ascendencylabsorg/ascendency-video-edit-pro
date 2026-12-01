@@ -458,6 +458,14 @@ export function Timeline() {
 					<SelectionBox
 						bounds={selectionBox?.bounds ?? null}
 					/>
+					{tracks.every((track) => track.elements.length === 0) && (
+						<div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
+							<p className="border-border bg-background/85 text-muted-foreground max-w-md rounded-md border border-dashed px-5 py-4 text-center text-sm leading-relaxed">
+								<span className="text-foreground font-medium">Your timeline is empty.</span> Press <span className="text-foreground">Import</span> on the left, then hover over a clip and press{" "}
+								<span className="text-foreground">+</span> to place it here, or drag it in. Stuck? Press <span className="text-foreground">What to do</span> at the top.
+							</p>
+						</div>
+					)}
 					<DragLine
 						dropTarget={dropTarget}
 						tracks={tracks}

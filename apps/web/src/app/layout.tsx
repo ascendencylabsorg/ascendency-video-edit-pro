@@ -16,7 +16,10 @@ export default function RootLayout({
 			<body className="font-sans antialiased">
 				<ThemeProvider
 					attribute="class"
-					defaultTheme="light"
+					themes={["jarvis", "black", "light"]}
+					defaultTheme="jarvis"
+					enableSystem={false}
+					storageKey="avep-theme"
 					disableTransitionOnChange={true}
 				>
 					<TooltipProvider>

@@ -28,20 +28,30 @@ export function BrandMark({ className, title }: BrandMarkProps) {
 	);
 }
 
+/** The product's full name as text: "Ascendency" over "Video Edit Pro". */
+export function ProductName({ className }: { className?: string }) {
+	return (
+		<span className={cn("flex flex-col leading-none", className)}>
+			<span className="text-primary font-mono text-[0.6rem] tracking-[0.28em] uppercase">Ascendency</span>
+			<span className="font-display text-[1.05rem] tracking-tight whitespace-nowrap">Video Edit Pro</span>
+		</span>
+	);
+}
+
 type WordmarkProps = {
 	className?: string;
 };
 
-/** Mark + product name: the serif name carries the identity; one cobalt hairline marks the "playhead". */
-export function Wordmark({ className }: WordmarkProps) {
+/** Mark + full product name: "Ascendency" (with an E) over "Video Edit Pro"; one accent hairline marks the "playhead". */
+export function Wordmark({ className, compact = false }: WordmarkProps & { compact?: boolean }) {
 	return (
 		<span className={cn("inline-flex items-center gap-2.5", className)}>
-			<BrandMark className="size-6" />
-			<span aria-hidden className="bg-primary h-5 w-px" />
-			<span className="font-display text-[1.375rem] leading-none tracking-tight">
-				Video Edit Pro
+			<BrandMark className={compact ? "size-5" : "size-6"} />
+			<span aria-hidden className="bg-primary h-6 w-px" />
+			<span className="flex flex-col leading-none">
+				<span className="text-primary font-mono text-[0.62rem] tracking-[0.28em] uppercase">Ascendency</span>
+				<span className={cn("font-display tracking-tight whitespace-nowrap", compact ? "text-[1.05rem]" : "text-[1.1rem] sm:text-[1.375rem]")}>Video Edit Pro</span>
 			</span>
-			<span className="sr-only">Ascendency Video Edit Pro, home</span>
 		</span>
 	);
 }

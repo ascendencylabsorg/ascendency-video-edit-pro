@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
 /* Custom variant for dark mode */
-@custom-variant dark (&:where(.dark, .dark *));
+/* The dark utilities apply to every dark theme: J.A.R.V.I.S. (the default), Black and the legacy .dark. */
+@custom-variant dark (&:where(.dark, .dark *, .jarvis, .jarvis *, .black, .black *));
 
 /* Plugins */
 @plugin "@tailwindcss/typography";
@@ -31,6 +32,13 @@
 }
 
 /* Light (default): warm ivory stone, ink text, cobalt for the one primary action and the playhead. */
+:root {
+  --clock-bg: #15140F;
+  --clock-fg: #FBFAF6;
+  --clock-meta: #CFCAC0;
+  --clock-edge: #1F2BD8;
+}
+
 :root {
   color-scheme: light;
   --background: #F3F0E9;
@@ -142,6 +150,137 @@
   --inverse-foreground: #15140F;
   --steel-sheen: linear-gradient(115deg, #2C2C28 0%, #42423D 38%, #1B1B18 62%, #2C2C28 100%);
   --shadow-frame: 0 18px 44px rgba(0, 0, 0, 0.6);
+}
+
+/* J.A.R.V.I.S. (default, Chris 1 Dec 2026): the V1 kit palette (cb-system docs/standards/bse-001/v1-kit/v1.css):
+   void #02060a, cyan #5fd6ff, ice #cdf4ff, amber #ffb547. */
+.jarvis {
+  color-scheme: dark;
+  --background: #02060A;
+  --foreground: #D3ECF6;
+  --card: #041019;
+  --card-foreground: #D3ECF6;
+  --popover: #071925;
+  --popover-hover: #0C2433;
+  --popover-foreground: #D3ECF6;
+  --primary: #5FD6FF;
+  --primary-foreground: #02060A;
+  --secondary: #0C2A3A;
+  --secondary-border: #1B4A60;
+  --secondary-foreground: #CDF4FF;
+  --muted: #0C1F2B;
+  --muted-foreground: #8FB0C0;
+  --accent: #0C2433;
+  --accent-foreground: #CDF4FF;
+  --destructive: #FF6B6B;
+  --destructive-foreground: #02060A;
+  --constructive: #5EE38F;
+  --constructive-foreground: #02060A;
+  --caution: #FFB547;
+  --caution-foreground: #02060A;
+  --border: #16303D;
+  --input: #041019;
+  --ring: #5FD6FF;
+  --sidebar-background: #030B12;
+  --sidebar-foreground: #D3ECF6;
+  --sidebar-primary: #CDF4FF;
+  --sidebar-primary-foreground: #02060A;
+  --sidebar-accent: #0C2433;
+  --sidebar-accent-foreground: #CDF4FF;
+  --sidebar-border: #16303D;
+  --sidebar-ring: #5FD6FF;
+  --sidebar: #041019;
+  --ink-2: #A9C8D6;
+  --line-strong: #2F6A85;
+  --inverse: #CDF4FF;
+  --inverse-foreground: #02060A;
+  --steel-sheen: linear-gradient(115deg, #0B2230 0%, #123447 38%, #071925 62%, #0B2230 100%);
+  --shadow-frame: 0 18px 44px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(95, 214, 255, 0.08);
+  --clock-bg: #010407;
+  --clock-fg: #F4FCFF;
+  --clock-meta: #9CC4D6;
+  --clock-edge: #FFB547;
+}
+
+.jarvis .panel {
+  --background: #071925;
+  --foreground: #D3ECF6;
+  --card: #071925;
+  --card-foreground: #D3ECF6;
+  --secondary: #0C2A3A;
+  --secondary-border: #1B4A60;
+  --secondary-foreground: #CDF4FF;
+  --muted: #0C2433;
+  --muted-foreground: #8FB0C0;
+  --accent: #0E2A3B;
+  --accent-foreground: #CDF4FF;
+  --border: #16303D;
+  --input: #0C2433;
+}
+
+/* Black: pure black, white text, amber focus. */
+.black {
+  color-scheme: dark;
+  --background: #000000;
+  --foreground: #F0F0F0;
+  --card: #0B0B0B;
+  --card-foreground: #F0F0F0;
+  --popover: #111111;
+  --popover-hover: #1C1C1C;
+  --popover-foreground: #F0F0F0;
+  --primary: #F0F0F0;
+  --primary-foreground: #000000;
+  --secondary: #1A1A1A;
+  --secondary-border: #333333;
+  --secondary-foreground: #FFFFFF;
+  --muted: #141414;
+  --muted-foreground: #A8A8A8;
+  --accent: #1C1C1C;
+  --accent-foreground: #FFFFFF;
+  --destructive: #FF6B6B;
+  --destructive-foreground: #000000;
+  --constructive: #5EE38F;
+  --constructive-foreground: #000000;
+  --caution: #FFB547;
+  --caution-foreground: #000000;
+  --border: #262626;
+  --input: #0B0B0B;
+  --ring: #FFB547;
+  --sidebar-background: #050505;
+  --sidebar-foreground: #F0F0F0;
+  --sidebar-primary: #FFFFFF;
+  --sidebar-primary-foreground: #000000;
+  --sidebar-accent: #1C1C1C;
+  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-border: #262626;
+  --sidebar-ring: #FFB547;
+  --sidebar: #0B0B0B;
+  --ink-2: #CFCFCF;
+  --line-strong: #5A5A5A;
+  --inverse: #FFFFFF;
+  --inverse-foreground: #000000;
+  --steel-sheen: linear-gradient(115deg, #1A1A1A 0%, #2E2E2E 38%, #0F0F0F 62%, #1A1A1A 100%);
+  --shadow-frame: 0 18px 44px rgba(0, 0, 0, 0.8);
+  --clock-bg: #FFFFFF;
+  --clock-fg: #000000;
+  --clock-meta: #3B3B3B;
+  --clock-edge: #FFB547;
+}
+
+.black .panel {
+  --background: #0B0B0B;
+  --foreground: #F0F0F0;
+  --card: #0B0B0B;
+  --card-foreground: #F0F0F0;
+  --secondary: #1A1A1A;
+  --secondary-border: #333333;
+  --secondary-foreground: #FFFFFF;
+  --muted: #161616;
+  --muted-foreground: #A8A8A8;
+  --accent: #1C1C1C;
+  --accent-foreground: #FFFFFF;
+  --border: #262626;
+  --input: #161616;
 }
 
 .dark .panel {

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../utils/zod";
 
 /**
  * The agent bridge protocol: JSON messages over a WebSocket between the editor tab and a local companion process.
