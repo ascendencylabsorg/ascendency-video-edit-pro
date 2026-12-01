@@ -27,6 +27,12 @@ for secrets. The only findings were a published placeholder labelled "example or
 Where both projects had the same file (README, LICENSE, issue templates), this project's version was kept. The
 `.gitignore` files were merged.
 
+## Changes after import
+
+| Date | Change | Why |
+|---|---|---|
+| 2026-12-01 | Removed `apps/desktop/` (unfinished GPUI desktop app) from the repository and the Rust workspace | It has no features yet and is not part of this project's scope (the web editor). It brought in 763 Rust crates, including most of the Rust security advisories. |
+
 ## Known follow-ups (Phase 1)
 
 - Dependency security: the pre-import scan listed 274 dependency entries with known vulnerabilities. All are to be

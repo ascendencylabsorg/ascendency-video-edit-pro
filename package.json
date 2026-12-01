@@ -26,13 +26,13 @@
     "@types/react": "^19.2.10",
     "@types/react-dom": "^19.2.3",
     "better-auth": "^1.4.15",
-    "next": "^16.2.4",
+    "next": "16.4.6",
     "opencut": ".",
     "opencut-wasm": "^0.2.10"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
-    "@next/eslint-plugin-next": "^16.2.4",
+    "@next/eslint-plugin-next": "16.4.6",
     "eslint": "^9.39.4",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-jsx-a11y": "^6.10.2",
@@ -46,5 +46,10 @@
   },
   "trustedDependencies": [
     "@tailwindcss/oxide"
-  ]
+  ],
+  "overrides": {
+    "next": "16.4.6",
+    "zod": "4.6.6",
+    "sharp": "^0.35.6"
+  }
 }

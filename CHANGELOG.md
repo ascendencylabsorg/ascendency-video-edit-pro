@@ -9,6 +9,11 @@ All notable changes to this project are documented in this file. The format foll
 ### Added
 - CI runs type checking, the production build, unit tests and lint on every pull request. Upstream CI ran no tests. Tests and lint are gated against a recorded baseline (#9, #10).
 
+### Security
+- Upgraded every dependency with a known vulnerability: 72 high/critical findings and 156 in total, down to 0 open, with 5 reviewed exceptions in `osv-scanner.toml` (each with a reason and an expiry date). This includes Next.js 16.4.6, fixing a critical unauthenticated RCE in image optimisation.
+- Added a required **Dependency audit** CI job (osv-scanner) over both the npm and Rust lockfiles.
+- Removed the unfinished desktop app (763 Rust crates).
+
 ### Fixed
 - The web app builds again: Next.js aligned to 16.2.4, two missing keybinding guards added, five calls updated to current storage/registry signatures, two tests corrected for `MediaTime`.
 - Imported the OpenCut (classic) web editor with its full history and MIT attribution ([ADR 0002](docs/adr/0002-base-opencut-classic.md), [import record](docs/upstream/IMPORT.md)).

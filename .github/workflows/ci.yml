@@ -25,6 +25,16 @@ jobs:
           docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 \
             git /repo --redact --verbose --exit-code 1
 
+  dependency-audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Scan npm and Rust lockfiles for known vulnerabilities (osv-scanner v2.7.0)
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src ghcr.io/google/osv-scanner:v2.7.0 \
+            scan source --config=/src/osv-scanner.toml -L /src/bun.lock -L /src/Cargo.lock
+
   web:
     name: Web (${{ matrix.task }})
     runs-on: ubuntu-latest
@@ -114,6 +124,8 @@ jobs:
           missing=0
           for c in $(git rev-list --no-merges "$BASE..$HEAD"); do
             if git merge-base --is-ancestor "$c" "$UPSTREAM_IMPORT" 2>/dev/null; then continue; fi
+            # Dependabot's commits are machine-generated and are not signed off.
+            if [ "$(git log -1 --format='%ae' "$c")" = "49699333+dependabot[bot]@users.noreply.github.com" ]; then continue; fi
             author="$(git log -1 --format='%an <%ae>' "$c")"
             if ! git log -1 --format='%B' "$c" | grep -qiF "Signed-off-by: $author"; then
               echo "::error::Commit $c is not signed off by its author ($author). See CONTRIBUTING.md (DCO)."

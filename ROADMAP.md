@@ -13,7 +13,7 @@ are not promised. Scope and decisions are recorded as [ADRs](docs/adr/).
 
 ## Phase 1: A working editor, live on the web
 - Bring in OpenCut's archived web editor with full history and attribution.
-- Upgrade every dependency with a known vulnerability. The baseline scan found 274 vulnerable entries; target is 0 high or critical.
+- [x] Upgrade every dependency with a known vulnerability (0 open; audit required in CI).
 - Remove inherited agent-instruction files and setup scripts we don't use.
 - Rebrand, set up a reproducible build, add unit tests and CI build/test/lint.
   - [x] CI: type check and production build required; tests and lint gated against a recorded baseline

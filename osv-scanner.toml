@@ -1,0 +1,27 @@
+# Reviewed exceptions for the dependency audit (CI job "Dependency audit").
+# Every entry needs a reason and an expiry date. When it expires, the finding fails CI again and must be re-reviewed.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2020-0071"
+ignoreUntil = 2027-03-01
+reason = "False positive: rust/crates/time is this project's own local crate (path dependency, v0.1.0), not the crates.io 'time' crate."
+
+[[IgnoredVulns]]
+id = "GHSA-wcg3-cvx6-7396"
+ignoreUntil = 2027-03-01
+reason = "Same false positive as RUSTSEC-2020-0071: local crate named 'time'."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2025-0048"
+ignoreUntil = 2027-03-01
+reason = "Informational 'unmaintained' notice for tsify-next (TypeScript bindings in rust/wasm), with no known vulnerability. Migrate to tsify."
+
+[[IgnoredVulns]]
+id = "GHSA-67mh-4wv8-2f99"
+ignoreUntil = 2027-03-01
+reason = "esbuild 0.18.20, pulled in only by drizzle-kit's dev loader. Affects esbuild's dev server, which this project never runs. Not shipped."
+
+[[IgnoredVulns]]
+id = "GHSA-rj75-hqrm-r3gf"
+ignoreUntil = 2027-03-01
+reason = "postcss-selector-parser 6.0.10, pinned exactly by @tailwindcss/typography. Build-time only, and parses this project's own CSS, never untrusted input."
