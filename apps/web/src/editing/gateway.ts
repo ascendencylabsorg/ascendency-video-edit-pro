@@ -188,6 +188,13 @@ export class EditGateway {
 		this.editor.timeline.clearProposal();
 	}
 
+	/** Forgets every proposal (project load or reload): none made before can be shown or accepted afterwards. */
+	resetProposals(): void {
+		this.proposal = null;
+		this.pendingPlans.clear();
+		this.editor.timeline.clearProposal();
+	}
+
 	/** Which proposal is current, and whose, so each panel can tell when its proposal has been replaced. */
 	currentProposal(): { id: string; owner: string } | null {
 		return this.proposal ? { id: this.proposal.id, owner: this.proposal.owner } : null;

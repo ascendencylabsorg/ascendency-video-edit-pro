@@ -72,10 +72,19 @@ export function Tour() {
 	}, [closeTour, isLast, setStep, step]);
 	const back = useCallback(() => setStep(Math.max(0, step - 1)), [setStep, step]);
 
+	const scheduleTourAdvance = useOnboardingStore((state) => state.scheduleTourAdvance);
+
+	// Leaving the page with the tour open must not leave the editor's shortcuts held.
+	useEffect(
+		() => () => {
+			if (useOnboardingStore.getState().tourOpen) useOnboardingStore.getState().closeTour();
+		},
+		[],
+	);
 	const narration = useNarration({
 		id: current.id,
 		onEnded: () => {
-			if (autoAdvance && !isLast) window.setTimeout(() => setStep(step + 1), 700);
+			if (autoAdvance && !isLast) scheduleTourAdvance({ fromStep: step, delayMs: 700 });
 		},
 	});
 	const { play, stop } = narration;

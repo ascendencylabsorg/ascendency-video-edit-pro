@@ -10,6 +10,7 @@ interface CommandHistoryEntry {
 	/** Where the change was made: undo and redo return there first, so a command never acts on another scene. */
 	projectId: string | null;
 	sceneId: string | null;
+	scope: "scene" | "project";
 	previousSelection: EditorSelectionSnapshot;
 	selectionOverride?: EditorSelectionSnapshot;
 }
@@ -23,7 +24,7 @@ export class CommandManager {
 	constructor(private editor: EditorCore) {}
 
 	execute({ command }: { command: Command }): Command {
-		const location = this.currentLocation();
+		const location = { ...this.currentLocation(), scope: command.scope };
 		// A staged edit transaction already contains its ripple consequences; applying ripple again would move
 		// attached material twice.
 		const beforeTracks =
@@ -31,10 +32,13 @@ export class CommandManager {
 				? (this.editor.scenes.getActiveSceneOrNull()?.tracks ?? null)
 				: null;
 		const previousSelection = this.getSelectionSnapshot();
+		const snapshot = this.editor.scenes.captureState();
 		this.editor.scenes.takeRejection();
 		const result = command.execute();
 		if (this.editor.scenes.takeRejection()) {
-			// The protection guard refused the change: nothing was published, so nothing enters history.
+			// All or nothing: if any part was refused, every part already published (e.g. earlier children of a batch) is
+			// rolled back, so nothing changed and nothing enters history.
+			this.editor.scenes.restoreState(snapshot);
 			return command;
 		}
 		this.applyRippleIfEnabled({ beforeTracks });
@@ -54,6 +58,7 @@ export class CommandManager {
 		this.history.push({
 			command,
 			...this.currentLocation(),
+			scope: command.scope,
 			previousSelection: this.getSelectionSnapshot(),
 		});
 		this.redoStack = [];
@@ -71,9 +76,11 @@ export class CommandManager {
 			this.clear();
 			return;
 		}
+		const snapshot = this.editor.scenes.captureState();
 		this.editor.scenes.takeRejection();
 		entry?.command.undo();
 		if (entry && this.editor.scenes.takeRejection()) {
+			this.editor.scenes.restoreState(snapshot);
 			this.history.push(entry);
 			return;
 		}
@@ -108,9 +115,11 @@ export class CommandManager {
 				? (this.editor.scenes.getActiveSceneOrNull()?.tracks ?? null)
 				: null;
 		const previousSelection = this.getSelectionSnapshot();
+		const snapshot = this.editor.scenes.captureState();
 		this.editor.scenes.takeRejection();
 		const result = entry.command.redo();
 		if (this.editor.scenes.takeRejection()) {
+			this.editor.scenes.restoreState(snapshot);
 			this.redoStack.push(entry);
 			return;
 		}
@@ -122,6 +131,7 @@ export class CommandManager {
 			command: entry.command,
 			projectId: entry.projectId,
 			sceneId: entry.sceneId,
+			scope: entry.scope,
 			previousSelection,
 			selectionOverride,
 		});
@@ -151,6 +161,8 @@ export class CommandManager {
 	private returnTo(entry: CommandHistoryEntry): boolean {
 		const here = this.currentLocation();
 		if (entry.projectId !== here.projectId) return false;
+		// A scene-list change (e.g. deleting the scene that was active) is undone from wherever the person now is.
+		if (entry.scope === "project") return true;
 		if (entry.sceneId && entry.sceneId !== here.sceneId) {
 			if (!this.editor.scenes.getScenes().some((scene) => scene.id === entry.sceneId)) return false;
 			this.editor.scenes.activateScene({ sceneId: entry.sceneId });

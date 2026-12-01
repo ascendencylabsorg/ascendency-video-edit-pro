@@ -55,12 +55,33 @@ function resolveZone(query: string): string | null {
 	return all.find((zone) => zone.toLowerCase().endsWith(`/${needle}`)) ?? all.find((zone) => zone.toLowerCase().includes(needle)) ?? null;
 }
 
+export function isValidTimeZone(tz: string): boolean {
+	try {
+		new Intl.DateTimeFormat("en-GB", { timeZone: tz });
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/** Saved extra clocks, keeping only entries with a real time zone: a damaged entry is dropped, never allowed to crash the header. */
+export function parseExtras(raw: string | null): ExtraClock[] {
+	try {
+		const stored: unknown = JSON.parse(raw ?? "[]");
+		if (!Array.isArray(stored)) return [];
+		return stored.flatMap((item): ExtraClock[] => {
+			if (typeof item !== "object" || item === null || !("tz" in item) || typeof item.tz !== "string" || !isValidTimeZone(item.tz)) return [];
+			const label = "label" in item && typeof item.label === "string" ? item.label.slice(0, 24) : undefined;
+			return [{ tz: item.tz, label }];
+		});
+	} catch {
+		return [];
+	}
+}
+
 function loadExtras(): ExtraClock[] {
 	try {
-		const stored: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
-		return Array.isArray(stored)
-			? stored.filter((item): item is ExtraClock => typeof item === "object" && item !== null && "tz" in item && typeof item.tz === "string")
-			: [];
+		return parseExtras(localStorage.getItem(STORAGE_KEY));
 	} catch {
 		return [];
 	}

@@ -4,6 +4,7 @@ import type { TScene } from "@/timeline";
 import { updateSceneInArray } from "@/timeline/scenes";
 
 export class RenameSceneCommand extends Command {
+	override readonly scope = "project" as const;
 	private savedScenes: TScene[] | null = null;
 	private previousName: string | null = null;
 

@@ -1,9 +1,11 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { useKeybindingsStore } from "@/actions/keybindings-store";
 import script from "./script.json";
 
 export type VoiceId = (typeof script.voices)[number]["id"];
 export const VOICES = script.voices;
+export const TOUR_OVERLAY_ID = "avep-guided-tour";
 export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 
 type OnboardingState = {
@@ -21,6 +23,10 @@ type OnboardingState = {
 	/** The tour moves on by itself after each step's narration, until the person pauses it. */
 	tourAutoAdvance: boolean;
 	setTourAutoAdvance: (value: boolean) => void;
+	/** Increases every time the tour starts, so a timer from an earlier run can never move a new one. */
+	tourRun: number;
+	/** After a step's narration ends: moves on from `fromStep` after `delayMs`, only if nothing has changed meanwhile. */
+	scheduleTourAdvance: (args: { fromStep: number; delayMs: number }) => void;
 	openWelcome: () => void;
 	closeWelcome: () => void;
 	startTour: () => void;
@@ -34,7 +40,7 @@ type OnboardingState = {
 
 export const useOnboardingStore = create<OnboardingState>()(
 	persist(
-		(set) => ({
+		(set, get) => ({
 			welcomeSeen: false,
 			voice: "bf_emma",
 			speed: 1,
@@ -45,11 +51,34 @@ export const useOnboardingStore = create<OnboardingState>()(
 			tourPending: false,
 			tourAutoAdvance: true,
 			setTourAutoAdvance: (tourAutoAdvance) => set({ tourAutoAdvance }),
+			tourRun: 0,
+			scheduleTourAdvance: ({ fromStep, delayMs }) => {
+				const run = get().tourRun;
+				setTimeout(() => {
+					const state = get();
+					if (state.tourOpen && state.tourRun === run && state.tourStep === fromStep && state.tourAutoAdvance) set({ tourStep: fromStep + 1 });
+				}, delayMs);
+			},
 			openWelcome: () => set({ welcomeOpen: true }),
 			closeWelcome: () => set({ welcomeOpen: false, welcomeSeen: true }),
-			startTour: () =>
-				set({ tourOpen: true, tourStep: 0, tourAutoAdvance: true, welcomeOpen: false, welcomeSeen: true, helpOpen: false, tourPending: false }),
-			closeTour: () => set({ tourOpen: false }),
+			startTour: () => {
+				// While the tour is open the editor's shortcuts (undo, delete, split...) are held, as for any open dialog.
+				useKeybindingsStore.getState().openOverlay(TOUR_OVERLAY_ID);
+				set((state) => ({
+					tourOpen: true,
+					tourStep: 0,
+					tourRun: state.tourRun + 1,
+					tourAutoAdvance: true,
+					welcomeOpen: false,
+					welcomeSeen: true,
+					helpOpen: false,
+					tourPending: false,
+				}));
+			},
+			closeTour: () => {
+				useKeybindingsStore.getState().closeOverlay(TOUR_OVERLAY_ID);
+				set({ tourOpen: false });
+			},
 			setTourStep: (tourStep) => set({ tourStep }),
 			setHelpOpen: (helpOpen) => set({ helpOpen }),
 			setVoice: (voice) => set({ voice }),

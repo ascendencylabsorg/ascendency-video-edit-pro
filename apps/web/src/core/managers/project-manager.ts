@@ -130,6 +130,7 @@ export class ProjectManager {
 	private leaveCurrentProject(): void {
 		this.editor.command.clear();
 		this.editor.timeline.resetTransientState();
+		this.editor.editing.resetProposals();
 	}
 
 	async loadProject({ id }: { id: string }): Promise<void> {

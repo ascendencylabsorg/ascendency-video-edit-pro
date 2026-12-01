@@ -89,6 +89,9 @@ export class AgentBridge {
 	private settleProposal(result: unknown): void {
 		const decide = this.decide;
 		this.decide = null;
+		// Whatever the outcome (accepted, discarded, failed, or the agent disconnected), its preview must not outlive it.
+		const pending = useAgentBridgeStore.getState().proposal;
+		if (pending) this.editor.editing.discardProposal({ proposalId: pending.proposalId });
 		if (useAgentBridgeStore.getState().proposal) useAgentBridgeStore.setState({ proposal: null });
 		decide?.(result);
 	}

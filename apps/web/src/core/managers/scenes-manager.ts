@@ -280,6 +280,10 @@ export class ScenesManager {
 		scenes: TScene[];
 		activeSceneId?: string;
 	}): boolean {
+		if (new Set(scenes.map((scene) => scene.id)).size !== scenes.length) {
+			this.reject(["Two scenes would share the same id; the change was not made"]);
+			return false;
+		}
 		const next = new Map(scenes.map((scene) => [scene.id, scene]));
 		const messages = this.list.flatMap((previous) => {
 			const replacement = next.get(previous.id);
@@ -371,6 +375,26 @@ export class ScenesManager {
 			this.editor.project.setActiveProject({ project: updatedProject });
 		}
 		return true;
+	}
+
+	/** The scene list and active scene, so a refused change can be rolled back completely. */
+	captureState(): { list: TScene[]; activeId: string | null } {
+		return { list: this.list, activeId: this.active?.id ?? null };
+	}
+
+	/**
+	 * Puts back a state captured moments earlier, before a change that was then refused. It bypasses the guard because
+	 * it only ever restores a state that was already published (and so already passed it).
+	 */
+	restoreState({ list, activeId }: { list: TScene[]; activeId: string | null }): void {
+		if (this.list === list && this.active?.id === activeId) return;
+		this.list = list;
+		this.active = activeId ? (list.find((scene) => scene.id === activeId) ?? null) : null;
+		this.notify();
+		const activeProject = this.editor.project.getActiveOrNull();
+		if (activeProject) {
+			this.editor.project.setActiveProject({ project: { ...activeProject, scenes: list, currentSceneId: activeId ?? activeProject.currentSceneId } });
+		}
 	}
 
 	private reject(messages: string[]): void {
