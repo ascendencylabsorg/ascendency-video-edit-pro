@@ -25,6 +25,45 @@ jobs:
           docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 \
             git /repo --redact --verbose --exit-code 1
 
+  web:
+    name: Web (${{ matrix.task }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [test, lint, build]
+    env:
+      # Placeholders so the app's environment validation passes in CI. None of these are real credentials.
+      NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      NEXT_PUBLIC_MARBLE_API_URL: https://placeholder.invalid
+      DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+      BETTER_AUTH_SECRET: ci-placeholder-not-a-secret
+      UPSTASH_REDIS_REST_URL: https://placeholder.invalid
+      UPSTASH_REDIS_REST_TOKEN: ci-placeholder-not-a-secret
+      MARBLE_WORKSPACE_KEY: ci-placeholder-not-a-secret
+      FREESOUND_CLIENT_ID: ci-placeholder-not-a-secret
+      FREESOUND_API_KEY: ci-placeholder-not-a-secret
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76
+        with:
+          bun-version: 1.2.18
+      - name: Install (frozen lockfile)
+        run: bun install --frozen-lockfile
+      - name: Unit tests
+        if: matrix.task == 'test'
+        working-directory: apps/web
+        run: NODE_ENV=test bun test
+      - name: Lint
+        if: matrix.task == 'lint'
+        run: bun run lint:web
+      - name: Production build
+        if: matrix.task == 'build'
+        working-directory: apps/web
+        run: bun run build
+
   dco:
     name: DCO sign-off
     if: github.event_name == 'pull_request'
