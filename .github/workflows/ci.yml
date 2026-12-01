@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [test, lint, build]
+        task: [typecheck, test, lint, build]
     env:
       # Placeholders so the app's environment validation passes in CI. None of these are real credentials.
       NODE_ENV: production
@@ -52,6 +52,10 @@ jobs:
           bun-version: 1.2.18
       - name: Install (frozen lockfile)
         run: bun install --frozen-lockfile
+      - name: Type check (all errors)
+        if: matrix.task == 'typecheck'
+        working-directory: apps/web
+        run: bunx tsc --noEmit --pretty false
       - name: Unit tests
         if: matrix.task == 'test'
         working-directory: apps/web
