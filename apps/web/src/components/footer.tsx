@@ -1,101 +1,83 @@
 import Link from "next/link";
-import { FaGithub } from "react-icons/fa6";
-import Image from "next/image";
-import { DEFAULT_LOGO_URL } from "@/site/brand";
+import { Wordmark } from "./brand/wordmark";
 import { SOCIAL_LINKS } from "@/site/social";
-import { capitalizeFirstLetter } from "@/utils/string";
 
-type Category = "resources" | "company";
-
-interface FooterLink {
+type FooterLink = {
 	label: string;
 	href: string;
-}
-
-type CategoryLinks = Record<Category, FooterLink[]>;
-
-const links: CategoryLinks = {
-	resources: [
-		{ label: "Roadmap", href: "/roadmap" },
-		{ label: "Changelog", href: `${SOCIAL_LINKS.github}/blob/main/CHANGELOG.md` },
-		{ label: "Privacy", href: "/privacy" },
-		{ label: "Terms of use", href: "/terms" },
-	],
-	company: [
-		{ label: "About", href: `${SOCIAL_LINKS.github}/blob/main/README.md` },
-	],
 };
+
+type FooterColumn = {
+	heading: string;
+	links: FooterLink[];
+};
+
+const COLUMNS: FooterColumn[] = [
+	{
+		heading: "Product",
+		links: [
+			{ label: "Open the editor", href: "/projects" },
+			{ label: "Roadmap", href: "/roadmap" },
+			{ label: "Privacy", href: "/privacy" },
+			{ label: "Terms of use", href: "/terms" },
+		],
+	},
+	{
+		heading: "Project",
+		links: [
+			{ label: "Source code", href: SOCIAL_LINKS.github },
+			{ label: "Discussions", href: SOCIAL_LINKS.discussions },
+			{ label: "Changelog", href: `${SOCIAL_LINKS.github}/blob/main/CHANGELOG.md` },
+			{ label: "Report a security issue", href: SOCIAL_LINKS.security },
+		],
+	},
+];
+
+function isExternal(href: string): boolean {
+	return href.startsWith("http");
+}
 
 export function Footer() {
 	return (
-		<footer className="bg-background border-t">
-			<div className="mx-auto max-w-5xl px-8 py-10">
-				<div className="mb-8 grid grid-cols-1 gap-12 md:grid-cols-2">
-					{/* Brand Section */}
-					<div className="max-w-sm md:col-span-1">
-						<div className="mb-4 flex items-center justify-start gap-2">
-							<Image
-								src={DEFAULT_LOGO_URL}
-								alt="Ascendency Video Edit Pro"
-								width={24}
-								height={24}
-								className="invert dark:invert-0"
-							/>
-							<span className="text-lg font-bold">Ascendency Video Edit Pro</span>
-						</div>
-						<p className="text-muted-foreground mb-5 text-sm md:text-left">
-							Free, open-source and private. Your media never leaves your device.
+		<footer className="bg-background border-border border-t">
+			<div className="mx-auto w-full max-w-[1320px] px-[clamp(1rem,0.5rem+2.5vw,3rem)] py-16">
+				<div className="grid gap-12 md:grid-cols-12">
+					<div className="md:col-span-6">
+						<Link href="/" className="inline-block">
+							<Wordmark />
+						</Link>
+						<p className="text-ink-2 mt-5 max-w-[38ch] text-base leading-[1.6]">
+							A free, open-source video editor that runs in your browser. Your
+							media never leaves your device.
 						</p>
-						<div className="flex justify-start gap-3">
-							<Link
-								href={SOCIAL_LINKS.github}
-								className="text-muted-foreground hover:text-foreground transition-colors"
-								target="_blank"
-								rel="noopener noreferrer"
-							>
-								<FaGithub className="size-5" />
-							</Link>
-						</div>
 					</div>
 
-					<div className="flex items-start justify-start gap-12 py-2">
-						{(Object.keys(links) as Category[]).map((category) => (
-							<div key={category} className="flex flex-col gap-2">
-								<h3 className="text-foreground font-semibold">
-									{capitalizeFirstLetter({ string: category })}
-								</h3>
-								<ul className="space-y-2 text-sm">
-									{links[category].map((link) => (
-										<li key={link.href}>
-											<Link
-												href={link.href}
-												className="text-muted-foreground hover:text-foreground transition-colors"
-												target={
-													link.href.startsWith("http") ? "_blank" : undefined
-												}
-												rel={
-													link.href.startsWith("http")
-														? "noopener noreferrer"
-														: undefined
-												}
-											>
-												{link.label}
-											</Link>
-										</li>
-									))}
-								</ul>
-							</div>
-						))}
-					</div>
+					{COLUMNS.map((column) => (
+						<nav key={column.heading} aria-label={column.heading} className="md:col-span-3">
+							<h2 className="text-muted-foreground font-mono text-xs tracking-[0.16em] uppercase">
+								{column.heading}
+							</h2>
+							<ul className="mt-4 flex flex-col gap-3">
+								{column.links.map((link) => (
+									<li key={link.href}>
+										<Link
+											href={link.href}
+											className="text-foreground hover:text-primary text-sm transition-colors"
+											target={isExternal(link.href) ? "_blank" : undefined}
+											rel={isExternal(link.href) ? "noopener noreferrer" : undefined}
+										>
+											{link.label}
+										</Link>
+									</li>
+								))}
+							</ul>
+						</nav>
+					))}
 				</div>
 
-				{/* Bottom Section */}
-				<div className="flex flex-col items-start justify-between gap-4 pt-2 md:flex-row">
-					<div className="text-muted-foreground flex items-center gap-4 text-sm">
-						<span>
-							© {new Date().getFullYear()} Ascendency Labs and contributors. Apache-2.0.
-						</span>
-					</div>
+				<div className="border-border text-muted-foreground mt-16 flex flex-col justify-between gap-3 border-t pt-6 text-sm md:flex-row">
+					<span>© 2026 Ascendency Labs and contributors. Licensed under Apache-2.0.</span>
+					<span>Built on OpenCut (MIT). Not affiliated with CapCut or the OpenCut team.</span>
 				</div>
 			</div>
 		</footer>
