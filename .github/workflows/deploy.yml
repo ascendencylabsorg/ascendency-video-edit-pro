@@ -22,11 +22,11 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: production
-      url: https://nice-sea-0341c1f0f.4.azurestaticapps.net
+      url: https://editor.ascendencylabs.org
     env:
       NODE_ENV: production
       NEXT_TELEMETRY_DISABLED: "1"
-      NEXT_PUBLIC_SITE_URL: https://nice-sea-0341c1f0f.4.azurestaticapps.net
+      NEXT_PUBLIC_SITE_URL: https://editor.ascendencylabs.org
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76
