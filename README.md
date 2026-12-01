@@ -38,6 +38,7 @@ Ascendency Video Edit Pro joins the two:
 | Reframe | Face-tracked vertical reframing and punch-ins | 3 |
 | Graphics | Animated titles and overlays (HTML-based, rendered with alpha) | 3 |
 | Audio | Noise clean-up and loudness delivery for social platforms | 3 |
+| Read aloud | Turn a typed script into a voiceover on the timeline, generated on your device (live) | 1 |
 
 ## Getting involved
 
