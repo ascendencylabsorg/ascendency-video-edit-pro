@@ -49,50 +49,55 @@ export class AddMediaAssetCommand extends Command {
 			importedAssets: [this.createdAsset],
 		});
 
-		storageService
-			.saveMediaAsset({
-				projectId: this.projectId,
-				mediaAsset: this.createdAsset,
-			})
-			.catch((error) => {
-				console.error("Failed to save media item:", error);
+		// Saved only once this change commits; a refused or rolled-back change never touches storage.
+		const createdAsset = this.createdAsset;
+		editor.command.afterCommit(() => {
+			storageService
+				.saveMediaAsset({
+					projectId: this.projectId,
+					mediaAsset: createdAsset,
+				})
+				.catch((error) => {
+					console.error("Failed to save media item:", error);
 
-				const currentAssets = editor.media.getAssets();
-				editor.media.setAssets({
-					assets: currentAssets.filter((asset) => asset.id !== this.assetId),
-				});
+					const currentAssets = editor.media.getAssets();
+					editor.media.setAssets({
+						assets: currentAssets.filter((asset) => asset.id !== this.assetId),
+					});
 
-				const currentTracks = editor.scenes.getActiveScene().tracks;
-				const orphanedElements: Array<{ trackId: string; elementId: string }> =
-					[];
+					const currentTracks = editor.scenes.getActiveScene().tracks;
+					const orphanedElements: Array<{ trackId: string; elementId: string }> =
+						[];
 
-				for (const track of [
-					...currentTracks.overlay,
-					currentTracks.main,
-					...currentTracks.audio,
-				]) {
-					for (const element of track.elements) {
-						if (hasMediaId(element) && element.mediaId === this.assetId) {
-							orphanedElements.push({
-								trackId: track.id,
-								elementId: element.id,
-							});
+					for (const track of [
+						...currentTracks.overlay,
+						currentTracks.main,
+						...currentTracks.audio,
+					]) {
+						for (const element of track.elements) {
+							if (hasMediaId(element) && element.mediaId === this.assetId) {
+								orphanedElements.push({
+									trackId: track.id,
+									elementId: element.id,
+								});
+							}
 						}
 					}
-				}
 
-				if (orphanedElements.length > 0) {
-					editor.timeline.deleteElements({ elements: orphanedElements });
-				}
+					if (orphanedElements.length > 0) {
+						editor.timeline.deleteElements({ elements: orphanedElements });
+					}
 
-				this.restoreProjectFpsAfterFailedSave({ editor });
+					this.restoreProjectFpsAfterFailedSave({ editor });
 
-				if (storageService.isQuotaExceededError({ error })) {
-					toast.error("Not enough browser storage", {
-						description: error instanceof Error ? error.message : undefined,
-					});
-				}
-			});
+					if (storageService.isQuotaExceededError({ error })) {
+						toast.error("Not enough browser storage", {
+							description: error instanceof Error ? error.message : undefined,
+						});
+					}
+				});
+
+		});
 
 		return undefined;
 	}
@@ -103,11 +108,13 @@ export class AddMediaAssetCommand extends Command {
 			editor.media.setAssets({ assets: this.savedAssets });
 
 			if (this.createdAsset) {
-				storageService
-					.deleteMediaAsset({ projectId: this.projectId, id: this.assetId })
-					.catch((error) => {
-						console.error("Failed to delete media item on undo:", error);
-					});
+				editor.command.afterCommit(() => {
+					storageService
+						.deleteMediaAsset({ projectId: this.projectId, id: this.assetId })
+						.catch((error) => {
+							console.error("Failed to delete media item on undo:", error);
+						});
+				});
 			}
 		}
 	}

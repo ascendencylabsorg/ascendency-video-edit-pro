@@ -27,6 +27,8 @@ type OnboardingState = {
 	tourRun: number;
 	/** After a step's narration ends: moves on from `fromStep` after `delayMs`, only if nothing has changed meanwhile. */
 	scheduleTourAdvance: (args: { fromStep: number; delayMs: number }) => void;
+	/** Any narration control (play, pause, a word clicked, voice or speed changed) cancels a pending advance. */
+	invalidateTourAdvance: () => void;
 	openWelcome: () => void;
 	closeWelcome: () => void;
 	startTour: () => void;
@@ -50,6 +52,7 @@ export const useOnboardingStore = create<OnboardingState>()(
 			helpOpen: false,
 			tourPending: false,
 			tourAutoAdvance: true,
+			invalidateTourAdvance: () => set((state) => ({ tourRun: state.tourRun + 1 })),
 			setTourAutoAdvance: (tourAutoAdvance) => set((state) => ({ tourAutoAdvance, tourRun: state.tourRun + 1 })),
 			tourRun: 0,
 			scheduleTourAdvance: ({ fromStep, delayMs }) => {
@@ -83,8 +86,8 @@ export const useOnboardingStore = create<OnboardingState>()(
 			},
 			setTourStep: (tourStep) => set((state) => ({ tourStep, tourRun: state.tourRun + 1 })),
 			setHelpOpen: (helpOpen) => set({ helpOpen }),
-			setVoice: (voice) => set({ voice }),
-			setSpeed: (speed) => set({ speed: Math.min(2, Math.max(0.5, speed)) }),
+			setVoice: (voice) => set((state) => ({ voice, tourRun: state.tourRun + 1 })),
+			setSpeed: (speed) => set((state) => ({ speed: Math.min(2, Math.max(0.5, speed)), tourRun: state.tourRun + 1 })),
 			setTourPending: (tourPending) => set({ tourPending }),
 		}),
 		{

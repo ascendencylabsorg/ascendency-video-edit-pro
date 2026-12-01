@@ -55,6 +55,16 @@ function replaceElement({
 	return { main: swap(tracks.main), overlay: tracks.overlay.map(swap), audio: tracks.audio.map(swap) };
 }
 
+/** Returns new tracks without the elements `remove` matches; every other object is shared, never mutated. */
+export function withoutElements({ tracks, remove }: { tracks: SceneTracks; remove: (element: TimelineElement) => boolean }): SceneTracks {
+	const strip = <T extends TimelineTrack>(track: T): T =>
+		track.elements.some(remove)
+			? // Filtering keeps each element's own type; the track subtype is restored with the cast.
+				({ ...track, elements: track.elements.filter((element) => !remove(element)) } as T)
+			: track;
+	return { main: strip(tracks.main), overlay: tracks.overlay.map(strip), audio: tracks.audio.map(strip) };
+}
+
 function lookParams({ lookId, version, parameters }: { lookId: string; version: number; parameters: LookParameters }): ParamValues {
 	const values: ParamValues = { look: lookKey({ id: lookId, version }) };
 	for (const [key, value] of Object.entries(parameters)) {

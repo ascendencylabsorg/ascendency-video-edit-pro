@@ -124,6 +124,7 @@ export function useNarration({ id, onEnded }: { id: string; onEnded?: () => void
 	}, [key]);
 
 	const play = useCallback(async () => {
+		useOnboardingStore.getState().invalidateTourAdvance();
 		const audio = audioRef.current;
 		if (!audio || status === "unavailable") return;
 		audio.playbackRate = speed;
@@ -139,12 +140,14 @@ export function useNarration({ id, onEnded }: { id: string; onEnded?: () => void
 	}, [key, speed, startFollowing, status]);
 
 	const pause = useCallback(() => {
+		useOnboardingStore.getState().invalidateTourAdvance();
 		audioRef.current?.pause();
 		cancelAnimationFrame(frameRef.current);
 		setPlayback({ key, value: "paused" });
 	}, [key]);
 
 	const stop = useCallback(() => {
+		useOnboardingStore.getState().invalidateTourAdvance();
 		const audio = audioRef.current;
 		if (audio) {
 			audio.pause();
@@ -157,6 +160,7 @@ export function useNarration({ id, onEnded }: { id: string; onEnded?: () => void
 
 	const seekToWord = useCallback(
 		(index: number) => {
+		useOnboardingStore.getState().invalidateTourAdvance();
 			const audio = audioRef.current;
 			const word = wordsRef.current[index];
 			if (!audio || !word) return;

@@ -20,10 +20,52 @@ export class CommandManager {
 	private history: CommandHistoryEntry[] = [];
 	private redoStack: CommandHistoryEntry[] = [];
 	private reactors: Array<() => void> = [];
+	/** How many commands are running inside one another: only the outermost owns history, refusal and rollback. */
+	private depth = 0;
+	/** Irreversible effects (storage writes, revoking files, clearing caches) held until the outermost change commits. */
+	private pendingEffects: Array<() => void> = [];
+
+	/**
+	 * Runs an irreversible effect only once the change that wants it has committed. Outside any command it runs now;
+	 * inside one it waits, and is dropped if the change is refused and rolled back.
+	 */
+	afterCommit(effect: () => void): void {
+		if (this.depth === 0) effect();
+		else this.pendingEffects.push(effect);
+	}
+
+	/** Runs `work` as part of the outermost change; returns whether everything it published was accepted. */
+	private transact({ work, onRefused }: { work: () => void; onRefused: () => void }): boolean {
+		const snapshot = this.capture();
+		this.editor.scenes.takeRejection();
+		this.depth += 1;
+		try {
+			work();
+		} finally {
+			this.depth -= 1;
+		}
+		const effects = this.pendingEffects;
+		this.pendingEffects = [];
+		if (this.editor.scenes.takeRejection()) {
+			// All or nothing: everything already published is rolled back, the held effects never run, and history is
+			// left exactly as it was.
+			this.rollback(snapshot);
+			onRefused();
+			return false;
+		}
+		for (const effect of effects) effect();
+		return true;
+	}
 
 	constructor(private editor: EditorCore) {}
 
 	execute({ command }: { command: Command }): Command {
+		if (this.depth > 0) {
+			// A command started by another command (e.g. media removal deleting its clips) is part of that change: the
+			// outer command owns its history entry, its refusal and its rollback.
+			command.execute();
+			return command;
+		}
 		const location = { ...this.currentLocation(), scope: command.getScope() };
 		// A staged edit transaction already contains its ripple consequences; applying ripple again would move
 		// attached material twice.
@@ -32,15 +74,14 @@ export class CommandManager {
 				? (this.editor.scenes.getActiveSceneOrNull()?.tracks ?? null)
 				: null;
 		const previousSelection = this.getSelectionSnapshot();
-		const snapshot = this.capture();
-		this.editor.scenes.takeRejection();
-		const result = command.execute();
-		if (this.editor.scenes.takeRejection()) {
-			// All or nothing: if any part was refused, every part already published (e.g. earlier children of a batch) is
-			// rolled back, so nothing changed and nothing enters history.
-			this.rollback(snapshot);
-			return command;
-		}
+		let result: CommandResult | undefined;
+		const committed = this.transact({
+			work: () => {
+				result = command.execute();
+			},
+			onRefused: () => {},
+		});
+		if (!committed) return command;
 		this.applyRippleIfEnabled({ beforeTracks });
 		const selectionOverride = this.applySelectionOverride(result);
 		this.runReactors();
@@ -55,6 +96,7 @@ export class CommandManager {
 	}
 
 	push({ command }: { command: Command }): void {
+		if (this.depth > 0) return;
 		this.history.push({
 			command,
 			...this.currentLocation(),
@@ -76,27 +118,16 @@ export class CommandManager {
 			this.clear();
 			return;
 		}
-		const snapshot = this.capture();
-		this.editor.scenes.takeRejection();
-		entry?.command.undo();
-		if (entry && this.editor.scenes.takeRejection()) {
-			this.rollback(snapshot);
-			this.history.push(entry);
-			return;
+		if (!entry) return;
+		const committed = this.transact({ work: () => entry.command.undo(), onRefused: () => this.history.push(entry) });
+		if (!committed) return;
+		// Only restore selection for commands that explicitly changed it. Commands without selection intent leave
+		// selection untouched, preserving UI-driven selection changes made between commands; commands that remove
+		// editor-owned selection targets must declare a selection override to clear stale refs.
+		if (entry.selectionOverride !== undefined) {
+			this.editor.selection.restoreSnapshot({ snapshot: entry.previousSelection });
 		}
-		if (entry) {
-			// Only restore selection for commands that explicitly changed it.
-			// Commands without selection intent leave selection untouched,
-			// preserving any UI-driven selection changes (clicks, box select)
-			// that happened between commands. Commands that remove editor-owned
-			// selection targets must declare a selection override to clear stale refs.
-			if (entry.selectionOverride !== undefined) {
-				this.editor.selection.restoreSnapshot({
-					snapshot: entry.previousSelection,
-				});
-			}
-			this.redoStack.push(entry);
-		}
+		this.redoStack.push(entry);
 	}
 
 	redo(): void {
@@ -115,14 +146,14 @@ export class CommandManager {
 				? (this.editor.scenes.getActiveSceneOrNull()?.tracks ?? null)
 				: null;
 		const previousSelection = this.getSelectionSnapshot();
-		const snapshot = this.capture();
-		this.editor.scenes.takeRejection();
-		const result = entry.command.redo();
-		if (this.editor.scenes.takeRejection()) {
-			this.rollback(snapshot);
-			this.redoStack.push(entry);
-			return;
-		}
+		let result: CommandResult | undefined;
+		const committed = this.transact({
+			work: () => {
+				result = entry.command.redo();
+			},
+			onRefused: () => this.redoStack.push(entry),
+		});
+		if (!committed) return;
 		this.applyRippleIfEnabled({ beforeTracks });
 		const selectionOverride = this.applySelectionOverride(result);
 		this.runReactors();
