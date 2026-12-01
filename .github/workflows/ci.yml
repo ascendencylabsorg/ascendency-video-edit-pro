@@ -43,18 +43,8 @@ jobs:
       matrix:
         task: [typecheck, test, lint, build]
     env:
-      # Placeholders so the app's environment validation passes in CI. None of these are real credentials.
       NODE_ENV: production
       NEXT_TELEMETRY_DISABLED: "1"
-      NEXT_PUBLIC_SITE_URL: http://localhost:3000
-      NEXT_PUBLIC_MARBLE_API_URL: https://placeholder.invalid
-      DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
-      BETTER_AUTH_SECRET: ci-placeholder-not-a-secret
-      UPSTASH_REDIS_REST_URL: https://placeholder.invalid
-      UPSTASH_REDIS_REST_TOKEN: ci-placeholder-not-a-secret
-      MARBLE_WORKSPACE_KEY: ci-placeholder-not-a-secret
-      FREESOUND_CLIENT_ID: ci-placeholder-not-a-secret
-      FREESOUND_API_KEY: ci-placeholder-not-a-secret
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76
@@ -65,10 +55,7 @@ jobs:
       - name: Type check (all errors)
         if: matrix.task == 'typecheck'
         working-directory: apps/web
-        run: |
-          # content-collections generates its module at build time; generate it before a standalone type check.
-          bun -e "const { createBuilder } = await import('@content-collections/core'); const b = await createBuilder('content-collections.ts'); await b.build();"
-          bunx tsc --noEmit --pretty false
+        run: bunx tsc --noEmit --pretty false
       - name: Unit tests (ratchet against the recorded baseline)
         if: matrix.task == 'test'
         working-directory: apps/web
@@ -90,7 +77,7 @@ jobs:
         if: matrix.task == 'lint'
         env:
           # Inherited: mostly @typescript-eslint/no-unsafe-type-assertion. Tracked in #10.
-          BASELINE_LINT_PROBLEMS: "132"
+          BASELINE_LINT_PROBLEMS: "124"
         run: |
           bunx eslint apps/web/src --ext .ts,.tsx -f json -o eslint.json || true
           problems=$(bun -e "const r=await Bun.file('eslint.json').json(); console.log(r.reduce((n,f)=>n+f.errorCount+f.warningCount,0))")

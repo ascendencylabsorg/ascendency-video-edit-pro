@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
 	ResizablePanelGroup,
 	ResizablePanel,
@@ -17,12 +17,11 @@ import { MigrationDialog } from "@/project/components/migration-dialog";
 import { usePanelStore } from "@/editor/panel-store";
 import { usePasteMedia } from "@/media/use-paste-media";
 import { MobileGate } from "@/components/editor/mobile-gate";
-import { useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useEditor } from "@/editor/use-editor";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@/components/ui/button";
-import { ChangelogNotification } from "@/changelog/components/changelog-notification";
 import {
 	createPreviewOverlayControl,
 	isPreviewOverlayVisible,
@@ -35,9 +34,24 @@ import {
 	getBookmarkPreviewOverlaySource,
 } from "@/timeline/bookmarks/index";
 
-export default function Editor() {
-	const params = useParams();
-	const projectId = params.project_id as string;
+export default function EditorPage() {
+	// useSearchParams needs a Suspense boundary in a statically exported page.
+	return (
+		<Suspense fallback={null}>
+			<Editor />
+		</Suspense>
+	);
+}
+
+function Editor() {
+	const router = useRouter();
+	const projectId = useSearchParams().get("project");
+
+	useEffect(() => {
+		if (!projectId) router.replace("/projects");
+	}, [projectId, router]);
+
+	if (!projectId) return null;
 
 	return (
 		<MobileGate>
@@ -50,7 +64,6 @@ export default function Editor() {
 					</div>
 					<Onboarding />
 					<MigrationDialog />
-					<ChangelogNotification />
 				</div>
 			</EditorProvider>
 		</MobileGate>
