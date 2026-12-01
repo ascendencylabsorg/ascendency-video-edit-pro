@@ -4,12 +4,15 @@ import {
 	initializeGpu,
 } from "opencut-wasm";
 import type { EffectPass, EffectUniformValue } from "@/effects/types";
+import { readRendererBuildInfo } from "./build-info";
+import { recordRendererBuildInfo } from "@/diagnostics/render-perf";
 
 let gpuAvailable = false;
 let initPromise: Promise<void> | null = null;
 
 export function initializeGpuRenderer(): Promise<void> {
 	if (!initPromise) {
+		recordRendererBuildInfo(readRendererBuildInfo());
 		initPromise = initializeGpu()
 			.then(() => {
 				gpuAvailable = true;

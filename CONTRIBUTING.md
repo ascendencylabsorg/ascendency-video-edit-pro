@@ -16,6 +16,43 @@ editing workflow, performance and accessibility. You don't need to write code to
 - Report security issues privately. See [SECURITY.md](SECURITY.md). Never use public issues for them.
 - Discuss anything large (new dependencies, architecture or data-format changes) in an issue or ADR before writing it.
 
+## Building the web editor
+
+Use Bun 1.2.18 and Rust 1.95.0 (the CI toolchain). Build the local renderer before installing JavaScript dependencies:
+
+```bash
+export RUSTUP_TOOLCHAIN=1.95.0
+rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+rustup target add wasm32-unknown-unknown
+cargo install wasm-pack --version 0.15.1 --locked
+wasm-pack build rust/wasm --target bundler --out-dir pkg --locked
+bun install --frozen-lockfile
+cd apps/web
+bun run build
+```
+
+Both manifests use `file:` dependencies on the generated, gitignored `rust/wasm/pkg`. This avoids adding a
+generated package to the workspace list. After changing Rust, rebuild WASM and reinstall dependencies.
+The web build checks that generated, installed and bundled WASM bytes match. If Bun retained an old copy,
+remove only `node_modules/opencut-wasm` (and `apps/web/node_modules/opencut-wasm` if present) and reinstall.
+The root `build:web` command runs the web build directly so Turbo cannot reuse an output from an older renderer.
+
+`getRendererBuildInfo()` returns JSON from the loaded WASM with its crate version, SHA-256 of Rust source,
+Cargo manifests/lock and colour contract, and registered shader IDs. Development exposes it at
+`window.__RENDERER_BUILD__` once renderer initialization begins. Enable `window.__renderPerf = true`
+to see the same identity in the existing console diagnostics after 60 rendered frames.
+
+Renderer checks (from the repository root):
+
+```bash
+cargo test -p effects -p opencut-wasm --locked --lib
+# Requires a real native GPU; failure to acquire one is reported, never silently skipped.
+cargo test -p effects native_gpu --locked -- --ignored --nocapture
+```
+
+The native test runs the production pipeline against the colour-grade golden inputs, including transparent
+and partially transparent alpha. CPU golden tolerance is `1e-5`; GPU tolerance is `2/255`.
+
 ## Developer Certificate of Origin (DCO)
 
 Every commit must be signed off, which certifies that you wrote the change or have the right to submit it under the

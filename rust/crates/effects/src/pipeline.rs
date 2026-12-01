@@ -7,8 +7,11 @@ use wgpu::util::DeviceExt;
 
 use crate::{EffectPass, UniformValue};
 
-const GAUSSIAN_BLUR_SHADER_ID: &str = "gaussian-blur";
-const GAUSSIAN_BLUR_SHADER_SOURCE: &str = include_str!("shaders/gaussian_blur.wgsl");
+// One registry drives both pipeline creation and the WASM build identity.
+pub const EFFECT_SHADERS: &[(&str, &str)] = &[
+    ("gaussian-blur", include_str!("shaders/gaussian_blur.wgsl")),
+    ("colour-grade", include_str!("shaders/colour_grade.wgsl")),
+];
 
 pub struct ApplyEffectsOptions<'a> {
     pub source: &'a wgpu::Texture,
@@ -24,6 +27,8 @@ pub struct EffectPipeline {
 
 #[derive(Debug, Error)]
 pub enum EffectsError {
+    #[error("Uniform '{uniform}' for shader '{shader}' must contain only finite values")]
+    NonFiniteUniform { shader: String, uniform: String },
     #[error("At least one effect pass is required")]
     MissingEffectPasses,
     #[error("Unknown effect shader '{shader}'")]
@@ -77,13 +82,6 @@ impl EffectPipeline {
                     label: Some("effects-fullscreen-shader"),
                     source: wgpu::ShaderSource::Wgsl(FULLSCREEN_SHADER_SOURCE.into()),
                 });
-        let gaussian_blur_shader_module =
-            context
-                .device()
-                .create_shader_module(wgpu::ShaderModuleDescriptor {
-                    label: Some("effects-gaussian-blur-shader"),
-                    source: wgpu::ShaderSource::Wgsl(GAUSSIAN_BLUR_SHADER_SOURCE.into()),
-                });
         let pipeline_layout =
             context
                 .device()
@@ -95,44 +93,55 @@ impl EffectPipeline {
                     ],
                     immediate_size: 0,
                 });
-        let gaussian_blur_pipeline =
-            context
-                .device()
-                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    label: Some("effects-gaussian-blur-pipeline"),
-                    layout: Some(&pipeline_layout),
-                    vertex: wgpu::VertexState {
-                        module: &vertex_shader_module,
-                        entry_point: Some("vertex_main"),
-                        buffers: &[wgpu::VertexBufferLayout {
-                            array_stride: std::mem::size_of::<[f32; 2]>() as u64,
-                            step_mode: wgpu::VertexStepMode::Vertex,
-                            attributes: &[wgpu::VertexAttribute {
-                                format: wgpu::VertexFormat::Float32x2,
-                                offset: 0,
-                                shader_location: 0,
-                            }],
-                        }],
-                        compilation_options: wgpu::PipelineCompilationOptions::default(),
-                    },
-                    fragment: Some(wgpu::FragmentState {
-                        module: &gaussian_blur_shader_module,
-                        entry_point: Some("fragment_main"),
-                        targets: &[Some(wgpu::ColorTargetState {
-                            format: context.texture_format(),
-                            blend: None,
-                            write_mask: wgpu::ColorWrites::ALL,
-                        })],
-                        compilation_options: wgpu::PipelineCompilationOptions::default(),
-                    }),
-                    primitive: wgpu::PrimitiveState::default(),
-                    depth_stencil: None,
-                    multisample: wgpu::MultisampleState::default(),
-                    multiview_mask: None,
-                    cache: None,
-                });
-        let pipelines =
-            HashMap::from([(GAUSSIAN_BLUR_SHADER_ID.to_string(), gaussian_blur_pipeline)]);
+        let pipelines = EFFECT_SHADERS
+            .iter()
+            .map(|&(id, source)| {
+                let shader_module =
+                    context
+                        .device()
+                        .create_shader_module(wgpu::ShaderModuleDescriptor {
+                            label: Some(id),
+                            source: wgpu::ShaderSource::Wgsl(source.into()),
+                        });
+                let pipeline =
+                    context
+                        .device()
+                        .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                            label: Some(id),
+                            layout: Some(&pipeline_layout),
+                            vertex: wgpu::VertexState {
+                                module: &vertex_shader_module,
+                                entry_point: Some("vertex_main"),
+                                buffers: &[wgpu::VertexBufferLayout {
+                                    array_stride: std::mem::size_of::<[f32; 2]>() as u64,
+                                    step_mode: wgpu::VertexStepMode::Vertex,
+                                    attributes: &[wgpu::VertexAttribute {
+                                        format: wgpu::VertexFormat::Float32x2,
+                                        offset: 0,
+                                        shader_location: 0,
+                                    }],
+                                }],
+                                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                            },
+                            fragment: Some(wgpu::FragmentState {
+                                module: &shader_module,
+                                entry_point: Some("fragment_main"),
+                                targets: &[Some(wgpu::ColorTargetState {
+                                    format: context.texture_format(),
+                                    blend: None,
+                                    write_mask: wgpu::ColorWrites::ALL,
+                                })],
+                                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                            }),
+                            primitive: wgpu::PrimitiveState::default(),
+                            depth_stencil: None,
+                            multisample: wgpu::MultisampleState::default(),
+                            multiview_mask: None,
+                            cache: None,
+                        });
+                (id.to_string(), pipeline)
+            })
+            .collect();
 
         Self {
             uniform_bind_group_layout,
@@ -211,7 +220,7 @@ impl EffectPipeline {
                     .device()
                     .create_buffer_init(&wgpu::util::BufferInitDescriptor {
                         label: Some("effects-uniform-buffer"),
-                        contents: bytemuck::bytes_of(&pack_effect_uniforms(pass, width, height)?),
+                        contents: &pack_effect_uniforms(pass, width, height)?,
                         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                     });
             let uniform_bind_group =
@@ -262,7 +271,7 @@ impl EffectPipeline {
     }
 }
 
-fn pack_effect_uniforms(
+fn pack_blur_uniforms(
     pass: &EffectPass,
     width: u32,
     height: u32,
@@ -328,3 +337,67 @@ fn read_vec2_uniform(pass: &EffectPass, uniform: &str) -> Result<[f32; 2], Effec
     }
     Ok([values[0], values[1]])
 }
+
+fn pack_effect_uniforms(
+    pass: &EffectPass,
+    width: u32,
+    height: u32,
+) -> Result<Vec<u8>, EffectsError> {
+    match pass.shader.as_str() {
+        "gaussian-blur" => {
+            Ok(bytemuck::bytes_of(&pack_blur_uniforms(pass, width, height)?).to_vec())
+        }
+        "colour-grade" => {
+            const NAMES: [&str; 4] = [
+                "u_grade_a",
+                "u_grade_b",
+                "u_shadow_tint",
+                "u_highlight_tint",
+            ];
+            for name in pass.uniforms.keys() {
+                if !NAMES.contains(&name.as_str()) {
+                    return Err(EffectsError::UnsupportedUniform {
+                        shader: pass.shader.clone(),
+                        uniform: name.clone(),
+                    });
+                }
+            }
+            let mut packed = [[0.0_f32; 4]; 4];
+            for (slot, name) in NAMES.iter().enumerate() {
+                let value =
+                    pass.uniforms
+                        .get(*name)
+                        .ok_or_else(|| EffectsError::MissingUniform {
+                            shader: pass.shader.clone(),
+                            uniform: name.to_string(),
+                        })?;
+                match value {
+                    UniformValue::Vector(values) if values.len() == 4 => {
+                        if values.iter().any(|value| !value.is_finite()) {
+                            return Err(EffectsError::NonFiniteUniform {
+                                shader: pass.shader.clone(),
+                                uniform: name.to_string(),
+                            });
+                        }
+                        packed[slot].copy_from_slice(values);
+                    }
+                    _ => {
+                        return Err(EffectsError::InvalidVectorUniform {
+                            shader: pass.shader.clone(),
+                            uniform: name.to_string(),
+                            expected_length: 4,
+                        });
+                    }
+                }
+            }
+            Ok(bytemuck::bytes_of(&packed).to_vec())
+        }
+        _ => Err(EffectsError::UnknownEffectShader {
+            shader: pass.shader.clone(),
+        }),
+    }
+}
+
+#[cfg(test)]
+#[path = "tests.rs"]
+mod tests;
