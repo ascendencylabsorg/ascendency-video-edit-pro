@@ -19,6 +19,7 @@ import type {
 } from "@/preview/overlays";
 import { PreviewContextMenu } from "./context-menu";
 import { PreviewToolbar } from "./toolbar";
+import { createPreviewFrameRenderer } from "./preview-frame-renderer";
 import {
 	PreviewViewportProvider,
 	usePreviewViewportState,
@@ -139,9 +140,7 @@ function PreviewCanvas({
 }) {
 	const canvasMountRef = useRef<HTMLDivElement>(null);
 	const viewportRef = useRef<HTMLDivElement>(null);
-	const lastFrameRef = useRef(-1);
-	const lastSceneRef = useRef<RootNode | null>(null);
-	const renderingRef = useRef(false);
+	const [renderFrame] = useState(() => createPreviewFrameRenderer<RootNode>());
 	const { width: nativeWidth, height: nativeHeight } = usePreviewSize();
 	const viewportSize = useContainerSize({ containerRef: viewportRef });
 	const editor = useEditor();
@@ -183,7 +182,7 @@ function PreviewCanvas({
 	}, [renderer]);
 
 	const render = useCallback(() => {
-		if (!renderTree || renderingRef.current) return;
+		if (!renderTree) return;
 
 		const renderTime = Math.min(
 			editor.playback.getCurrentTime(),
@@ -194,22 +193,8 @@ function PreviewCanvas({
 		);
 		const frame = Math.floor(renderTime / ticksPerFrame);
 
-		if (
-			frame === lastFrameRef.current &&
-			renderTree === lastSceneRef.current
-		) {
-			return;
-		}
-
-		renderingRef.current = true;
-		lastSceneRef.current = renderTree;
-		lastFrameRef.current = frame;
-		renderer
-			.render({ node: renderTree, time: renderTime })
-			.then(() => {
-				renderingRef.current = false;
-			});
-	}, [renderer, renderTree, editor.playback, editor.timeline]);
+		void renderFrame({ renderer, node: renderTree, time: renderTime, frame });
+	}, [renderer, renderTree, renderFrame, editor.playback, editor.timeline]);
 
 	useRafLoop(render);
 
