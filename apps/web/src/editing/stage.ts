@@ -3,6 +3,7 @@ import { getElementParams } from "@/params/registry";
 import type { ParamValues } from "@/params";
 import type { SceneTracks, TimelineElement, TimelineTrack } from "@/timeline/types";
 import type { EditOperation, LookParameters } from "./operations";
+import { lookKey } from "@/colour/looks";
 
 /** The registered effect type that carries a cinematic look on a clip. */
 export const LOOK_EFFECT_TYPE = "cinematic-look";
@@ -55,7 +56,7 @@ function replaceElement({
 }
 
 function lookParams({ lookId, version, parameters }: { lookId: string; version: number; parameters: LookParameters }): ParamValues {
-	const values: ParamValues = { look: lookId, lookVersion: version };
+	const values: ParamValues = { look: lookKey({ id: lookId, version }) };
 	for (const [key, value] of Object.entries(parameters)) {
 		if (typeof value === "number") values[key] = value;
 	}

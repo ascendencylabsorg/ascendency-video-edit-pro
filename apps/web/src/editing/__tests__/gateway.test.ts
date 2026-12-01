@@ -49,7 +49,7 @@ describe("EditGateway.apply", () => {
 		const base = gateway.currentRevision();
 		const outcome = gateway.apply({ plan: warmerPlan({ base }), actor: { kind: "agent", id: "director" } });
 		expect(outcome.status).toBe("applied");
-		expect(lookOf({ tracks: state.tracks, elementId: "a" })?.params.look).toBe("warm_analogue");
+		expect(lookOf({ tracks: state.tracks, elementId: "a" })?.params.look).toBe("warm_analogue@1");
 		expect(lookOf({ tracks: state.tracks, elementId: "b" })?.params.strength).toBe(0.65);
 		const applied = gateway.currentRevision();
 

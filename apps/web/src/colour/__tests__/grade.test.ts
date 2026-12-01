@@ -104,3 +104,22 @@ describe("looks", () => {
 		expect(resolved.strength).toBe(1);
 	});
 });
+
+describe("cinematic-look effect definition", () => {
+	test("builds one colour-grade pass whose uniforms follow the contract", async () => {
+		const { buildCinematicLookPasses } = await import("@/effects/definitions/cinematic-look");
+		const [pass, ...rest] = buildCinematicLookPasses({ effectParams: { look: "warm_analogue@1", strength: 0.65, exposure: 0.25 } });
+		expect(rest).toHaveLength(0);
+		expect(pass.shader).toBe("colour-grade");
+		const look = findLook({ id: "warm_analogue", version: 1 })!;
+		expect(pass.uniforms.u_grade_a).toEqual([look.base.exposure + 0.25, look.base.temperature, look.base.tint, look.base.contrast]);
+		expect(pass.uniforms.u_grade_b).toEqual([look.base.saturation, look.base.shoulder, 0.65, 0]);
+		expect(pass.uniforms.u_shadow_tint).toEqual([...look.base.shadowTint, 0]);
+		expect(pass.uniforms.u_highlight_tint).toEqual([...look.base.highlightTint, 0]);
+	});
+
+	test("an unknown look key falls back to the house look rather than failing to render", async () => {
+		const { buildCinematicLookPasses } = await import("@/effects/definitions/cinematic-look");
+		expect(buildCinematicLookPasses({ effectParams: { look: "missing@9" } })[0].uniforms.u_grade_b).toEqual([LOOKS[0].base.saturation, LOOKS[0].base.shoulder, 1, 0]);
+	});
+});

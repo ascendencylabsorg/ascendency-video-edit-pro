@@ -111,6 +111,15 @@ export const LOOKS: readonly LookDefinition[] = [
 	}),
 ];
 
+/** The stored form of a look reference: "warm_analogue@1". */
+export function lookKey({ id, version }: { id: string; version: number }): string {
+	return `${id}@${version}`;
+}
+
+export function findLookByKey(key: string): LookDefinition | undefined {
+	return LOOKS.find((candidate) => lookKey(candidate) === key);
+}
+
 export function findLook({ id, version }: { id: string; version: number }): LookDefinition | undefined {
 	return LOOKS.find((candidate) => candidate.id === id && candidate.version === version);
 }

@@ -12,11 +12,13 @@ import {
 	SlidersHorizontalIcon,
 	ColorsIcon,
 	VoiceIcon,
+	AiMagicIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 
 export const TAB_KEYS = [
 	"media",
+	"director",
 	"text",
 	"stickers",
 	"effects",
@@ -39,6 +41,10 @@ export const tabs = {
 	media: {
 		icon: createHugeiconsIcon({ icon: Folder03Icon }),
 		label: "Media",
+	},
+	director: {
+		icon: createHugeiconsIcon({ icon: AiMagicIcon }),
+		label: "Director",
 	},
 	text: {
 		icon: createHugeiconsIcon({ icon: TextIcon }),
