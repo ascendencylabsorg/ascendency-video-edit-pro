@@ -7,6 +7,10 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Added
+- CI runs type checking, the production build, unit tests and lint on every pull request. Upstream CI ran no tests. Tests and lint are gated against a recorded baseline (#9, #10).
+
+### Fixed
+- The web app builds again: Next.js aligned to 16.2.4, two missing keybinding guards added, five calls updated to current storage/registry signatures, two tests corrected for `MediaTime`.
 - Imported the OpenCut (classic) web editor with its full history and MIT attribution ([ADR 0002](docs/adr/0002-base-opencut-classic.md), [import record](docs/upstream/IMPORT.md)).
 - Phase 0 foundations:
   - project charter and roadmap;

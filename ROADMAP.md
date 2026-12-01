@@ -16,6 +16,8 @@ are not promised. Scope and decisions are recorded as [ADRs](docs/adr/).
 - Upgrade every dependency with a known vulnerability. The baseline scan found 274 vulnerable entries; target is 0 high or critical.
 - Remove inherited agent-instruction files and setup scripts we don't use.
 - Rebrand, set up a reproducible build, add unit tests and CI build/test/lint.
+  - [x] CI: type check and production build required; tests and lint gated against a recorded baseline
+  - [ ] Clear inherited test failures ([#9](https://github.com/ascendencylabsorg/ascendency-video-edit-pro/issues/9)) and lint problems ([#10](https://github.com/ascendencylabsorg/ascendency-video-edit-pro/issues/10))
 - Deploy a free public build.
 
 ## Phase 2: The editor your AI can use
