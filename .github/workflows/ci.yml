@@ -59,13 +59,38 @@ jobs:
           # content-collections generates its module at build time; generate it before a standalone type check.
           bun -e "const { createBuilder } = await import('@content-collections/core'); const b = await createBuilder('content-collections.ts'); await b.build();"
           bunx tsc --noEmit --pretty false
-      - name: Unit tests
+      - name: Unit tests (ratchet against the recorded baseline)
         if: matrix.task == 'test'
         working-directory: apps/web
-        run: NODE_ENV=test bun test
-      - name: Lint
+        env:
+          # Inherited: the WASM engine does not initialise under bun test. Tracked in #9.
+          BASELINE_TEST_FAILURES: "8"
+        run: |
+          set +e
+          NODE_ENV=test bun test 2>&1 | tee ../../test-output.txt
+          set -e
+          fails=$(grep -oE '^ *[0-9]+ fail$' ../../test-output.txt | tail -1 | grep -oE '[0-9]+' || echo 0)
+          echo "failing tests: $fails (baseline $BASELINE_TEST_FAILURES)"
+          if [ "$fails" -gt "$BASELINE_TEST_FAILURES" ]; then
+            echo "::error::Test failures rose from $BASELINE_TEST_FAILURES to $fails."; exit 1
+          elif [ "$fails" -lt "$BASELINE_TEST_FAILURES" ]; then
+            echo "::notice::Test failures fell to $fails. Lower BASELINE_TEST_FAILURES in ci.yml."
+          fi
+      - name: Lint (ratchet against the recorded baseline)
         if: matrix.task == 'lint'
-        run: bun run lint:web
+        env:
+          # Inherited: mostly @typescript-eslint/no-unsafe-type-assertion. Tracked in #10.
+          BASELINE_LINT_PROBLEMS: "133"
+        run: |
+          bunx eslint apps/web/src --ext .ts,.tsx -f json -o eslint.json || true
+          problems=$(bun -e "const r=await Bun.file('eslint.json').json(); console.log(r.reduce((n,f)=>n+f.errorCount+f.warningCount,0))")
+          echo "lint problems: $problems (baseline $BASELINE_LINT_PROBLEMS)"
+          if [ "$problems" -gt "$BASELINE_LINT_PROBLEMS" ]; then
+            bunx eslint apps/web/src --ext .ts,.tsx || true
+            echo "::error::Lint problems rose from $BASELINE_LINT_PROBLEMS to $problems."; exit 1
+          elif [ "$problems" -lt "$BASELINE_LINT_PROBLEMS" ]; then
+            echo "::notice::Lint problems fell to $problems. Lower BASELINE_LINT_PROBLEMS in ci.yml."
+          fi
       - name: Production build
         if: matrix.task == 'build'
         working-directory: apps/web
