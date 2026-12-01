@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Added
+- Imported the OpenCut (classic) web editor with its full history and MIT attribution ([ADR 0002](docs/adr/0002-base-opencut-classic.md), [import record](docs/upstream/IMPORT.md)).
 - Phase 0 foundations:
   - project charter and roadmap;
   - Apache-2.0 licence;

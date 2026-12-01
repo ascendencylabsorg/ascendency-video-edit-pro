@@ -37,9 +37,12 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+          # Imported OpenCut history (ADR 0002, docs/upstream/IMPORT.md) predates this project's DCO requirement.
+          UPSTREAM_IMPORT: cf5e79e919144200294fb9fed22a222592a0aeea
         run: |
           missing=0
           for c in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            if git merge-base --is-ancestor "$c" "$UPSTREAM_IMPORT" 2>/dev/null; then continue; fi
             author="$(git log -1 --format='%an <%ae>' "$c")"
             if ! git log -1 --format='%B' "$c" | grep -qiF "Signed-off-by: $author"; then
               echo "::error::Commit $c is not signed off by its author ($author). See CONTRIBUTING.md (DCO)."
