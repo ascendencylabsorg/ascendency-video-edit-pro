@@ -5,6 +5,8 @@ import { canonicalJson, isPlainRecord } from "./revision";
 import type { EditOperation } from "./operations";
 import { ASPECT_LABELS, PROTECTION_ASPECTS, ROLE_LABELS, type ProtectionAspect } from "./protection";
 import { allTracks, findElement } from "./stage";
+import { mediaTimeFromSeconds } from "@/wasm";
+import { hasLinkedScale } from "./punch-staging";
 
 export type IssueCode =
 	| "stale_revision"
@@ -53,7 +55,20 @@ export function validateOperations({
 	operations: readonly EditOperation[];
 }): ValidationIssue[] {
 	const issues: ValidationIssue[] = [];
+	const sequenceEnd = Math.max(0, ...allTracks(tracks).flatMap((track) => track.elements.map((element) => element.startTime + element.duration)));
 	operations.forEach((operation, operationIndex) => {
+		if (operation.kind === "cut_range") {
+			if (mediaTimeFromSeconds({ seconds: operation.endSeconds }) > sequenceEnd) {
+				issues.push({ code: "invalid_param", message: "Cut extends beyond the original timeline", operationIndex });
+			}
+			return;
+		}
+		if (operation.kind === "insert_text") {
+			if (operation.track && operation.track !== "new" && !tracks.overlay.some((track) => track.id === operation.track && track.type === "text")) {
+				issues.push({ code: "unknown_target", message: "Insert text requires an existing text track or 'new'", operationIndex });
+			}
+			return;
+		}
 		const located = findElement({ tracks, ...operation.target });
 		const elementId = operation.target.elementId;
 		if (!located) {
@@ -61,6 +76,16 @@ export function validateOperations({
 			return;
 		}
 		const { element } = located;
+		if (operation.kind === "punch_in") {
+			if (element.type !== "video") issues.push({ code: "unsupported_target", message: "Punch-ins require a video element", operationIndex, elementId });
+			else if (!hasLinkedScale({ element })) issues.push({ code: "unsupported_target", message: "Punch-ins require matching X/Y scale and animation curves; link the scales first", operationIndex, elementId });
+			const start = mediaTimeFromSeconds({ seconds: operation.startSeconds });
+			const end = start + mediaTimeFromSeconds({ seconds: operation.durationSeconds });
+			if (start < element.startTime || end > element.startTime + element.duration) {
+				issues.push({ code: "invalid_param", message: "Punch-in span must fit inside the target video", operationIndex, elementId });
+			}
+			return;
+		}
 		if (operation.kind === "apply_look" || operation.kind === "remove_look") {
 			if (element.type !== "video" && element.type !== "image") {
 				issues.push({
@@ -138,7 +163,9 @@ function elementEnd(element: TimelineElement): number {
  * Compares every protected element in the base project with the staged result. This runs on the outcome, not on the
  * operation list, so no combination of operations can change a protected aspect unnoticed.
  */
-export function validateProtection({ before, after }: { before: SceneTracks; after: SceneTracks }): ValidationIssue[] {
+export function validateProtection({
+	before, after, protectCutTiming = false,
+}: { before: SceneTracks; after: SceneTracks; protectCutTiming?: boolean }): ValidationIssue[] {
 	const issues: ValidationIssue[] = [];
 	const afterElements = new Map(allTracks(after).flatMap((track) => track.elements.map((element) => [element.id, element] as const)));
 	const sequenceEnd = Math.max(0, ...allTracks(after).flatMap((track) => track.elements.map(elementEnd)));
@@ -154,6 +181,12 @@ export function validateProtection({ before, after }: { before: SceneTracks; aft
 			if (!staged) {
 				issues.push({ code: "protection_violation", message: `This would remove ${label}`, elementId: element.id });
 				continue;
+			}
+			// A cut may not split/move any protected element, even with its timing lock off.
+			// Duplicating protection onto a split fragment would also make ordinary undo unable to remove it.
+			if (protectCutTiming && !protection.locks.timing
+				&& aspectState({ element, aspect: "timing" }) !== aspectState({ element: staged, aspect: "timing" })) {
+				issues.push({ code: "protection_violation", message: `A cut would alter ${label}`, elementId: element.id });
 			}
 			for (const aspect of PROTECTION_ASPECTS) {
 				if (protection.locks[aspect] && aspectState({ element, aspect }) !== aspectState({ element: staged, aspect })) {

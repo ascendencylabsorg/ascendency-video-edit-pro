@@ -1,5 +1,6 @@
 import { z } from "@/utils/zod";
 import { canonicalJson, fingerprint } from "./revision";
+import { insertTextSchema } from "./text-operation";
 
 /**
  * The shared editing vocabulary. People and agents change a project only through these typed, serialisable
@@ -38,13 +39,34 @@ export const setParamsSchema = z
 	.object({
 		kind: z.literal("set_params"),
 		target: elementRefSchema,
-		params: z.record(z.string().min(1).max(100), paramValueSchema),
+		params: z.record(z.string().min(1).max(100), paramValueSchema).refine((params) => Object.keys(params).length <= 50, "At most 50 parameters"),
 	})
 	.strict();
 
-export const editOperationSchema = z.discriminatedUnion("kind", [applyLookSchema, removeLookSchema, setParamsSchema]);
+const seconds = z.number().finite().min(0).max(86_400);
+export const cutRangeSchema = z.object({
+	kind: z.literal("cut_range"),
+	startSeconds: seconds,
+	endSeconds: seconds,
+}).strict().refine((cut) => cut.endSeconds - cut.startSeconds >= 0.001, "A cut must last at least 0.001 seconds");
+
+export const punchInSchema = z.object({
+	kind: z.literal("punch_in"),
+	target: elementRefSchema,
+	startSeconds: seconds,
+	durationSeconds: z.number().finite().min(0.01).max(3600),
+	scale: z.number().finite().min(1.05).max(1.6),
+	easing: z.enum(["linear", "ease_in_out"]).optional(),
+	/** Return to 1 within the span (default); false holds the zoom afterwards. */
+	returnToOriginal: z.boolean().optional(),
+}).strict().refine((punch) => punch.startSeconds + punch.durationSeconds <= 86_400, "The span must end within 24 hours");
+
+export const editOperationSchema = z.discriminatedUnion("kind", [
+	applyLookSchema, removeLookSchema, setParamsSchema, cutRangeSchema, insertTextSchema, punchInSchema,
+]);
 export type EditOperation = z.infer<typeof editOperationSchema>;
 
+export const MAX_PLAN_BYTES = 1_048_576;
 export const editPlanSchema = z
 	.object({
 		schemaVersion: z.literal(1),
@@ -53,12 +75,13 @@ export const editPlanSchema = z
 		baseRevisionId: z.string().regex(/^rev_[0-9a-f]{16}$/),
 		idempotencyKey: id,
 		purpose: z.string().min(1).max(500),
-		operations: z.array(editOperationSchema).min(1).max(50),
+		operations: z.array(editOperationSchema).min(1).max(400),
 		evidence: z
 			.array(z.object({ kind: z.literal("explicit_selection"), elementIds: z.array(id).max(200) }).strict())
 			.max(10),
 	})
-	.strict();
+	.strict()
+	.refine((plan) => new TextEncoder().encode(JSON.stringify(plan)).byteLength <= MAX_PLAN_BYTES, "Plan exceeds 1 MiB");
 export type EditPlan = z.infer<typeof editPlanSchema>;
 
 /** Identity of what a plan does: same project, base and operations give the same hash. */

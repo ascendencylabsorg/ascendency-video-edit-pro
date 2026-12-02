@@ -4,6 +4,9 @@ import type { ParamValues } from "@/params";
 import type { SceneTracks, TimelineElement, TimelineTrack } from "@/timeline/types";
 import type { EditOperation, LookParameters } from "./operations";
 import { lookKey } from "@/colour/looks";
+import { cutSpans, stageCut } from "./cut-staging";
+import { stageInsertText } from "./text-staging";
+import { hasLinkedScale, stagePunch } from "./punch-staging";
 
 /** The registered effect type that carries a cinematic look on a clip. */
 export const LOOK_EFFECT_TYPE = "cinematic-look";
@@ -117,11 +120,17 @@ function withoutLook({ element }: { element: TimelineElement }): TimelineElement
 }
 
 function applyOne({ tracks, operation, index }: { tracks: SceneTracks; operation: EditOperation; index: number }): SceneTracks {
+	if (operation.kind === "cut_range" || operation.kind === "insert_text") return tracks;
 	const located = findElement({ tracks, ...operation.target });
 	if (!located) {
 		throw new StagingError({ message: `No element ${operation.target.elementId} on track ${operation.target.trackId}`, operationIndex: index });
 	}
 	const { element } = located;
+	if (operation.kind === "punch_in") {
+		if (element.type !== "video") throw new StagingError({ message: "Punch-ins require a video element", operationIndex: index });
+		if (!hasLinkedScale({ element })) throw new StagingError({ message: "Punch-ins require matching X/Y scale and animation curves", operationIndex: index });
+		return replaceElement({ tracks, trackId: located.track.id, element: stagePunch({ element, operation }) });
+	}
 	if (operation.kind === "apply_look") {
 		return replaceElement({ tracks, trackId: operation.target.trackId, element: withLook({ element, operation, index }) });
 	}
@@ -142,6 +151,17 @@ function applyOne({ tracks, operation, index }: { tracks: SceneTracks; operation
  * Applies every operation to a detached copy of the tracks. Pure: the live project is never touched, and a failure
  * part-way through throws before anything is published, so a plan applies completely or not at all.
  */
-export function stagePlan({ tracks, operations }: { tracks: SceneTracks; operations: readonly EditOperation[] }): SceneTracks {
-	return operations.reduce((current, operation, index) => applyOne({ tracks: current, operation, index }), tracks);
+export function stagePlan({
+	tracks, operations, canvas = { width: 1920, height: 1080 },
+}: { tracks: SceneTracks; operations: readonly EditOperation[]; canvas?: { width: number; height: number } }): SceneTracks {
+	const trackIds = new Set(allTracks(tracks).map((track) => track.id));
+	let trackId = "agent_text";
+	let suffix = 1;
+	while (trackIds.has(trackId)) trackId = `agent_text_${suffix++}`;
+	const withEdits = operations.reduce((current, operation, index) =>
+		operation.kind === "insert_text"
+			? stageInsertText({ tracks: current, operation, index, canvas, trackId })
+			: applyOne({ tracks: current, operation, index }),
+	tracks);
+	return cutSpans({ operations }).reduce((current, cut) => stageCut({ tracks: current, cut }), withEdits);
 }
