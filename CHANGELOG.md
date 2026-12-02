@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format foll
 ## [Unreleased]
 
 ### Added
+- Agent `move_range` edits for cold opens and timeline reordering across every track, with original-time cuts, captions and punch-ins in one protected, undoable proposal.
 - Local `colour-grade` renderer shader with a versioned uniform contract, golden-vector CPU tests, WGSL validation and an opt-in native GPU test.
 - Renderer build identity from the WASM binary, exposed in development and render performance diagnostics.
 - CI runs type checking, the production build, unit tests and lint on every pull request. Upstream CI ran no tests. Tests and lint are gated against a recorded baseline (#9, #10).

@@ -7,6 +7,7 @@ import { lookKey } from "@/colour/looks";
 import { cutSpans, stageCut } from "./cut-staging";
 import { stageInsertText } from "./text-staging";
 import { hasLinkedScale, stagePunch } from "./punch-staging";
+import { stageMovesAndCuts } from "./move-staging";
 
 /** The registered effect type that carries a cinematic look on a clip. */
 export const LOOK_EFFECT_TYPE = "cinematic-look";
@@ -120,7 +121,7 @@ function withoutLook({ element }: { element: TimelineElement }): TimelineElement
 }
 
 function applyOne({ tracks, operation, index }: { tracks: SceneTracks; operation: EditOperation; index: number }): SceneTracks {
-	if (operation.kind === "cut_range" || operation.kind === "insert_text") return tracks;
+	if (operation.kind === "cut_range" || operation.kind === "move_range" || operation.kind === "insert_text") return tracks;
 	const located = findElement({ tracks, ...operation.target });
 	if (!located) {
 		throw new StagingError({ message: `No element ${operation.target.elementId} on track ${operation.target.trackId}`, operationIndex: index });
@@ -163,5 +164,8 @@ export function stagePlan({
 			? stageInsertText({ tracks: current, operation, index, canvas, trackId })
 			: applyOne({ tracks: current, operation, index }),
 	tracks);
+	if (operations.some((operation) => operation.kind === "move_range")) {
+		return stageMovesAndCuts({ tracks: withEdits, operations });
+	}
 	return cutSpans({ operations }).reduce((current, cut) => stageCut({ tracks: current, cut }), withEdits);
 }

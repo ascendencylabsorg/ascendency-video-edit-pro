@@ -57,6 +57,12 @@ export function validateOperations({
 	const issues: ValidationIssue[] = [];
 	const sequenceEnd = Math.max(0, ...allTracks(tracks).flatMap((track) => track.elements.map((element) => element.startTime + element.duration)));
 	operations.forEach((operation, operationIndex) => {
+		if (operation.kind === "move_range") {
+			if (mediaTimeFromSeconds({ seconds: Math.max(operation.endSeconds, operation.toSeconds) }) > sequenceEnd) {
+				issues.push({ code: "invalid_param", message: "Move range and destination must fit the original timeline", operationIndex });
+			}
+			return;
+		}
 		if (operation.kind === "cut_range") {
 			if (mediaTimeFromSeconds({ seconds: operation.endSeconds }) > sequenceEnd) {
 				issues.push({ code: "invalid_param", message: "Cut extends beyond the original timeline", operationIndex });
@@ -182,11 +188,11 @@ export function validateProtection({
 				issues.push({ code: "protection_violation", message: `This would remove ${label}`, elementId: element.id });
 				continue;
 			}
-			// A cut may not split/move any protected element, even with its timing lock off.
+			// A cut or move may not split/move any protected element, even with its timing lock off.
 			// Duplicating protection onto a split fragment would also make ordinary undo unable to remove it.
 			if (protectCutTiming && !protection.locks.timing
 				&& aspectState({ element, aspect: "timing" }) !== aspectState({ element: staged, aspect: "timing" })) {
-				issues.push({ code: "protection_violation", message: `A cut would alter ${label}`, elementId: element.id });
+				issues.push({ code: "protection_violation", message: `A cut or move would alter ${label}`, elementId: element.id });
 			}
 			for (const aspect of PROTECTION_ASPECTS) {
 				if (protection.locks[aspect] && aspectState({ element, aspect }) !== aspectState({ element: staged, aspect })) {
