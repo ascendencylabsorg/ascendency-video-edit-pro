@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/section";
 import { useEditor } from "@/editor/use-editor";
 import { getAgentBridge, useAgentBridgeStore } from "../bridge/agent-bridge";
+import { AgentSetupSteps } from "./agent-setup";
 
 /** Connect Claude Code, Codex or another MCP agent through the local companion, and review what it proposes. */
 export function AgentPanel() {
@@ -32,17 +33,13 @@ export function AgentPanel() {
 					</div>
 				) : (
 					<form
-						className="flex flex-col gap-2"
+						className="flex flex-col gap-3"
 						onSubmit={(event) => {
 							event.preventDefault();
 							bridge.connect({ pairingCode: code });
 						}}
 					>
-						<p className="text-muted-foreground text-xs leading-relaxed">
-							Let Claude Code or Codex direct this project. Run the companion on this computer, then enter the pairing code
-							it shows. The agent can read the project and propose changes; each one waits for you, and it can never change
-							what you protect.
-						</p>
+						<AgentSetupSteps />
 						<Label htmlFor="agent-code" className="text-xs">
 							Pairing code
 						</Label>
@@ -51,7 +48,7 @@ export function AgentPanel() {
 								id="agent-code"
 								inputMode="numeric"
 								autoComplete="one-time-code"
-								placeholder="123456"
+								placeholder="6-digit code"
 								value={code}
 								onChange={(event) => setCode(event.currentTarget.value)}
 								className="font-mono"
