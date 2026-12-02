@@ -6,6 +6,7 @@ import { generateUUID } from "@/utils/id";
 import { storageService } from "@/services/storage/service";
 import type { FrameRate } from "opencut-wasm";
 import { hasMediaId } from "@/timeline/element-utils";
+import { beginMediaSave, isLatestMediaSave } from "@/media/save-tokens";
 import type { TimelineElement } from "@/timeline/types";
 import { allTracks, withoutElements } from "@/editing/stage";
 import { frameRatesEqual, getHighestImportedVideoFps } from "@/fps/utils";
@@ -17,7 +18,6 @@ export class AddMediaAssetCommand extends Command {
 	private createdAsset: MediaAsset | null = null;
 	private previousProjectFps: FrameRate | null = null;
 	private appliedProjectFps: FrameRate | null = null;
-	private saveAttempt = 0;
 
 	constructor({
 		projectId,
@@ -54,11 +54,11 @@ export class AddMediaAssetCommand extends Command {
 
 		// Saved only once this change commits; a refused or rolled-back change never touches storage.
 		const createdAsset = this.createdAsset;
-		// Each execute (including redo) is a new save attempt: only a failure of the latest attempt, while the media is
-		// still in the project, may remove it.
-		this.saveAttempt += 1;
-		const attempt = this.saveAttempt;
+		// Each save of this media (this import, its redo, or undoing its removal) is numbered: only a failure of the latest
+		// one, while the media is still in the project, may remove it.
+		const assetId = this.assetId;
 		editor.command.afterCommit(() => {
+			const token = beginMediaSave(assetId);
 			storageService
 				.saveMediaAsset({
 					projectId: this.projectId,
@@ -66,7 +66,7 @@ export class AddMediaAssetCommand extends Command {
 				})
 				.catch((error) => {
 					console.error("Failed to save media item:", error);
-					if (attempt !== this.saveAttempt) return;
+					if (!isLatestMediaSave({ assetId, token })) return;
 					if (!editor.media.getAssets().some((asset) => asset.id === this.assetId)) return;
 
 					// Its clips go from every scene that used it, not only the one on screen.

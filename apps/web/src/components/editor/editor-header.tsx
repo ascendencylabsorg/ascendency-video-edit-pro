@@ -33,14 +33,16 @@ export function EditorHeader() {
 	useProtectionNotices();
 	return (
 		<>
-		<header className="bg-background border-border flex h-[3.6rem] items-center justify-between gap-3 border-b px-3">
+		<header className="bg-background border-border flex min-h-[3.6rem] flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-3 py-1">
 			<div className="flex min-w-0 items-center gap-2">
 				<ProjectDropdown />
-				<Link href="/" aria-label="Ascendency Video Edit Pro, home" className="hidden shrink-0 sm:block">
+				<Link href="/" aria-label="Ascendency Video Edit Pro, home" className="shrink-0">
 					<ProductName />
 				</Link>
 				<span aria-hidden className="bg-border mx-1 hidden h-7 w-px sm:block" />
-				<EditableProjectName />
+				<span className="hidden min-w-0 sm:block">
+					<EditableProjectName />
+				</span>
 			</div>
 			<nav aria-label="Editor" className="flex shrink-0 items-center gap-1.5">
 				<MadeBy className="hidden lg:inline-flex" />

@@ -65,6 +65,7 @@ export function Header() {
 				</nav>
 
 				<div className="flex items-center gap-1 md:hidden">
+					<HeaderClock />
 					<HelpButtons inEditor={false} />
 					<ThemeToggle />
 					<Button

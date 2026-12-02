@@ -6,6 +6,7 @@ import { storageService } from "@/services/storage/service";
 import { videoCache } from "@/services/video-cache/service";
 import { waveformCache } from "@/services/waveform-cache/service";
 import { hasMediaId } from "@/timeline/element-utils";
+import { beginMediaSave } from "@/media/save-tokens";
 import type { TimelineElement } from "@/timeline/types";
 import { allTracks, withoutElements } from "@/editing/stage";
 import type { SceneTracks } from "@/timeline";
@@ -111,6 +112,8 @@ export class RemoveMediaAssetCommand extends Command {
 			});
 
 			editor.command.afterCommit(() => {
+				// A new save of this media: any older save that fails afterwards must not remove it again.
+				beginMediaSave(restoredAsset.id);
 				storageService
 					.saveMediaAsset({
 						projectId: this.projectId,
