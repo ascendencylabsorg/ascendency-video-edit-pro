@@ -40,6 +40,37 @@ Ascendency Video Edit Pro joins the two:
 | Audio | Noise clean-up and loudness delivery for social platforms | 3 |
 | Read aloud | Turn a typed script into a voiceover on the timeline, generated on your device (live) | 1 |
 
+## Connect Claude Code or Codex
+
+An agent such as Claude Code or Codex can direct a project open in the editor. It reads the project and proposes changes. Each change waits in the editor for you to accept or discard, and it can never change anything you have protected. Your video stays on your computer: the agent reaches the editor through a small local companion, on `127.0.0.1` only.
+
+The same steps are in the editor under **Director → Agent**.
+
+1. **Get the companion (once).** In a terminal, with [Bun](https://bun.sh) and git installed:
+
+   ```sh
+   git clone https://github.com/ascendencylabsorg/ascendency-video-edit-pro.git && cd ascendency-video-edit-pro && bun install
+   ```
+
+2. **Add it to your agent (once),** in the same folder.
+
+   Claude Code:
+
+   ```sh
+   claude mcp add --scope user ascendency-editor -- "$(command -v bun)" "$PWD/packages/companion/src/main.ts"
+   ```
+
+   Codex:
+
+   ```sh
+   codex mcp add ascendency-editor -- "$(command -v bun)" "$PWD/packages/companion/src/main.ts"
+   ```
+
+3. **Ask for a code.** Start a new agent session and say: *"Connect to my video editor and tell me the pairing code."* It replies with a 6-digit code, which works for 10 minutes.
+4. **Connect.** In the editor, open **Director → Agent**, enter the code and press **Connect**.
+   - Your browser may ask whether the site may reach apps on this device. Choose **Allow**: it only connects to the companion on your computer.
+   - If you chose Block earlier, open the site settings (the icon left of the address bar), set **Local network access** to **Allow**, and press Connect again.
+
 ## Getting involved
 
 We want skilled feedback early, while the design is still taking shape.

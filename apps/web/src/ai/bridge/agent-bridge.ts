@@ -3,6 +3,7 @@ import type { EditorCore } from "@/core";
 import { LOOKS, lookKey } from "@/colour/looks";
 import type { EditPlan } from "@/editing/operations";
 import { buildProjectContext } from "../context";
+import { connectionFailureMessage, localNetworkPermission } from "./connection-help";
 import {
 	BRIDGE_DEFAULT_PORT,
 	BRIDGE_PATH,
@@ -54,7 +55,13 @@ export class AgentBridge {
 		socket.onopen = () =>
 			this.send({ type: "hello", protocol: BRIDGE_PROTOCOL_VERSION, pairingCode: pairingCode.replace(/\D/g, ""), client: "ascendency-video-edit-pro" });
 		socket.onmessage = (event) => void this.onMessage(String(event.data));
-		socket.onerror = () => useAgentBridgeStore.setState({ error: "Could not reach the companion. Is it running on this computer?" });
+		socket.onerror = () => {
+			void localNetworkPermission().then((permission) => {
+				if (this.socket === socket || this.socket === null) {
+					useAgentBridgeStore.setState({ error: connectionFailureMessage({ permission }) });
+				}
+			});
+		};
 		socket.onclose = () => {
 			if (this.socket !== socket) return;
 			this.socket = null;
