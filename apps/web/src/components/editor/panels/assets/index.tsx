@@ -10,12 +10,14 @@ import { StickersView } from "@/stickers/components/assets-view";
 import { TextView } from "@/text/components/assets-view";
 import { EffectsView } from "@/effects/components/assets-view";
 import { ReadAloudView } from "@/speech/components/read-aloud-view";
+import { DirectorView } from "@/ai/components/director-view";
 
 export function AssetsPanel() {
 	const { activeTab } = useAssetsPanelStore();
 
 	const viewMap: Record<Tab, React.ReactNode> = {
 		media: <MediaView />,
+		director: <DirectorView />,
 		text: <TextView />,
 		stickers: <StickersView />,
 		effects: <EffectsView />,

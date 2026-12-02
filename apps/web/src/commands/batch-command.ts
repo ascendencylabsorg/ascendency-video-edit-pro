@@ -5,6 +5,11 @@ export class BatchCommand extends Command {
 		super();
 	}
 
+	/** A batch that changes the scene list (e.g. renames then deletes a scene) is project-scoped, like its children. */
+	override getScope(): "scene" | "project" {
+		return this.commands.some((command) => command.getScope() === "project") ? "project" : "scene";
+	}
+
 	execute(): CommandResult | undefined {
 		let latestSelectionResult: CommandResult | undefined;
 

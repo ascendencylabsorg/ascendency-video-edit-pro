@@ -6,18 +6,24 @@ import {
 	type WrappedCanvas,
 } from "mediabunny";
 
+export type DecodedFrame = WrappedCanvas & {
+	/** Changes for every decoded result, even when its pooled canvas is reused. */
+	readonly contentVersion: number;
+};
+
 interface VideoSinkData {
 	input: Input;
 	sink: CanvasSink;
 	iterator: AsyncGenerator<WrappedCanvas, void, unknown> | null;
-	currentFrame: WrappedCanvas | null;
-	nextFrame: WrappedCanvas | null;
+	currentFrame: DecodedFrame | null;
+	nextFrame: DecodedFrame | null;
 	lastTime: number;
 	prefetching: boolean;
 	prefetchPromise: Promise<void> | null;
 }
 
 export class VideoCache {
+	private nextContentVersion = 0;
 	private sinks = new Map<string, VideoSinkData>();
 	private initPromises = new Map<string, Promise<void>>();
 	private frameChain = new Map<string, Promise<unknown>>();
@@ -31,7 +37,7 @@ export class VideoCache {
 		mediaId: string;
 		file: File;
 		time: number;
-	}): Promise<WrappedCanvas | null> {
+	}): Promise<DecodedFrame | null> {
 		await this.ensureSink({ mediaId, file });
 
 		const sinkData = this.sinks.get(mediaId);
@@ -60,7 +66,7 @@ export class VideoCache {
 	}: {
 		sinkData: VideoSinkData;
 		time: number;
-	}): Promise<WrappedCanvas | null> {
+	}): Promise<DecodedFrame | null> {
 		if (sinkData.nextFrame && sinkData.nextFrame.timestamp <= time) {
 			sinkData.currentFrame = sinkData.nextFrame;
 			sinkData.nextFrame = null;
@@ -114,7 +120,7 @@ export class VideoCache {
 	}: {
 		sinkData: VideoSinkData;
 		targetTime: number;
-	}): Promise<WrappedCanvas | null> {
+	}): Promise<DecodedFrame | null> {
 		if (!sinkData.iterator) return null;
 
 		try {
@@ -136,7 +142,7 @@ export class VideoCache {
 
 					if (done || !frame) break;
 
-					sinkData.currentFrame = frame;
+					sinkData.currentFrame = this.versionFrame(frame);
 				}
 
 				const frame = sinkData.currentFrame;
@@ -163,7 +169,7 @@ export class VideoCache {
 	}: {
 		sinkData: VideoSinkData;
 		time: number;
-	}): Promise<WrappedCanvas | null> {
+	}): Promise<DecodedFrame | null> {
 		try {
 			if (sinkData.prefetching && sinkData.prefetchPromise) {
 				await sinkData.prefetchPromise;
@@ -182,9 +188,9 @@ export class VideoCache {
 			const { value: frame } = await sinkData.iterator.next();
 
 			if (frame) {
-				sinkData.currentFrame = frame;
+				sinkData.currentFrame = this.versionFrame(frame);
 				this.startPrefetch({ sinkData });
-				return frame;
+				return sinkData.currentFrame;
 			}
 		} catch (error) {
 			console.warn("Failed to seek video:", error);
@@ -222,7 +228,7 @@ export class VideoCache {
 				return;
 			}
 
-			sinkData.nextFrame = frame;
+			sinkData.nextFrame = this.versionFrame(frame);
 			sinkData.prefetching = false;
 			sinkData.prefetchPromise = null;
 		} catch (error) {
@@ -232,6 +238,10 @@ export class VideoCache {
 			sinkData.iterator = null;
 		}
 	}
+	private versionFrame(frame: WrappedCanvas): DecodedFrame {
+		return { ...frame, contentVersion: ++this.nextContentVersion };
+	}
+
 	private async ensureSink({
 		mediaId,
 		file,

@@ -1,0 +1,372 @@
+use super::*;
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Params {
+    strength: f32,
+    exposure: f32,
+    temperature: f32,
+    tint: f32,
+    contrast: f32,
+    saturation: f32,
+    shadow_tint: [f32; 3],
+    highlight_tint: [f32; 3],
+    shoulder: f32,
+}
+
+#[derive(Deserialize)]
+struct Sample {
+    #[serde(rename = "in")]
+    input: [f32; 3],
+    out: [f32; 3],
+}
+
+#[derive(Deserialize)]
+struct Case {
+    name: String,
+    params: Params,
+    samples: Vec<Sample>,
+}
+
+#[derive(Deserialize)]
+struct Golden {
+    cases: Vec<Case>,
+}
+
+fn golden() -> Golden {
+    serde_json::from_str(include_str!(
+        "../../../../docs/engineering/contracts/colour-grade-v1.golden.json"
+    ))
+    .unwrap()
+}
+
+fn pass(p: &Params) -> EffectPass {
+    EffectPass {
+        shader: "colour-grade".into(),
+        uniforms: HashMap::from([
+            (
+                "u_grade_a".into(),
+                UniformValue::Vector(vec![p.exposure, p.temperature, p.tint, p.contrast]),
+            ),
+            (
+                "u_grade_b".into(),
+                UniformValue::Vector(vec![p.saturation, p.shoulder, p.strength, 0.0]),
+            ),
+            (
+                "u_shadow_tint".into(),
+                UniformValue::Vector(vec![
+                    p.shadow_tint[0],
+                    p.shadow_tint[1],
+                    p.shadow_tint[2],
+                    0.0,
+                ]),
+            ),
+            (
+                "u_highlight_tint".into(),
+                UniformValue::Vector(vec![
+                    p.highlight_tint[0],
+                    p.highlight_tint[1],
+                    p.highlight_tint[2],
+                    0.0,
+                ]),
+            ),
+        ]),
+    }
+}
+
+fn luma(c: [f32; 3]) -> f32 {
+    c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722
+}
+
+fn encode(c: f32) -> f32 {
+    if c <= 0.0031308 {
+        12.92 * c
+    } else {
+        1.055 * c.powf(1.0 / 2.4) - 0.055
+    }
+}
+
+// Independent CPU reference in the shader's f32 arithmetic, in contract order.
+fn grade(input: [f32; 3], p: &Params) -> [f32; 3] {
+    let mut c = input.map(|v| {
+        (if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }) * p.exposure.exp2()
+    });
+    let gains = [
+        1.0 + 0.25 * p.temperature,
+        1.0 - 0.18 * p.tint,
+        1.0 - 0.25 * p.temperature,
+    ];
+    let norm = luma(gains);
+    for i in 0..3 {
+        c[i] *= gains[i] / norm;
+        c[i] = if c[i] > 0.0 {
+            0.18 * (c[i] / 0.18).powf(1.0 + p.contrast)
+        } else {
+            0.0
+        };
+    }
+    let w = encode(luma(c)).clamp(0.0, 1.0);
+    let w = w * w * (3.0 - 2.0 * w);
+    for (i, channel) in c.iter_mut().enumerate() {
+        *channel *= p.shadow_tint[i] + (p.highlight_tint[i] - p.shadow_tint[i]) * w;
+    }
+    let y = luma(c);
+    for i in 0..3 {
+        c[i] = y + (c[i] - y) * (1.0 + p.saturation);
+        if p.shoulder > 0.0 {
+            c[i] = c[i] * (1.0 + p.shoulder) / (1.0 + p.shoulder * c[i]);
+        }
+        c[i] = input[i] + (encode(c[i].clamp(0.0, 1.0)) - input[i]) * p.strength;
+    }
+    c
+}
+
+#[test]
+fn cpu_matches_all_golden_vectors() {
+    let mut count = 0;
+    let mut max_error = 0.0_f32;
+    for case in golden().cases {
+        for sample in case.samples {
+            for (actual, expected) in grade(sample.input, &case.params)
+                .into_iter()
+                .zip(sample.out)
+            {
+                let error = (actual - expected).abs();
+                max_error = max_error.max(error);
+                assert!(error <= 1e-5, "{}: {actual} != {expected}", case.name);
+            }
+            count += 1;
+        }
+    }
+    println!("CPU: {count} golden pixels; max error {max_error}");
+}
+
+#[test]
+fn uniform_layout_and_validation() {
+    let case = &golden().cases[0];
+    let valid = pass(&case.params);
+    let packed = pack_effect_uniforms(&valid, 12, 1).unwrap();
+    assert_eq!(packed.len(), 64);
+    let expected: [f32; 16] = [
+        0., 0., 0., 0., 0., 0., 1., 0., 1., 1., 1., 0., 1., 1., 1., 0.,
+    ];
+    assert_eq!(packed, bytemuck::bytes_of(&expected));
+    for name in valid.uniforms.keys() {
+        let mut invalid = valid.clone();
+        invalid.uniforms.remove(name);
+        assert!(matches!(
+            pack_effect_uniforms(&invalid, 1, 1),
+            Err(EffectsError::MissingUniform { .. })
+        ));
+        for bad in [
+            UniformValue::Number(0.),
+            UniformValue::Vector(vec![0.; 3]),
+            UniformValue::Vector(vec![0.; 5]),
+        ] {
+            invalid.uniforms.insert(name.clone(), bad);
+            assert!(matches!(
+                pack_effect_uniforms(&invalid, 1, 1),
+                Err(EffectsError::InvalidVectorUniform { .. })
+            ));
+        }
+        for non_finite in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            for component in 0..4 {
+                let mut v = vec![0.; 4];
+                v[component] = non_finite;
+                invalid
+                    .uniforms
+                    .insert(name.clone(), UniformValue::Vector(v));
+                assert!(matches!(
+                    pack_effect_uniforms(&invalid, 1, 1),
+                    Err(EffectsError::NonFiniteUniform { .. })
+                ));
+            }
+        }
+    }
+    let mut invalid = valid.clone();
+    invalid
+        .uniforms
+        .insert("u_unknown".into(), UniformValue::Number(0.));
+    assert!(matches!(
+        pack_effect_uniforms(&invalid, 1, 1),
+        Err(EffectsError::UnsupportedUniform { .. })
+    ));
+    invalid.shader = "unknown".into();
+    assert!(matches!(
+        pack_effect_uniforms(&invalid, 1, 1),
+        Err(EffectsError::UnknownEffectShader { .. })
+    ));
+}
+
+#[test]
+fn blur_bytes_are_unchanged() {
+    let pass = EffectPass {
+        shader: "gaussian-blur".into(),
+        uniforms: HashMap::from([
+            ("u_sigma".into(), UniformValue::Number(3.25)),
+            ("u_step".into(), UniformValue::Number(1.5)),
+            ("u_direction".into(), UniformValue::Vector(vec![0., 1.])),
+        ]),
+    };
+    let expected: [f32; 8] = [1920., 1080., 0., 1., 3.25, 1.5, 0., 0.];
+    assert_eq!(
+        pack_effect_uniforms(&pass, 1920, 1080).unwrap(),
+        bytemuck::bytes_of(&expected)
+    );
+}
+
+// No async runtime is needed for the native adapter acquisition.
+fn block_on<F: std::future::Future>(future: F) -> F::Output {
+    struct WakeThread(std::thread::Thread);
+    impl std::task::Wake for WakeThread {
+        fn wake(self: std::sync::Arc<Self>) {
+            self.0.unpark();
+        }
+    }
+    let waker = std::task::Waker::from(std::sync::Arc::new(WakeThread(std::thread::current())));
+    let mut context = std::task::Context::from_waker(&waker);
+    let mut future = std::pin::pin!(future);
+    loop {
+        match future.as_mut().poll(&mut context) {
+            std::task::Poll::Ready(value) => return value,
+            std::task::Poll::Pending => std::thread::park(),
+        }
+    }
+}
+
+/// Explicit opt-in: lack of a real adapter is a failure, never a silent pass.
+#[test]
+#[ignore = "requires a native GPU; run cargo test -p effects native_gpu -- --ignored --nocapture"]
+fn native_gpu_matches_all_golden_vectors() {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let adapters = block_on(instance.enumerate_adapters(wgpu::Backends::METAL));
+    println!("Metal adapters visible to this process: {}", adapters.len());
+    for adapter in adapters {
+        println!("Metal adapter: {:?}", adapter.get_info());
+    }
+    println!(
+        "Direct adapter request: {:?}",
+        block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
+            .map(|a| a.get_info())
+    );
+    let context = block_on(GpuContext::new()).expect("native GPU adapter required");
+    println!("GPU adapter: {:?}", context.adapter().get_info());
+    let pipeline = EffectPipeline::new(&context);
+    let mut count = 0;
+    let mut max_error = 0.0_f32;
+    for case in golden().cases {
+        let width = case.samples.len() as u32;
+        let bgra = context.texture_format() == wgpu::TextureFormat::Bgra8Unorm;
+        let mut pixels = Vec::new();
+        for (i, sample) in case.samples.iter().enumerate() {
+            let rgb = sample.input.map(|v| (v * 255.).round() as u8);
+            let alpha = [0, 64, 128, 255][i % 4];
+            pixels.extend_from_slice(&if bgra {
+                [rgb[2], rgb[1], rgb[0], alpha]
+            } else {
+                [rgb[0], rgb[1], rgb[2], alpha]
+            });
+        }
+        let source = context.create_render_texture(width, 1, "golden-input");
+        context.queue().write_texture(
+            source.as_image_copy(),
+            &pixels,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(width * 4),
+                rows_per_image: Some(1),
+            },
+            source.size(),
+        );
+        let output = pipeline
+            .apply(
+                &context,
+                ApplyEffectsOptions {
+                    source: &source,
+                    width,
+                    height: 1,
+                    passes: &[pass(&case.params)],
+                },
+            )
+            .unwrap();
+        let stride = (width * 4).div_ceil(256) * 256;
+        let buffer = context.device().create_buffer(&wgpu::BufferDescriptor {
+            label: Some("golden-readback"),
+            size: stride as u64,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = context.device().create_command_encoder(&Default::default());
+        encoder.copy_texture_to_buffer(
+            output.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(stride),
+                    rows_per_image: Some(1),
+                },
+            },
+            output.size(),
+        );
+        context.queue().submit([encoder.finish()]);
+        let (tx, rx) = std::sync::mpsc::channel();
+        buffer
+            .slice(..)
+            .map_async(wgpu::MapMode::Read, move |result| {
+                tx.send(result).unwrap();
+            });
+        context
+            .device()
+            .poll(wgpu::PollType::wait_indefinitely())
+            .unwrap();
+        rx.recv().unwrap().unwrap();
+        let data = buffer.slice(..).get_mapped_range();
+        for (i, sample) in case.samples.iter().enumerate() {
+            for channel in 0..3 {
+                let offset = if bgra { 2 - channel } else { channel };
+                let actual = data[i * 4 + offset] as f32 / 255.;
+                let error = (actual - sample.out[channel]).abs();
+                max_error = max_error.max(error);
+                assert!(
+                    error <= 2. / 255.,
+                    "{} pixel {i} channel {channel}: {actual} != {}",
+                    case.name,
+                    sample.out[channel]
+                );
+            }
+            assert_eq!(data[i * 4 + 3], pixels[i * 4 + 3], "{} alpha", case.name);
+            if case.name == "neutral" || case.params.strength == 0.0 {
+                assert_eq!(
+                    &data[i * 4..i * 4 + 4],
+                    &pixels[i * 4..i * 4 + 4],
+                    "{} identity",
+                    case.name
+                );
+            }
+            count += 1;
+        }
+        drop(data);
+        buffer.unmap();
+    }
+    println!("GPU: {count} golden pixels; max error {max_error}; alpha byte-identical");
+}
+
+#[test]
+fn registered_shaders_validate() {
+    for &(id, source) in EFFECT_SHADERS {
+        let module = naga::front::wgsl::parse_str(source)
+            .unwrap_or_else(|e| panic!("{id}: {}", e.emit_to_string(source)));
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::empty(),
+        )
+        .validate(&module)
+        .unwrap_or_else(|e| panic!("{id}: {e}"));
+    }
+}

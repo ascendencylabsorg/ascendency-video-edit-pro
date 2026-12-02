@@ -5,7 +5,7 @@
   "packageManager": "bun@1.2.18",
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "node scripts/copy-ort-runtime.mjs && next build && node scripts/check-links.mjs && node scripts/swa-config.mjs",
+    "build": "node scripts/check-renderer.mjs && node scripts/copy-ort-runtime.mjs && next build && node scripts/check-links.mjs && node scripts/swa-config.mjs && node scripts/check-renderer.mjs --bundle",
     "start": "next start",
     "lint": "eslint src --ext .ts,.tsx",
     "lint:fix": "eslint src --ext .ts,.tsx --fix",
@@ -41,7 +41,7 @@
     "nanoid": "^5.1.5",
     "next": "16.4.6",
     "next-themes": "^0.4.4",
-    "opencut-wasm": "^0.2.10",
+    "opencut-wasm": "file:../../rust/wasm/pkg",
     "pg": "^8.16.2",
     "radix-ui": "^1.4.3",
     "react": "^19.0.0",

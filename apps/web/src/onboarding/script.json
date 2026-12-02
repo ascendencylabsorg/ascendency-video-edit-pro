@@ -1,0 +1,89 @@
+{
+	"version": 1,
+	"voices": [
+		{ "id": "bf_emma", "name": "Emma" },
+		{ "id": "bf_isabella", "name": "Isabella" },
+		{ "id": "bm_george", "name": "George" },
+		{ "id": "bm_fable", "name": "Fable" }
+	],
+	"welcome": {
+		"id": "welcome",
+		"title": "Welcome to Ascendency Video Edit Pro",
+		"body": "A free video editor from Ascendency Labs. It runs in your browser, and your footage never leaves your computer. Press Show me how for a two-minute tour, or Start editing to go straight in. You can replay the tour from the top bar at any time."
+	},
+	"tour": [
+		{
+			"id": "import",
+			"target": "import",
+			"title": "1. Bring in your footage",
+			"body": "Start here. Press Import, or drag videos, photos and music onto this panel. Your files stay on this computer."
+		},
+		{
+			"id": "add",
+			"target": "assets",
+			"title": "2. Put clips on the timeline",
+			"body": "Hover over a clip and press the plus button to place it at the playhead, or drag it exactly where you want it."
+		},
+		{
+			"id": "viewer",
+			"target": "viewer",
+			"title": "3. Watch it",
+			"body": "This is your viewer. Press the space bar to play and pause. What you see here is what you will export."
+		},
+		{
+			"id": "timeline",
+			"target": "timeline",
+			"title": "4. Cut and arrange",
+			"body": "This is your timeline. Clips play from left to right. Click a clip to select it, drag its edges to trim it, and press S to split it at the playhead."
+		},
+		{
+			"id": "properties",
+			"target": "properties",
+			"title": "5. Fine-tune anything",
+			"body": "Select something on the timeline and its settings appear here: size, position, colour, sound and effects."
+		},
+		{
+			"id": "director",
+			"target": "director-tab",
+			"title": "6. Ask the Director",
+			"body": "This is the Director. Tell it what you want in plain words, for example, make these clips warmer. It shows you the change first, and nothing changes until you press Accept."
+		},
+		{
+			"id": "protect",
+			"target": "director-tab",
+			"title": "7. Protect what matters",
+			"body": "In the Director you can also protect your title and your ending, so no edit, by you or by the AI, can change them by accident."
+		},
+		{
+			"id": "tools",
+			"target": "tabs",
+			"title": "8. Everything else",
+			"body": "These tabs hold the rest: text and titles, stickers, effects, transitions, captions, read aloud for voiceovers, and settings."
+		},
+		{
+			"id": "export",
+			"target": "export",
+			"title": "9. Save your video",
+			"body": "When you are happy, press Export to save your finished video."
+		},
+		{
+			"id": "help",
+			"target": "help",
+			"title": "10. Help is always here",
+			"body": "Replay this tour, open What to do, change the colour theme and see the time, all from the top bar. Ascendency Video Edit Pro is free, from Ascendency Labs. Enjoy making something great."
+		}
+	],
+	"help": {
+		"id": "what-to-do",
+		"title": "What to do",
+		"steps": [
+			"Press Import and choose your videos, photos or music.",
+			"Hover over each clip and press the plus button to put it on the timeline.",
+			"Click a clip to select it. Drag its edges to trim it. Press S to split it.",
+			"Add a title from the T tab, and type your words in the panel on the right.",
+			"Open the Director, select clips, and ask for a change in plain words. Compare, then Accept.",
+			"Press Export to save your video."
+		],
+		"body": "Here is what to do. One: press Import and choose your videos, photos or music. Two: hover over each clip and press the plus button to put it on the timeline. Three: click a clip to select it, drag its edges to trim it, and press S to split it. Four: add a title from the T tab, and type your words in the panel on the right. Five: open the Director, select clips, and ask for a change in plain words; compare, then accept. Six: press Export to save your video."
+	}
+}

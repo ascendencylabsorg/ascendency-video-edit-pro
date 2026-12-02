@@ -43,6 +43,7 @@ jobs:
       matrix:
         task: [typecheck, test, lint, build]
     env:
+      RUSTUP_TOOLCHAIN: 1.95.0
       NODE_ENV: production
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
@@ -50,6 +51,15 @@ jobs:
       - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76
         with:
           bun-version: 1.2.18
+      - name: Build local Rust renderer
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          rustup target add wasm32-unknown-unknown
+          cargo install wasm-pack --version 0.15.1 --locked
+          wasm-pack build rust/wasm --target bundler --out-dir pkg --locked
+      - name: Renderer contract tests
+        if: matrix.task == 'test'
+        run: cargo test -p effects -p opencut-wasm --locked --lib
       - name: Install (frozen lockfile)
         run: bun install --frozen-lockfile
       - name: Type check (all errors)
@@ -60,8 +70,8 @@ jobs:
         if: matrix.task == 'test'
         working-directory: apps/web
         env:
-          # Inherited: the WASM engine does not initialise under bun test. Tracked in #9.
-          BASELINE_TEST_FAILURES: "8"
+          # Inherited from upstream: 3 mask-snapping/insertion tests and 1 track-placement test.
+          BASELINE_TEST_FAILURES: "4"
         run: |
           set +e
           NODE_ENV=test bun test 2>&1 | tee ../../test-output.txt
@@ -73,11 +83,15 @@ jobs:
           elif [ "$fails" -lt "$BASELINE_TEST_FAILURES" ]; then
             echo "::notice::Test failures fell to $fails. Lower BASELINE_TEST_FAILURES in ci.yml."
           fi
+      - name: Agent companion tests (pairing, origin allowlist, tool bridge)
+        if: matrix.task == 'test'
+        working-directory: packages/companion
+        run: bun test
       - name: Lint (ratchet against the recorded baseline)
         if: matrix.task == 'lint'
         env:
           # Inherited: mostly @typescript-eslint/no-unsafe-type-assertion. Tracked in #10.
-          BASELINE_LINT_PROBLEMS: "124"
+          BASELINE_LINT_PROBLEMS: "123"
         run: |
           bunx eslint apps/web/src --ext .ts,.tsx -f json -o eslint.json || true
           problems=$(bun -e "const r=await Bun.file('eslint.json').json(); console.log(r.reduce((n,f)=>n+f.errorCount+f.warningCount,0))")

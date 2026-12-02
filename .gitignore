@@ -59,3 +59,6 @@ apps/web/public/ort/
 
 # Local agent tooling state
 .claude-flow/
+
+# Generated local renderer (build before bun install)
+rust/wasm/pkg/

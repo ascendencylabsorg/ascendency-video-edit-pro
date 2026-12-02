@@ -66,6 +66,7 @@ import { DeleteProjectDialog } from "@/project/components/delete-project-dialog"
 import { ProjectInfoDialog } from "@/project/components/project-info-dialog";
 import { RenameProjectDialog } from "@/project/components/rename-project-dialog";
 import { cn } from "@/utils/ui";
+import { BrandBar } from "@/components/brand/brand-bar";
 import { editorHref } from "@/editor/routes";
 const formatProjectDuration = ({
 	duration,
@@ -141,6 +142,7 @@ function ProjectsHeader() {
 
 	return (
 		<header className="sticky top-0 z-20 px-8 bg-background flex flex-col gap-2">
+			<BrandBar className="-mx-8 px-8" />
 			<div className="flex items-center justify-between h-16 pt-2">
 				<div className="flex items-center gap-5">
 					<Breadcrumb>

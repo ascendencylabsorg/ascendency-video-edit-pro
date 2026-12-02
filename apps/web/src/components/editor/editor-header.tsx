@@ -22,21 +22,42 @@ import { useEditor } from "@/editor/use-editor";
 import { CommandIcon, Logout05Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ShortcutsDialog } from "@/actions/components/shortcuts-dialog";
-import { BrandMark } from "../brand/wordmark";
+import { BrandMark, ProductName } from "../brand/wordmark";
+import { MadeBy } from "../brand/made-by";
+import { HeaderClock } from "../brand/clock";
+import { HelpButtons } from "@/onboarding/help-buttons";
 import { cn } from "@/utils/ui";
+import { useProtectionNotices } from "@/ai/components/use-protection-notices";
 
 export function EditorHeader() {
+	useProtectionNotices();
 	return (
-		<header className="bg-background border-border flex h-[3.4rem] items-center justify-between border-b px-3">
-			<div className="flex items-center gap-1">
+		<>
+		<header className="bg-background border-border flex min-h-[3.6rem] flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-3 py-1">
+			<div className="flex min-w-0 items-center gap-2">
 				<ProjectDropdown />
-				<EditableProjectName />
+				<Link href="/" aria-label="Ascendency Video Edit Pro, home" className="shrink-0">
+					<ProductName />
+				</Link>
+				<span aria-hidden className="bg-border mx-1 hidden h-7 w-px sm:block" />
+				<span className="hidden min-w-0 sm:block">
+					<EditableProjectName />
+				</span>
 			</div>
-			<nav className="flex items-center gap-2">
-				<ExportButton />
+			<nav aria-label="Editor" className="flex shrink-0 items-center gap-1.5">
+				<MadeBy className="hidden lg:inline-flex" />
+				<HeaderClock />
+				<HelpButtons inEditor />
 				<ThemeToggle />
+				<span data-tour="export">
+					<ExportButton />
+				</span>
 			</nav>
 		</header>
+		<div className="border-border flex justify-center border-b px-3 py-1 lg:hidden">
+			<MadeBy />
+		</div>
+		</>
 	);
 }
 

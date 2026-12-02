@@ -4,6 +4,10 @@ import type { TScene } from "@/timeline";
 import { buildDefaultScene } from "@/timeline/scenes";
 
 export class CreateSceneCommand extends Command {
+	override getScope(): "project" {
+		return "project";
+	}
+
 	private savedScenes: TScene[] | null = null;
 	private createdScene: TScene | null = null;
 

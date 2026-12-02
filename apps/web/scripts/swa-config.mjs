@@ -12,6 +12,8 @@ export const ORIGINS = {
 	logos: ["https://cdn.brandfetch.io"],
 	// Speech-recognition model weights (data only, never code) for in-browser captions.
 	models: ["https://huggingface.co", "https://*.huggingface.co", "https://*.hf.co"],
+	// The optional local companion that lets Claude Code or Codex direct the editor (loopback only, fixed port).
+	companion: ["ws://127.0.0.1:47827"],
 };
 
 const INLINE_SCRIPT = /<script(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi;
@@ -39,7 +41,7 @@ export function contentSecurityPolicy(scriptHashes) {
 		"font-src": ["'self'", "data:", ORIGINS.fonts[1]],
 		"img-src": ["'self'", "data:", "blob:", ...ORIGINS.logos],
 		"media-src": ["'self'", "data:", "blob:"],
-		"connect-src": ["'self'", "data:", "blob:", ...ORIGINS.fonts, ...ORIGINS.models],
+		"connect-src": ["'self'", "data:", "blob:", ...ORIGINS.fonts, ...ORIGINS.models, ...ORIGINS.companion],
 		"manifest-src": ["'self'"],
 		"frame-src": ["'none'"],
 		"object-src": ["'none'"],

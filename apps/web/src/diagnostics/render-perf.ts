@@ -12,6 +12,14 @@
  * any recording happens, so call sites only pay for a global read.
  */
 
+import type { RendererBuildInfo } from "@/services/renderer/build-info";
+
+let rendererBuildInfo: RendererBuildInfo | undefined;
+
+export function recordRendererBuildInfo(info: RendererBuildInfo): void {
+	rendererBuildInfo = info;
+}
+
 type SpanSample = number;
 
 type SpanStats = {
@@ -172,6 +180,7 @@ function flush(): void {
 	console.groupCollapsed(
 		`[render-perf] summary over ${framesSinceFlush} frames`,
 	);
+	console.info("[renderer-build]", rendererBuildInfo ?? "not initialized");
 	if (spanRows.length > 0) console.table(spanRows);
 	if (counterRows.length > 0) console.table(counterRows);
 	console.groupEnd();

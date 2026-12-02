@@ -10,3 +10,13 @@ export const SITE_INFO = {
 };
 
 export const DEFAULT_LOGO_URL = "/logos/ascendency/mark.svg";
+
+/** Who makes this software, said on every screen (Chris, 1 Dec 2026: "advertising the business"). */
+export const MAKER = {
+	name: "Ascendency Labs",
+	product: "Ascendency Video Edit Pro",
+	tagline: "Free and open-source, made by Ascendency Labs",
+	url: "https://github.com/ascendencylabsorg",
+	/** What else we make, said in the welcome and in What to do. */
+	otherProducts: ["Ascendency Mail"],
+} as const;

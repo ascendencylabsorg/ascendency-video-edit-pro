@@ -8,6 +8,10 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "./ui/button";
 import { ThemeToggle } from "./theme-toggle";
 import { Wordmark } from "./brand/wordmark";
+import { MadeBy } from "./brand/made-by";
+import { HeaderClock } from "./brand/clock";
+import { HelpButtons } from "@/onboarding/help-buttons";
+import { OnboardingHost } from "@/onboarding/host";
 import { SOCIAL_LINKS } from "@/site/social";
 import { cn } from "@/utils/ui";
 
@@ -48,6 +52,9 @@ export function Header() {
 						<HugeiconsIcon icon={GithubIcon} className="size-4" />
 						Source
 					</a>
+					<MadeBy className="ml-1 hidden xl:inline-flex" />
+					<HeaderClock className="mx-1" />
+					<HelpButtons inEditor={false} />
 					<ThemeToggle className="mx-1" />
 					<Button asChild className="bg-primary text-primary-foreground hover:bg-primary/90 ml-1 h-10 px-5">
 						<Link href="/projects">
@@ -58,6 +65,8 @@ export function Header() {
 				</nav>
 
 				<div className="flex items-center gap-1 md:hidden">
+					<HeaderClock />
+					<HelpButtons inEditor={false} />
 					<ThemeToggle />
 					<Button
 						variant="ghost"
@@ -111,6 +120,10 @@ export function Header() {
 					</Link>
 				</Button>
 			</nav>
+			<div className="border-border flex justify-center border-t px-4 py-1.5 xl:hidden">
+				<MadeBy />
+			</div>
+			<OnboardingHost inEditor={false} />
 		</header>
 	);
 }

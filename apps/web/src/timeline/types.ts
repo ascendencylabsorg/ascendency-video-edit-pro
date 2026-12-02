@@ -3,6 +3,7 @@ import type { Effect } from "@/effects/types";
 import type { Mask } from "@/masks/types";
 import type { ParamValues } from "@/params";
 import type { MediaTime } from "@/wasm";
+import type { ElementProtection } from "@/editing/protection";
 
 export type ElementRef = {
 	trackId: string;
@@ -112,6 +113,8 @@ interface BaseTimelineElement {
 	sourceDuration?: MediaTime;
 	animations?: ElementAnimations;
 	params: ParamValues;
+	/** What a person has approved about this element; enforced by the edit gateway. */
+	protection?: ElementProtection;
 }
 
 export interface VideoElement extends BaseTimelineElement {

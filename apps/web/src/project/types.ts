@@ -41,6 +41,24 @@ export interface TTimelineViewState {
 	playheadTime: MediaTime;
 }
 
+/** One applied edit plan. The journal makes repeated delivery harmless and records who changed what. */
+export interface TEditJournalEntry {
+	idempotencyKey: string;
+	planHash: string;
+	baseRevisionId: string;
+	resultRevisionId: string;
+	appliedAt: string;
+	actor: { kind: "human" | "agent"; id: string };
+	purpose: string;
+	summary: string[];
+}
+
+export interface TProjectEditing {
+	journal: TEditJournalEntry[];
+	/** Idempotency record: request key to plan hash, for the most recent 10,000 deliveries. */
+	delivered?: Record<string, string>;
+}
+
 export interface TProject {
 	metadata: TProjectMetadata;
 	scenes: TScene[];
@@ -48,6 +66,7 @@ export interface TProject {
 	settings: TProjectSettings;
 	version: number;
 	timelineViewState?: TTimelineViewState;
+	editing?: TProjectEditing;
 }
 
 export type TProjectSortKey = "createdAt" | "updatedAt" | "name" | "duration";

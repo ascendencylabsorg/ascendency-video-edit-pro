@@ -68,6 +68,11 @@ export class TimelineManager {
 	private listeners = new Set<() => void>();
 	private previewOverlay = new Map<string, Partial<TimelineElement>>();
 	private previewTracks: SceneTracks | null = null;
+	/**
+	 * A director or agent proposal shown in the viewer. Kept apart from the interactive preview overlay so that a
+	 * property commit can never publish an unaccepted proposal, and bound to its scene so it cannot leak into another.
+	 */
+	private proposal: { id: string; sceneId: string; tracks: SceneTracks } | null = null;
 	public readonly dragSource = new TimelineDragSource();
 
 	constructor(private editor: EditorCore) {}
@@ -712,6 +717,8 @@ export class TimelineManager {
 			updates: Partial<TimelineElement>;
 		}[];
 	}): void {
+		// A manual adjustment supersedes any proposal on screen; the proposal is stale once the person edits.
+		this.clearProposal();
 		let changedOverlayCount = 0;
 		for (const { elementId, updates: elementUpdates } of updates) {
 			const existingOverlay = this.previewOverlay.get(elementId);
@@ -749,14 +756,44 @@ export class TimelineManager {
 		}
 		const afterTracks =
 			this.previewTracks ?? this.applyPreviewOverlay(committedTracks);
-		const command = new TracksSnapshotCommand({
-			before: committedTracks,
-			after: afterTracks,
-		});
-		this.editor.command.push({ command });
 		this.previewOverlay.clear();
 		this.previewTracks = null;
-		this.updateTracks(afterTracks);
+		// Record history only if the change was actually published (the protection guard may refuse it).
+		if (this.updateTracks(afterTracks)) {
+			this.editor.command.push({
+				command: new TracksSnapshotCommand({ before: committedTracks, after: afterTracks }),
+			});
+		}
+	}
+
+	showProposal({ id, sceneId, tracks }: { id: string; sceneId: string; tracks: SceneTracks }): void {
+		this.previewOverlay.clear();
+		this.previewTracks = null;
+		this.proposal = { id, sceneId, tracks };
+		this.notify();
+	}
+
+	/** Drops every transient preview (manual property preview and proposal), e.g. on scene switch or project load. */
+	resetTransientState(): void {
+		this.previewOverlay.clear();
+		this.previewTracks = null;
+		this.proposal = null;
+		this.notify();
+	}
+
+	clearProposal(): void {
+		if (!this.proposal) return;
+		this.proposal = null;
+		this.notify();
+	}
+
+	/** The id of the proposal on screen, if it belongs to the active scene. */
+	shownProposalId(): string | null {
+		return this.hasProposal() ? (this.proposal?.id ?? null) : null;
+	}
+
+	hasProposal(): boolean {
+		return this.proposal !== null && this.proposal.sceneId === this.editor.scenes.getActiveSceneOrNull()?.id;
 	}
 
 	discardPreview(): void {
@@ -863,11 +900,9 @@ export class TimelineManager {
 	}
 
 	getPreviewTracks(): SceneTracks | null {
-		return (
-			this.previewTracks ??
-			this.editor.scenes.getActiveSceneOrNull()?.tracks ??
-			null
-		);
+		const active = this.editor.scenes.getActiveSceneOrNull();
+		const proposal = this.proposal && this.proposal.sceneId === active?.id ? this.proposal.tracks : null;
+		return this.previewTracks ?? proposal ?? active?.tracks ?? null;
 	}
 
 	subscribe(listener: () => void): () => void {
@@ -926,10 +961,22 @@ export class TimelineManager {
 		return null;
 	}
 
-	updateTracks(newTracks: SceneTracks): void {
+	/** Publishes tracks to the active scene; returns false if the protection guard refused the change. */
+	updateTracks(newTracks: SceneTracks): boolean {
+		return this.publishTracks({ tracks: newTracks, allowProtectionChange: false });
+	}
+
+	/** Only for the explicit human protect / remove-protection action (and its undo and redo). */
+	updateTracksChangingProtection(newTracks: SceneTracks): boolean {
+		return this.publishTracks({ tracks: newTracks, allowProtectionChange: true });
+	}
+
+	private publishTracks({ tracks, allowProtectionChange }: { tracks: SceneTracks; allowProtectionChange: boolean }): boolean {
 		this.previewOverlay.clear();
 		this.previewTracks = null;
-		this.editor.scenes.updateSceneTracks({ tracks: newTracks });
+		this.proposal = null;
+		const published = this.editor.scenes.updateSceneTracks({ tracks, allowProtectionChange });
 		this.notify();
+		return published;
 	}
 }

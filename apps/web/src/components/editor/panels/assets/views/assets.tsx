@@ -605,6 +605,7 @@ function MediaActions({
 				</Tooltip>
 			</TooltipProvider>
 			<Button
+				data-tour="import"
 				variant="outline"
 				onClick={onImport}
 				disabled={isProcessing}

@@ -46,7 +46,7 @@ export function TabBar() {
 	}, [checkScrollPosition]);
 
 	return (
-		<div className="relative flex">
+		<div className="relative flex" data-tour="tabs">
 			<div
 				ref={scrollRef}
 				className="scrollbar-hidden relative flex size-full p-1 flex-col items-center justify-start gap-0.5 overflow-y-auto"
@@ -60,6 +60,7 @@ export function TabBar() {
 									variant={activeTab === tabKey ? "secondary" : "ghost"}
 									size="icon"
 									aria-label={tab.label}
+									data-tour={tabKey === "director" ? "director-tab" : undefined}
 									className={cn(
 										"shrink-0",
 										"h-8 w-8",

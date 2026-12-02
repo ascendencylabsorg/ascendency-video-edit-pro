@@ -108,6 +108,7 @@ export class ProjectManager {
 		this.active = newProject;
 		this.notify();
 
+		this.leaveCurrentProject();
 		this.editor.media.clearAllAssets();
 		this.editor.scenes.initializeScenes({
 			scenes: newProject.scenes,
@@ -125,6 +126,13 @@ export class ProjectManager {
 		}
 	}
 
+	/** Undo history, previews and proposals belong to the project they were made in; none may act on another. */
+	private leaveCurrentProject(): void {
+		this.editor.command.clear();
+		this.editor.timeline.resetTransientState();
+		this.editor.editing.resetProposals();
+	}
+
 	async loadProject({ id }: { id: string }): Promise<void> {
 		if (!this.isInitialized) {
 			this.isLoading = true;
@@ -133,6 +141,7 @@ export class ProjectManager {
 
 		this.editor.save.pause();
 		await this.ensureStorageMigrations();
+		this.leaveCurrentProject();
 		this.editor.media.clearAllAssets();
 		this.editor.scenes.clearScenes();
 
@@ -202,8 +211,11 @@ export class ProjectManager {
 			};
 
 			await storageService.saveProject({ project: updatedProject });
-			this.active = updatedProject;
-			this.updateMetadata(updatedProject);
+			// Keep anything recorded while the save was in flight (for example an edit journal entry): only the
+			// saved metadata is carried forward, never the older snapshot as a whole.
+			const latest = this.active ?? updatedProject;
+			this.active = { ...latest, metadata: { ...latest.metadata, duration: updatedProject.metadata.duration, updatedAt: updatedProject.metadata.updatedAt } };
+			this.updateMetadata(this.active);
 		} catch (error) {
 			console.error("Failed to save project:", error);
 		}
