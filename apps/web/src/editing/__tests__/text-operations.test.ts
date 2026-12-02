@@ -64,10 +64,11 @@ describe("insert_text real text params and entrance keyframes", () => {
 		expect(element.params["background.color"]).toBe("#000000c7");
 		const supported = new Set(getBuiltInElementParams({ type: "text" }).map((param) => param.key));
 		expect(Object.keys(element.params).every((key) => supported.has(key))).toBe(true);
-		expect(valueAt({ element, propertyPath: "transform.scaleX", seconds: 0 })).toBe(0.85);
-		expect(valueAt({ element, propertyPath: "transform.scaleX", seconds: 0.12 })).toBe(1);
-		expect(valueAt({ element, propertyPath: "opacity", seconds: 0 })).toBe(0);
-		expect(valueAt({ element, propertyPath: "opacity", seconds: 0.12 })).toBe(1);
+		expect(valueAt({ element, propertyPath: "transform.scaleX", seconds: 0 })).toBe(0.8);
+		expect(valueAt({ element, propertyPath: "transform.scaleX", seconds: 0.08 })).toBe(1);
+		// No blank first frame: pop never fades from 0, so back-to-back captions don't flicker.
+		expect(element.animations?.opacity).toBeUndefined();
+		expect(element.params.opacity).toBe(1);
 		expect(element.animations?.["transform.scaleX"]).toEqual(element.animations?.["transform.scaleY"]);
 		expect(canonicalJson(before)).toBe(snapshot);
 		expect(canonicalJson(stage({ tracks: before }))).toBe(canonicalJson(after));
@@ -77,7 +78,7 @@ describe("insert_text real text params and entrance keyframes", () => {
 		const [element] = inserted({ tracks: stage({ operation: caption({ overrides: { style: { preset: "hook_title" } } }) }) });
 		expect(element.params.fontSize).toBe(6);
 		expect(element.params["transform.positionY"]).toBeCloseTo(-422.4);
-		expect(valueAt({ element, propertyPath: "transform.scaleX", seconds: 0 })).toBe(0.85);
+		expect(valueAt({ element, propertyPath: "transform.scaleX", seconds: 0 })).toBe(0.8);
 		expect(insertTextSchema.safeParse(caption({ overrides: { style: { preset: "hook_title" }, content: "One" } })).success).toBe(false);
 		expect(insertTextSchema.safeParse(caption({ overrides: { style: { preset: "hook_title" }, content: "This title has far too many words" } })).success).toBe(false);
 		const [wrapped] = inserted({ tracks: stage({ operation: caption({ overrides: { style: { preset: "hook_title" }, content: "Make every second count" } }) }) });
@@ -108,8 +109,9 @@ describe("insert_text real text params and entrance keyframes", () => {
 		expect(valueAt({ element: slide, propertyPath: "transform.positionY", seconds: 0 })).toBeCloseTo(432);
 		expect(valueAt({ element: slide, propertyPath: "transform.positionY", seconds: 0.12 })).toBeCloseTo(384);
 		const [minimum] = inserted({ tracks: stage({ operation: caption({ overrides: { durationSeconds: 0.01 } }) }) });
-		expect(valueAt({ element: minimum, propertyPath: "opacity", seconds: 0 })).toBe(0);
-		expect(valueAt({ element: minimum, propertyPath: "opacity", seconds: 0.005 })).toBe(1);
+		expect(minimum.animations?.opacity).toBeUndefined();
+		expect(valueAt({ element: minimum, propertyPath: "transform.scaleX", seconds: 0 })).toBe(0.8);
+		expect(valueAt({ element: minimum, propertyPath: "transform.scaleX", seconds: 0.005 })).toBe(1);
 		expect(mediaTimeFromSeconds({ seconds: 0.005 })).toBeGreaterThan(0);
 	});
 

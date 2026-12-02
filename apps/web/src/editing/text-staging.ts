@@ -30,21 +30,27 @@ function resolveStyle({ style }: { style: InsertTextOperation["style"] }): Requi
 	return { ...defaults, ...style };
 }
 
+/** Pop settles in under three frames at 30 fps: quick enough to read as a snap, not a fade. */
+const POP_SECONDS = 0.08;
+const ENTRANCE_SECONDS = 0.12;
+
 function entranceChannel({
 	id,
 	from,
 	to,
 	durationSeconds,
+	settleSeconds = ENTRANCE_SECONDS,
 }: {
 	id: string;
 	from: number;
 	to: number;
 	durationSeconds: number;
+	settleSeconds?: number;
 }): ScalarChannel {
 	return {
 		keys: [
 			{ id: `${id}_in`, time: ZERO_MEDIA_TIME, value: from, segmentToNext: "linear", tangentMode: "auto" },
-			{ id: `${id}_settled`, time: mediaTimeFromSeconds({ seconds: Math.min(0.12, durationSeconds / 2) }), value: to, segmentToNext: "step", tangentMode: "auto" },
+			{ id: `${id}_settled`, time: mediaTimeFromSeconds({ seconds: Math.min(settleSeconds, durationSeconds / 2) }), value: to, segmentToNext: "step", tangentMode: "auto" },
 		],
 		extrapolation: { before: "hold", after: "hold" },
 	};
@@ -72,9 +78,10 @@ function textAnimations({
 			"transform.positionY": entranceChannel({ id: `${id}_positionY`, from: y + canvas.height * 0.025, to: y, durationSeconds }),
 		};
 	}
-	// Matching key IDs keep the editor's grouped X/Y scale control linked.
-	const scale = entranceChannel({ id: `${id}_scale`, from: 0.85, to: 1, durationSeconds });
-	return { opacity, "transform.scaleX": scale, "transform.scaleY": structuredClone(scale) };
+	// Pop scales in at full opacity. Fading from 0 left the first frame of every caption blank, so back-to-back
+	// captions flickered at each change (seen in exports, 2 Dec 2026). Matching key IDs keep X/Y scale linked.
+	const scale = entranceChannel({ id: `${id}_scale`, from: 0.8, to: 1, durationSeconds, settleSeconds: POP_SECONDS });
+	return { "transform.scaleX": scale, "transform.scaleY": structuredClone(scale) };
 }
 
 function nextElementId({ tracks, prefix }: { tracks: SceneTracks; prefix: string }): string {
