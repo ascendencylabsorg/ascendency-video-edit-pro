@@ -64,11 +64,16 @@ export class RemoveMediaAssetCommand extends Command {
 		const removed = this.removedAsset;
 		const assetId = this.assetId;
 		const projectId = this.projectId;
+		// Each is registered on its own, so one that fails (e.g. a cache) never stops the others (e.g. the storage delete).
 		editor.command.afterCommit(() => {
 			if (removed.url) URL.revokeObjectURL(removed.url);
+		});
+		editor.command.afterCommit(() => {
 			if (removed.thumbnailUrl) URL.revokeObjectURL(removed.thumbnailUrl);
-			videoCache.clearVideo({ mediaId: assetId });
-			waveformCache.clearSource({ sourceKey: buildWaveformSourceKey({ kind: "media", id: assetId }) });
+		});
+		editor.command.afterCommit(() => videoCache.clearVideo({ mediaId: assetId }));
+		editor.command.afterCommit(() => waveformCache.clearSource({ sourceKey: buildWaveformSourceKey({ kind: "media", id: assetId }) }));
+		editor.command.afterCommit(() => {
 			storageService.deleteMediaAsset({ projectId, id: assetId }).catch((error) => {
 				console.error("Failed to delete media item:", error);
 			});

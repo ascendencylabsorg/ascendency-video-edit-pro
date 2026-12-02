@@ -17,6 +17,10 @@ export function createBackgroundColourSession({ project }: { project: SettingsWr
 			await project.updateSettings({ settings: { background: { type: "color", color } }, pushHistory: false });
 		},
 		async commit(color: string): Promise<void> {
+			const current = project.getActive().settings.background;
+			// The picker can report one choice twice (Enter, then blur): a commit with nothing previewed that would not
+			// change anything is the same choice, not a new undo step.
+			if (baseline === null && current.type === "color" && current.color === color) return;
 			const before = baseline;
 			baseline = null;
 			if (before) await project.updateSettings({ settings: { background: before }, pushHistory: false });

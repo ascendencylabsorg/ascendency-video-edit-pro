@@ -17,6 +17,7 @@ export class AddMediaAssetCommand extends Command {
 	private createdAsset: MediaAsset | null = null;
 	private previousProjectFps: FrameRate | null = null;
 	private appliedProjectFps: FrameRate | null = null;
+	private saveAttempt = 0;
 
 	constructor({
 		projectId,
@@ -53,6 +54,10 @@ export class AddMediaAssetCommand extends Command {
 
 		// Saved only once this change commits; a refused or rolled-back change never touches storage.
 		const createdAsset = this.createdAsset;
+		// Each execute (including redo) is a new save attempt: only a failure of the latest attempt, while the media is
+		// still in the project, may remove it.
+		this.saveAttempt += 1;
+		const attempt = this.saveAttempt;
 		editor.command.afterCommit(() => {
 			storageService
 				.saveMediaAsset({
@@ -61,6 +66,8 @@ export class AddMediaAssetCommand extends Command {
 				})
 				.catch((error) => {
 					console.error("Failed to save media item:", error);
+					if (attempt !== this.saveAttempt) return;
+					if (!editor.media.getAssets().some((asset) => asset.id === this.assetId)) return;
 
 					// Its clips go from every scene that used it, not only the one on screen.
 					const usesAsset = (element: TimelineElement) => hasMediaId(element) && element.mediaId === this.assetId;
