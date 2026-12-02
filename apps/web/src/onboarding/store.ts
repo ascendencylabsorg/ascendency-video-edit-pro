@@ -20,6 +20,9 @@ type OnboardingState = {
 	helpOpen: boolean;
 	/** Set when "Show me how" is chosen outside the editor; the editor starts the tour when it opens. */
 	tourPending: boolean;
+	/** Not persisted: true once the editor's panels (the tour's targets) are on screen; the engine loads after the shell. */
+	editorReady: boolean;
+	setEditorReady: (ready: boolean) => void;
 	/** The tour moves on by itself after each step's narration, until the person pauses it. */
 	tourAutoAdvance: boolean;
 	setTourAutoAdvance: (value: boolean) => void;
@@ -51,6 +54,8 @@ export const useOnboardingStore = create<OnboardingState>()(
 			tourStep: 0,
 			helpOpen: false,
 			tourPending: false,
+			editorReady: false,
+			setEditorReady: (editorReady) => set({ editorReady }),
 			tourAutoAdvance: true,
 			invalidateTourAdvance: () => set((state) => ({ tourRun: state.tourRun + 1 })),
 			setTourAutoAdvance: (tourAutoAdvance) => set((state) => ({ tourAutoAdvance, tourRun: state.tourRun + 1 })),

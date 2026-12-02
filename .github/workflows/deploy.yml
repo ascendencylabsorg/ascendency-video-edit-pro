@@ -51,6 +51,8 @@ jobs:
           test -f editor/index.html
           test -f staticwebapp.config.json
           for f in ort-wasm-simd-threaded.wasm ort-wasm-simd-threaded.jsep.wasm; do test -f "ort/$f"; done
+          # Every .wasm ships with pre-compressed copies so the host can send ~1 MB instead of ~3 MB (first-open speed).
+          for w in $(find . -name '*.wasm'); do test -f "$w.br" && test -f "$w.gz"; done
           if grep -rIl -E "BEGIN (RSA |EC )?PRIVATE KEY|ghp_[A-Za-z0-9]{36}|AKIA[0-9A-Z]{16}" . ; then
             echo "::error::Credential-like content found in the build output"; exit 1
           fi
