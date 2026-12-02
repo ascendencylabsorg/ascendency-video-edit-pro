@@ -8,15 +8,19 @@ import {
 	measureTextBlock,
 	setCanvasLetterSpacing,
 } from "./layout";
+import { wrapTextLines, sliceLineRuns, type TextRun } from "./runs";
+import type { TextAppearance } from "./appearance";
 import { FONT_SIZE_SCALE_REFERENCE } from "./typography";
 
 export type TextAlign = "left" | "center" | "right";
-export type TextFontWeight = "normal" | "bold";
+export type TextFontWeight = "normal" | "bold" | "800" | "900";
 export type TextFontStyle = "normal" | "italic";
 export type TextDecoration = "none" | "underline" | "line-through";
 
 export interface TextLayoutParams {
 	content: string;
+	runs?: TextRun[];
+	wrapWidth?: number;
 	fontSize: number;
 	fontFamily: string;
 	fontWeight: TextFontWeight;
@@ -39,6 +43,7 @@ export interface ResolvedTextLayout {
 
 export interface MeasuredTextLayout extends ResolvedTextLayout {
 	lines: string[];
+	lineRuns?: Array<Array<TextRun & { x: number }>>;
 	lineMetrics: TextMetrics[];
 	block: TextBlockMeasurement;
 }
@@ -80,7 +85,7 @@ export function resolveTextLayout({
 }): ResolvedTextLayout {
 	const scaledFontSize =
 		text.fontSize * (canvasHeight / FONT_SIZE_SCALE_REFERENCE);
-	const fontWeight = text.fontWeight === "bold" ? "bold" : "normal";
+	const fontWeight = text.fontWeight;
 	const fontStyle = text.fontStyle === "italic" ? "italic" : "normal";
 	const letterSpacing = text.letterSpacing ?? DEFAULTS.text.letterSpacing;
 	const lineHeightPx =
@@ -113,7 +118,6 @@ export function measureTextLayout({
 	ctx: TextCanvasContext;
 }): MeasuredTextLayout {
 	const resolvedLayout = resolveTextLayout({ text, canvasHeight });
-	const lines = text.content.split("\n");
 
 	ctx.save();
 	ctx.font = resolvedLayout.fontString;
@@ -122,7 +126,16 @@ export function measureTextLayout({
 		ctx,
 		letterSpacingPx: resolvedLayout.letterSpacing,
 	});
+	const sourceLines = wrapTextLines({ content: text.content, maxWidth: (text.wrapWidth ?? 0) * resolvedLayout.scaledFontSize, ctx });
+	const lines = sourceLines.map((line) => line.text);
 	const lineMetrics = lines.map((line) => ctx.measureText(line));
+	const lineRuns = text.runs?.length ? sourceLines.map((line) => {
+		let prefix = "";
+		return sliceLineRuns({ line, runs: text.runs ?? [] }).map((run) => {
+			prefix += run.text;
+			return { ...run, x: ctx.measureText(prefix).width - ctx.measureText(run.text).width };
+		});
+	}) : undefined;
 	ctx.restore();
 
 	const block = measureTextBlock({
@@ -134,6 +147,7 @@ export function measureTextLayout({
 		...resolvedLayout,
 		lines,
 		lineMetrics,
+		lineRuns,
 		block,
 	};
 }
@@ -144,6 +158,7 @@ export function drawMeasuredTextLayout({
 	textColor,
 	background,
 	backgroundColor,
+	appearance,
 	textBaseline = "middle",
 }: {
 	ctx: TextCanvasContext;
@@ -151,8 +166,10 @@ export function drawMeasuredTextLayout({
 	textColor: string;
 	background?: ResolvedTextBackgroundLike | null;
 	backgroundColor?: string;
+	appearance?: TextAppearance;
 	textBaseline?: CanvasTextBaseline;
 }): void {
+	ctx.save();
 	ctx.font = layout.fontString;
 	ctx.textAlign = layout.textAlign;
 	ctx.textBaseline = textBaseline;
@@ -197,9 +214,39 @@ export function drawMeasuredTextLayout({
 		}
 	}
 
+	if (appearance?.shadow.enabled) {
+		ctx.shadowColor = appearance.shadow.color;
+		ctx.shadowBlur = appearance.shadow.blur * layout.scaledFontSize;
+		ctx.shadowOffsetX = appearance.shadow.offsetX * layout.scaledFontSize;
+		ctx.shadowOffsetY = appearance.shadow.offsetY * layout.scaledFontSize;
+	}
+	if (appearance?.stroke.enabled && appearance.stroke.width > 0) {
+		strokeMeasuredTextLayout({ ctx, layout, strokeColor: appearance.stroke.color,
+			strokeWidth: appearance.stroke.width * layout.scaledFontSize, textBaseline });
+		// The outline already casts the shadow; don't darken it again per colour run.
+		ctx.shadowColor = "transparent";
+	} else if (appearance?.shadow.enabled && layout.lineRuns) {
+		for (let index = 0; index < layout.lines.length; index++) {
+			ctx.fillText(layout.lines[index], 0, index * layout.lineHeightPx - layout.block.visualCenterOffset);
+		}
+		ctx.shadowColor = "transparent";
+	}
 	for (let index = 0; index < layout.lines.length; index++) {
 		const lineY = index * layout.lineHeightPx - layout.block.visualCenterOffset;
-		ctx.fillText(layout.lines[index], 0, lineY);
+		const runs = layout.lineRuns?.[index];
+		if (runs?.length) {
+			const width = layout.lineMetrics[index].width;
+			const left = layout.textAlign === "center" ? -width / 2 : layout.textAlign === "right" ? -width : 0;
+			ctx.textAlign = "left";
+			for (const run of runs) {
+				ctx.fillStyle = run.color ?? textColor;
+				ctx.fillText(run.text, left + run.x, lineY);
+			}
+			ctx.textAlign = layout.textAlign;
+			ctx.fillStyle = textColor;
+		} else {
+			ctx.fillText(layout.lines[index], 0, lineY);
+		}
 		drawTextDecoration({
 			ctx,
 			textDecoration: layout.textDecoration,
@@ -210,6 +257,7 @@ export function drawMeasuredTextLayout({
 			textAlign: layout.textAlign,
 		});
 	}
+	ctx.restore();
 }
 
 export function strokeMeasuredTextLayout({

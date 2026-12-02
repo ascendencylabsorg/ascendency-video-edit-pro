@@ -1,3 +1,4 @@
+import { buildEmphasisRuns } from "@/text/runs";
 import type { ElementAnimations, ScalarChannel } from "@/animation/types";
 import { buildDefaultParamValues, getBuiltInElementParams } from "@/params/registry";
 import type { SceneTracks, TextElement } from "@/timeline/types";
@@ -8,17 +9,17 @@ import type { InsertTextOperation } from "./text-operation";
 type CanvasSize = { width: number; height: number };
 type ExplicitStyle = Exclude<InsertTextOperation["style"], { preset: string }>;
 
-/** Text is plain in the renderer; uppercase is a content transform, never an invented param. */
+/** Presets share the same real renderer parameters as manually styled text. */
 function resolveStyle({ style }: { style: InsertTextOperation["style"] }): Required<ExplicitStyle> {
 	const defaults: Required<ExplicitStyle> = {
-		fontFamily: "Arial",
+		fontFamily: "Montserrat",
 		fontSize: 4.5,
-		fontWeight: "bold",
+		fontWeight: "900",
 		color: "#ffffff",
 		uppercase: true,
 		alignment: "center",
 		backgroundColor: "#000000",
-		backgroundOpacity: 0.78,
+		backgroundOpacity: 0,
 		position: { x: 0.5, y: 0.7 },
 	};
 	if ("preset" in style) {
@@ -96,40 +97,50 @@ function buildText({
 	id,
 	operation,
 	canvas,
-	emphasis = false,
 }: {
 	id: string;
 	operation: InsertTextOperation;
 	canvas: CanvasSize;
-	emphasis?: boolean;
 }): TextElement {
 	const style = resolveStyle({ style: operation.style });
 	const mainContent = layoutContent({ operation });
-	const content = emphasis && operation.emphasis ? operation.emphasis.word : mainContent;
-	// A separate coloured word line sits above the full caption. It repeats the word
-	// deliberately; the plain-text renderer cannot colour a word within a text run.
-	const lineOffset = emphasis ? style.fontSize / 90 * (1.5 + (mainContent.split("\n").length - 1) * 0.6) : 0;
-	const y = (Math.max(0, style.position.y - lineOffset) - 0.5) * canvas.height;
-	const backgroundAlpha = Math.round(style.backgroundOpacity * 255).toString(16).padStart(2, "0");
+	const content = style.uppercase ? mainContent.toUpperCase() : mainContent;
+	const emphasis = operation.emphasis ? (Array.isArray(operation.emphasis) ? operation.emphasis : [operation.emphasis]) : [];
+	const runs = buildEmphasisRuns({ content, emphasis });
+	const stroke = operation.stroke ?? { enabled: true, color: "#101010", width: 0.11 };
+	const shadow = operation.shadow ?? { enabled: true, color: "#00000099", blur: 0.12, offsetX: 0, offsetY: 0.04 };
+	const y = (style.position.y - 0.5) * canvas.height;
+	const backgroundOpacity = operation.background?.opacity ?? (style.backgroundOpacity > 0 ? style.backgroundOpacity : 0.78);
+	const backgroundAlpha = Math.round(backgroundOpacity * 255).toString(16).padStart(2, "0");
 	return {
 		id,
 		type: "text",
-		name: emphasis ? `Emphasis: ${content}` : operation.content,
+		name: operation.content,
 		startTime: mediaTimeFromSeconds({ seconds: operation.startSeconds }),
 		duration: mediaTimeFromSeconds({ seconds: operation.durationSeconds }),
 		trimStart: ZERO_MEDIA_TIME,
 		trimEnd: ZERO_MEDIA_TIME,
 		params: {
 			...buildDefaultParamValues(getBuiltInElementParams({ type: "text" })),
-			content: style.uppercase ? content.toUpperCase() : content,
+			content,
+			runs: JSON.stringify(runs),
+			wrapWidth: Math.round(canvas.width * 0.84 / (style.fontSize * canvas.height / 90) * 10) / 10,
+			"stroke.enabled": stroke.enabled,
+			"stroke.color": stroke.color,
+			"stroke.width": stroke.width,
+			"shadow.enabled": shadow.enabled,
+			"shadow.color": shadow.color,
+			"shadow.blur": shadow.blur,
+			"shadow.offsetX": shadow.offsetX,
+			"shadow.offsetY": shadow.offsetY,
 			fontFamily: style.fontFamily,
 			fontSize: style.fontSize,
 			fontWeight: style.fontWeight,
-			color: emphasis && operation.emphasis ? operation.emphasis.color : style.color,
+			color: style.color,
 			textAlign: style.alignment,
 			lineHeight: 1.2,
-			"background.enabled": style.backgroundOpacity > 0,
-			"background.color": `${style.backgroundColor}${backgroundAlpha}`,
+			"background.enabled": operation.background?.enabled ?? style.backgroundOpacity > 0,
+			"background.color": `${operation.background?.color ?? style.backgroundColor}${backgroundAlpha}`,
 			"background.cornerRadius": 70,
 			"background.paddingX": 36,
 			"background.paddingY": 20,
@@ -167,10 +178,7 @@ export function stageInsertText({
 	}
 	const id = nextElementId({ tracks, prefix: `agent_text_${index}` });
 	const elements = [buildText({ id, operation, canvas })];
-	if (operation.emphasis) {
-		const emphasisId = nextElementId({ tracks, prefix: `${id}_emphasis` });
-		elements.push(buildText({ id: emphasisId, operation, canvas, emphasis: true }));
-	}
+
 	if (existing) {
 		return {
 			...tracks,

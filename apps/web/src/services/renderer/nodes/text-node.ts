@@ -1,3 +1,4 @@
+import { readTextAppearance } from "@/text/appearance";
 import { BaseNode } from "./base-node";
 import type { TextElement } from "@/timeline";
 import type { EffectPass } from "@/effects/types";
@@ -52,6 +53,7 @@ export function renderTextToContext({
 		ctx,
 		layout: resolved.measuredText,
 		textColor: resolved.textColor,
+		appearance: readTextAppearance({ params: node.params.params }),
 		background: resolved.measuredText.resolvedBackground,
 		backgroundColor: resolved.backgroundColor,
 		textBaseline: baseline,

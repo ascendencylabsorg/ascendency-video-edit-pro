@@ -6,6 +6,7 @@ const FONT_ATLAS_PATH = "/fonts/font-atlas.json";
 const FONT_CHUNK_PATH_PREFIX = "/fonts/font-chunk-";
 
 const fullLoaded = new Set<string>();
+const loadingFonts = new Map<string, Promise<void>>();
 
 let cachedAtlas: FontAtlas | null = null;
 let atlasFetchPromise: Promise<FontAtlas | null> | null = null;
@@ -22,6 +23,7 @@ export function clearFontAtlasCache(): void {
 	cachedAtlas = null;
 	atlasFetchPromise = null;
 	fullLoaded.clear();
+	loadingFonts.clear();
 }
 
 export function loadFontAtlas(): Promise<FontAtlas | null> {
@@ -54,28 +56,41 @@ function preloadChunkImages({ atlas }: { atlas: FontAtlas }): void {
 
 export async function loadFullFont({
 	family,
-	weights = [400, 700],
+	weights,
 }: {
 	family: string;
 	weights?: number[];
 }): Promise<void> {
-	if (fullLoaded.has(family)) return;
+	const atlas = cachedAtlas ?? (family === "Montserrat" || weights ? null : await loadFontAtlas());
+	const supported = atlas?.fonts[family]?.s.filter((style) => /^\d+$/.test(style)).map(Number);
+	const requestedWeights = weights ?? (family === "Montserrat" ? [400, 700, 800, 900]
+		: supported?.length ? supported : [400, 700]);
+	const key = `${family}:${requestedWeights.join(",")}`;
+	if (fullLoaded.has(key)) return;
+	const pending = loadingFonts.get(key);
+	if (pending) return pending;
+	const loading = fetchFontStyles({ family, weights: requestedWeights }).then(() => { fullLoaded.add(key); });
+	loadingFonts.set(key, loading);
+	try { await loading; } finally { loadingFonts.delete(key); }
+}
+
+async function fetchFontStyles({ family, weights }: { family: string; weights: number[] }): Promise<void> {
 
 	const url = `${GOOGLE_FONTS_CSS}?family=${encodeGoogleFontsFamily(family)}:wght@${weights.join(";")}&display=swap`;
 	const link = document.createElement("link");
 	link.rel = "stylesheet";
 	link.href = url;
 	document.head.appendChild(link);
-	await new Promise<void>((resolve) => {
+	await new Promise<void>((resolve, reject) => {
 		link.addEventListener("load", () => resolve(), { once: true });
-		link.addEventListener("error", () => resolve(), { once: true });
+		link.addEventListener("error", () => { link.remove(); reject(new Error(`Failed to load font: ${family}`)); }, { once: true });
 	});
 	await Promise.all(
-		weights.map((weight) =>
-			document.fonts.load(`${weight} 16px "${family.replace(/"/g, '\\"')}"`),
-		),
+		weights.map(async (weight) => {
+			const faces = await document.fonts.load(`${weight} 16px "${family.replace(/"/g, '\\"')}"`);
+			if (!faces.length) throw new Error(`Font face unavailable: ${family} ${weight}`);
+		}),
 	);
-	fullLoaded.add(family);
 }
 
 export async function loadFonts({

@@ -3,6 +3,9 @@ import type {
 	ParamValue,
 	ParamValues,
 } from "@/params";
+import { coerceParamValue } from "@/params";
+import { textAppearanceParams } from "@/text/appearance";
+import { parseTextRuns } from "@/text/runs";
 import { MIN_TRANSFORM_SCALE } from "@/animation/transform";
 import type { BlendMode } from "@/rendering";
 import type {
@@ -174,6 +177,7 @@ const audioElementParams: ElementParamDefinition[] = [
 ];
 
 const textElementParams: ElementParamDefinition[] = [
+	...textAppearanceParams,
 	{
 		key: "content",
 		label: "Content",
@@ -223,6 +227,8 @@ const textElementParams: ElementParamDefinition[] = [
 		options: [
 			{ value: "normal", label: "Normal" },
 			{ value: "bold", label: "Bold" },
+			{ value: "800", label: "Extra Bold (800)" },
+			{ value: "900", label: "Black (900)" },
 		],
 	},
 	{
@@ -406,6 +412,17 @@ export function writeElementParamValue({
 	param: ElementParamDefinition;
 	value: ParamValue;
 }): TimelineElement {
+	if (element.type === "text" && (param.key.startsWith("stroke.") || param.key.startsWith("shadow."))) {
+		if (typeof value === "number" && !Number.isFinite(value)) return element;
+		if (param.type === "color" && (typeof value !== "string" || !/^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/.test(value))) return element;
+		const validated = coerceParamValue({ param, value });
+		return validated === null ? element : { ...element, params: { ...element.params, [param.key]: validated } };
+	}
+	if (element.type === "text" && param.key === "runs" &&
+		!parseTextRuns({ value, content: String(element.params.content ?? "") })) return element;
+	if (element.type === "text" && param.key === "content") {
+		return { ...element, params: { ...element.params, content: value, runs: "" } };
+	}
 	if (param.write) {
 		return param.write({ element, value });
 	}
