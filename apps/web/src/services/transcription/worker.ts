@@ -9,11 +9,14 @@ import {
 	DEFAULT_CHUNK_LENGTH_SECONDS,
 	DEFAULT_STRIDE_SECONDS,
 } from "@/transcription/audio";
+import { TRANSCRIBER_SESSION_OPTIONS, quietOrtWarnings } from "./ort-logging";
 
 // Load the ONNX Runtime from this site (public/ort/, copied at build time) instead of a public CDN, so the
 // Content-Security-Policy needs no third-party script host. Only model weights (data) come from Hugging Face.
 if (env.backends.onnx.wasm) env.backends.onnx.wasm.wasmPaths = "/ort/";
 env.allowLocalModels = false;
+// Warnings from ONNX Runtime arrive as console errors; keep only real errors (see ort-logging.ts).
+quietOrtWarnings(env.backends.onnx);
 
 export type WorkerMessage =
 	| { type: "init"; modelId: string }
@@ -66,6 +69,7 @@ async function handleInit({ modelId }: { modelId: string }) {
 		transcriber = (await pipeline("automatic-speech-recognition", modelId, {
 			dtype: "q4",
 			device: "auto",
+			session_options: TRANSCRIBER_SESSION_OPTIONS,
 			progress_callback: (progressInfo: {
 				status?: string;
 				file?: string;
