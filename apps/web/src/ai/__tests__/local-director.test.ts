@@ -18,6 +18,9 @@ function context({ revisionId, selected }: { revisionId: string; selected: strin
 	return {
 		projectId: "project_1",
 		revisionId,
+		canvasSize: { width: 1080, height: 1920 },
+		durationSeconds: 12,
+		textTracks: [{ id: "text", name: "Text", hidden: false, elementIds: ["t"] }],
 		elements,
 		selected: elements.filter((element) => element.selected),
 		looks: [],
@@ -45,7 +48,7 @@ describe("proposeLook", () => {
 		});
 		expect(response.kind).toBe("proposal");
 		if (response.kind !== "proposal") return;
-		expect(response.plan.operations.map((op) => op.target.elementId)).toEqual(["a", "b"]);
+		expect(response.plan.operations.map((op) => "target" in op ? op.target.elementId : undefined)).toEqual(["a", "b"]);
 		expect(response.rationale.join(" ")).toContain("Warm Analogue");
 		expect(response.rationale.join(" ")).toContain("protected ending");
 		expect(response.rationale.join(" ")).toContain("titles keep their own colours");
@@ -63,7 +66,7 @@ describe("proposeLook", () => {
 
 	test("with nothing selected it targets all unprotected footage and says so", () => {
 		const response = proposeLook({ instruction: "cinematic and clean", context: context({ revisionId: "rev_0000000000000000", selected: [] }), requestId: "r" });
-		expect(response.kind === "proposal" ? response.plan.operations.map((op) => op.target.elementId) : []).toEqual(["a", "b"]);
+		expect(response.kind === "proposal" ? response.plan.operations.map((op) => "target" in op ? op.target.elementId : undefined) : []).toEqual(["a", "b"]);
 		expect(response.kind === "proposal" ? response.rationale.join(" ") : "").toContain("Nothing is selected");
 	});
 

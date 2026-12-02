@@ -22,6 +22,10 @@ export interface ElementSummary {
 export interface ProjectContext {
 	projectId: string;
 	revisionId: string;
+	canvasSize: { width: number; height: number };
+	/** End of the last element on any track in the active scene, in seconds. */
+	durationSeconds: number;
+	textTracks: { id: string; name: string; hidden: boolean; elementIds: string[] }[];
 	elements: ElementSummary[];
 	selected: ElementSummary[];
 	looks: { key: string; name: string; description: string }[];
@@ -39,6 +43,7 @@ function currentLook(element: TimelineElement): ElementSummary["look"] {
 export function buildProjectContext({ editor }: { editor: EditorCore }): ProjectContext {
 	const scene = editor.scenes.getActiveSceneOrNull();
 	if (!scene) throw new Error("Open a project first");
+	const project = editor.project.getActive();
 	const selectedIds = new Set(editor.selection.getSnapshot().selectedElements.map((ref) => ref.elementId));
 	const elements = allTracks(scene.tracks).flatMap((track) =>
 		track.elements.map(
@@ -57,11 +62,16 @@ export function buildProjectContext({ editor }: { editor: EditorCore }): Project
 		),
 	);
 	return {
-		projectId: editor.project.getActive().metadata.id,
+		projectId: project.metadata.id,
 		revisionId: editor.editing.currentRevision(),
+		canvasSize: { ...project.settings.canvasSize },
+		durationSeconds: elements.reduce((end, element) => Math.max(end, element.startSeconds + element.durationSeconds), 0),
+		textTracks: scene.tracks.overlay.flatMap((track) =>
+			track.type === "text" ? [{ id: track.id, name: track.name, hidden: track.hidden, elementIds: track.elements.map((element) => element.id) }] : [],
+		),
 		elements,
 		selected: elements.filter((element) => element.selected),
 		looks: LOOKS.map((look) => ({ key: `${look.id}@${look.version}`, name: look.name, description: look.description })),
-		operations: ["apply_look", "remove_look", "set_params"],
+		operations: ["apply_look", "remove_look", "set_params", "cut_range", "insert_text", "punch_in"],
 	};
 }

@@ -29,15 +29,29 @@ export function isAgentTool(value: unknown): value is AgentTool {
 	return typeof value === "string" && (AGENT_TOOLS as readonly string[]).includes(value);
 }
 
+const EDIT_PLAN_GUIDE = [
+	'Pass {plan:{schemaVersion:1,id:"unique-plan-id",projectId:context.projectId,baseRevisionId:context.revisionId,idempotencyKey:"unique-request-key",purpose:"What the person will see",operations:[...],evidence:[]}}.',
+	"Use a fresh get_project_context response for projectId, revisionId, track IDs and element IDs. A plan has 1–400 operations and bounded text and numeric values; unknown fields are rejected. Send at most 1 MiB of plan JSON.",
+	"All operation times are seconds on the ORIGINAL timeline from that context, including captions and punch-ins. Non-cut operations stage first in list order; cuts are combined as a union and ripple last from right to left, regardless of list order. Do not pre-subtract cut lengths from caption or punch-in times.",
+	'cut_range: {kind:"cut_range",startSeconds:3.2,endSeconds:4.05}. Removes [startSeconds,endSeconds) on ALL tracks, splitting edge-crossing elements and shifting everything later left, including text and audio. Overlapping cuts remove their union once. Cutting, moving or changing protected material is refused.',
+	'insert_text: {kind:"insert_text",startSeconds:0,durationSeconds:1.5,content:"STOP SCROLLING",style:{preset:"captions_bold"},animation:"pop"}. Creates real text and animation keyframes. Omit track or use track:"new" to reuse one dedicated text track created for this plan; otherwise provide an existing text track ID from context.textTracks.',
+	'Text presets: captions_bold is Arial bold uppercase white, fontSize:4.5, at {x:0.5,y:0.7}; hook_title uses fontSize:6 at {x:0.5,y:0.28} and needs 2–5 words, wrapped at most two words per line. Both have a black background pill at opacity 0.78. animation accepts "none", "pop", "fade" or "slide_up" and defaults to pop for every style.',
+	'Instead of a preset, provide one or more explicit style fields: fontFamily (1–100 characters), fontSize:1..30 (editor units: rendered pixels = fontSize * canvasHeight / 90), fontWeight:"normal"|"bold", color:"#RRGGBB", uppercase:boolean, alignment:"left"|"center"|"right", backgroundColor:"#RRGGBB", backgroundOpacity:0..1 and position:{x:0..1,y:0..1} measured from the canvas top-left. Omitted explicit fields use captions_bold defaults. Example: style:{fontFamily:"Arial",fontSize:6,fontWeight:"bold",color:"#ffffff",uppercase:true,alignment:"center",backgroundColor:"#000000",backgroundOpacity:0.8,position:{x:0.5,y:0.7}}.',
+	'Plain text only: content is a string of 1–1000 characters after trimming. Text startSeconds is 0–86400, durationSeconds is 0.01–3600, and their sum must not exceed 86400. Optional emphasis:{word:"STOP",color:"#ffff00"} repeats an existing single word on a second colored line above the full caption; it is not an inline rich-text run. Stroke and shadow are unsupported; use the background pill.',
+	'punch_in: {kind:"punch_in",target:{trackId:"TRACK_ID",elementId:"VIDEO_ID"},startSeconds:12.4,durationSeconds:0.8,scale:1.25,easing:"ease_in_out",returnToOriginal:true}. Video only, within that element’s original span; scale is an absolute 1.05–1.6, always linked equally on X and Y. Unequal existing X/Y scales or curves are refused: link them first. The pre-span scale curve is preserved. easing is "linear" or "ease_in_out". By default it returns to 1.0 within the span; returnToOriginal:false holds the zoom after the span. This return/hold replaces the scale until the next existing key or subsequent punch; other future keys are retained.',
+	'Existing operations remain available: {kind:"apply_look",target:{trackId:"TRACK_ID",elementId:"ELEMENT_ID"},look:{id:"warm_analogue",version:1},parameters:{strength:0.65},scope:"footage_only"}; {kind:"remove_look",target:{trackId:"TRACK_ID",elementId:"ELEMENT_ID"}}; {kind:"set_params",target:{trackId:"TRACK_ID",elementId:"ELEMENT_ID"},params:{opacity:0.8}}. Use list_looks for registered looks and only real editor parameter keys.',
+	"Every operation validates and stages on detached tracks before protection checks and preview. The person accepts or discards the whole proposal; accepting creates one undo step. You cannot change protection.",
+].join("\n");
+
 /** Descriptions the agent sees. They state the rules the gateway enforces regardless of what the agent sends. */
 export const TOOL_DESCRIPTIONS: Record<AgentTool, string> = {
 	get_project_context:
-		"Read the open project: its revision, every element (id, track, type, name, timing, current look), which elements the person has selected, and what is protected. Call this first and use its revisionId as the plan's baseRevisionId.",
+		"Read the open project and active scene: projectId, revisionId, canvasSize {width,height} in pixels, durationSeconds (end of the last element on any track), textTracks (id, name, hidden, elementIds, including empty tracks), every element (elementId, trackId, type, name, startSeconds, durationSeconds, current look), selection, protection and supported operations. Call this first; use revisionId as baseRevisionId and plan all times on this original timeline.",
 	list_looks: "List the registered cinematic looks with their keys and descriptions.",
 	validate_edit_plan:
-		"Dry-run an edit plan against the current project. Returns the exact changes in editorial language, or the issues that prevent it. Changes nothing.",
+		`Dry-run an edit plan against the current project. Returns the exact changes in editorial language, or the issues that prevent it. Changes nothing.\n${EDIT_PLAN_GUIDE}`,
 	propose_edit_plan:
-		"Show an edit plan to the person: it is previewed in their viewer with your rationale, and waits until they accept or discard it (up to 10 minutes). Returns their decision and, if accepted, the new revision. Protected elements cannot be changed, and you cannot change what is protected.",
+		`Show an edit plan to the person: it is previewed in their viewer with your rationale, and waits until they accept or discard it (up to 10 minutes). Add rationale:["Short reason"] beside plan. Returns their decision and, if accepted, the new revision.\n${EDIT_PLAN_GUIDE}`,
 	get_edit_history: "Read the journal of edits applied through the director and agents in this project.",
 };
 

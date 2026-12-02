@@ -112,7 +112,12 @@ describe("T8 review regressions", () => {
 			{ trackId: "main", elementId: "a", type: "video", name: "a", startSeconds: 0, durationSeconds: 4, selected: false },
 			{ trackId: "text", elementId: "t", type: "text", name: "Title", startSeconds: 0, durationSeconds: 3, selected: true },
 		];
-		const context: ProjectContext = { projectId: "project_1", revisionId: "rev_0000000000000000", elements, selected: elements.filter((e) => e.selected), looks: [], operations: [] };
+		const context: ProjectContext = {
+			projectId: "project_1", revisionId: "rev_0000000000000000",
+			canvasSize: { width: 1080, height: 1920 }, durationSeconds: 4,
+			textTracks: [{ id: "text", name: "Text", hidden: false, elementIds: ["t"] }],
+			elements, selected: elements.filter((e) => e.selected), looks: [], operations: [],
+		};
 		expect(proposeLook({ instruction: "make the selected title warmer", context, requestId: "r" }).kind).toBe("unsupported");
 	});
 

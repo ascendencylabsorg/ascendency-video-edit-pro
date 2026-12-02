@@ -39,6 +39,9 @@ function percent(value: number | undefined): string {
 
 /** Describes an operation in editorial language, derived only from the operation data. */
 export function describeOperation({ operation, element }: { operation: EditOperation; element: TimelineElement | undefined }): string {
+	if (operation.kind === "cut_range") return `Cut ${operation.startSeconds.toFixed(2)}–${operation.endSeconds.toFixed(2)} s (${(operation.endSeconds - operation.startSeconds).toFixed(2)} s)`;
+	if (operation.kind === "insert_text") return `Caption '${operation.content}' at ${operation.startSeconds.toFixed(1)} s`;
+	if (operation.kind === "punch_in") return `Punch-in ${operation.scale.toFixed(2)}× at ${operation.startSeconds.toFixed(1)} s`;
 	const name = element ? `"${element.name}"` : operation.target.elementId;
 	if (operation.kind === "apply_look") {
 		const look = findLook({ id: operation.look.id, version: operation.look.version });
@@ -129,16 +132,16 @@ export class EditGateway {
 
 		let after: SceneTracks;
 		try {
-			after = stagePlan({ tracks: before, operations: plan.operations });
+			after = stagePlan({ tracks: before, operations: plan.operations, canvas: this.editor.project.getActive().settings.canvasSize });
 		} catch (error) {
 			if (!(error instanceof StagingError)) throw error;
 			return { ok: false, status: "invalid", issues: [{ code: "unsupported_target", message: error.message, operationIndex: error.operationIndex }] };
 		}
-		const protectionIssues = validateProtection({ before, after });
+		const protectionIssues = validateProtection({ before, after, protectCutTiming: plan.operations.some((operation) => operation.kind === "cut_range") });
 		if (protectionIssues.length > 0) return { ok: false, status: "blocked", issues: protectionIssues };
 
 		const changes = plan.operations.map((operation) =>
-			describeOperation({ operation, element: findElement({ tracks: before, ...operation.target })?.element }),
+			describeOperation({ operation, element: "target" in operation ? findElement({ tracks: before, ...operation.target })?.element : undefined }),
 		);
 		return { ok: true, plan, hash: planHash(plan), before, after, changes };
 	}
