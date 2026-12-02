@@ -1,3 +1,5 @@
+import { parseTextRuns } from "./runs";
+import { readTextAppearance } from "./appearance";
 import { CORNER_RADIUS_MIN } from "@/text/background";
 import { DEFAULTS } from "@/timeline/defaults";
 import type { TextElement } from "@/timeline";
@@ -115,13 +117,24 @@ export function measureTextElement({
 		}),
 	};
 
-	const visualRect = getTextVisualRect({
+	const baseRect = getTextVisualRect({
 		textAlign: text.textAlign,
 		block: measuredLayout.block,
 		background: resolvedBackground,
 		fontSizeRatio: measuredLayout.fontSizeRatio,
 	});
 
+	const { stroke, shadow } = readTextAppearance({ params: element.params });
+	const size = measuredLayout.scaledFontSize;
+	const outline = stroke.enabled ? stroke.width * size / 2 : 0;
+	const blur = shadow.enabled ? shadow.blur * size * 2 : 0;
+	const dx = shadow.enabled ? shadow.offsetX * size : 0;
+	const dy = shadow.enabled ? shadow.offsetY * size : 0;
+	const left = outline + blur + Math.max(0, -dx);
+	const top = outline + blur + Math.max(0, -dy);
+	const visualRect = { left: baseRect.left - left, top: baseRect.top - top,
+		width: baseRect.width + left + outline + blur + Math.max(0, dx),
+		height: baseRect.height + top + outline + blur + Math.max(0, dy) };
 	return {
 		...measuredLayout,
 		resolvedBackground,
@@ -134,7 +147,10 @@ export function buildTextLayoutParamsFromElement({
 }: {
 	element: TextElement;
 }): TextLayoutParams {
+	const content = readStringParam({ params: element.params, key: "content", fallback: "Default text" });
 	return {
+		runs: parseTextRuns({ value: element.params.runs, content }) ?? [],
+		wrapWidth: readNumberParam({ params: element.params, key: "wrapWidth", fallback: 0 }),
 		content: readStringParam({
 			params: element.params,
 			key: "content",
@@ -281,7 +297,7 @@ function readFontWeight({
 	value: unknown;
 	fallback: TextFontWeight;
 }): TextFontWeight {
-	return value === "bold" || value === "normal" ? value : fallback;
+	return value === "bold" || value === "normal" || value === "800" || value === "900" ? value : fallback;
 }
 
 function readFontStyle({

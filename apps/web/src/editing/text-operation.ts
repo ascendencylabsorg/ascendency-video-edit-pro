@@ -1,7 +1,18 @@
+import { normalizeEmphasisWord } from "@/text/runs";
 import { z } from "@/utils/zod";
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a six-digit hex colour");
 const fraction = z.number().finite().min(0).max(1);
+
+const effectColor = z.string().regex(/^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/);
+const strokeSchema = z.object({ enabled: z.boolean(), color: effectColor, width: z.number().finite().min(0).max(0.5) }).strict();
+const shadowSchema = z.object({
+	enabled: z.boolean(), color: effectColor, blur: z.number().finite().min(0).max(1),
+	offsetX: z.number().finite().min(-1).max(1), offsetY: z.number().finite().min(-1).max(1),
+}).strict();
+const emphasisSchema = z.object({
+	word: z.string().trim().min(1).max(100).regex(/^\S+$/, "Emphasis is one word"), color,
+}).strict();
 
 export const textStyleSchema = z.union([
 	z.object({ preset: z.enum(["captions_bold", "hook_title"]) }).strict(),
@@ -9,7 +20,7 @@ export const textStyleSchema = z.union([
 		fontFamily: z.string().trim().min(1).max(100).optional(),
 		// Editor units: rendered pixels = fontSize * canvasHeight / 90.
 		fontSize: z.number().finite().min(1).max(30).optional(),
-		fontWeight: z.enum(["normal", "bold"]).optional(),
+		fontWeight: z.enum(["normal", "bold", "800", "900"]).optional(),
 		color: color.optional(),
 		uppercase: z.boolean().optional(),
 		alignment: z.enum(["left", "center", "right"]).optional(),
@@ -27,10 +38,11 @@ export const insertTextSchema = z.object({
 	style: textStyleSchema,
 	animation: z.enum(["none", "pop", "fade", "slide_up"]).optional(),
 	track: z.string().min(1).max(200).optional(),
-	emphasis: z.object({
-		word: z.string().trim().min(1).max(100).regex(/^\S+$/, "Emphasis is one word"),
-		color,
-	}).strict().optional(),
+	// The legacy single-word object remains readable for existing agent plans.
+	emphasis: z.union([emphasisSchema, z.array(emphasisSchema).min(1).max(50)]).optional(),
+	stroke: strokeSchema.optional(),
+	shadow: shadowSchema.optional(),
+	background: z.object({ enabled: z.boolean(), color: color.optional(), opacity: fraction.optional() }).strict().optional(),
 }).strict().superRefine((operation, context) => {
 	if (operation.startSeconds + operation.durationSeconds > 86_400) {
 		context.addIssue({ code: "custom", path: ["durationSeconds"], message: "Text must end within 86400 seconds" });
@@ -41,12 +53,15 @@ export const insertTextSchema = z.object({
 			context.addIssue({ code: "custom", path: ["content"], message: "hook_title requires 2–5 words" });
 		}
 	}
-	if (operation.emphasis) {
-		const normalize = ({ word }: { word: string }) => word.toLocaleLowerCase("en-US").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
-		const emphasized = normalize({ word: operation.emphasis.word });
-		if (!emphasized || !operation.content.split(/\s+/).some((word) => normalize({ word }) === emphasized)) {
-			context.addIssue({ code: "custom", path: ["emphasis", "word"], message: "Emphasis must name a word in content" });
+	const emphasis = operation.emphasis ? (Array.isArray(operation.emphasis) ? operation.emphasis : [operation.emphasis]) : [];
+	const seen = new Set<string>();
+	for (const [index, entry] of emphasis.entries()) {
+		const word = normalizeEmphasisWord({ word: entry.word });
+		if (!word || !operation.content.split(/\s+/).some((token) => normalizeEmphasisWord({ word: token }) === word)) {
+			context.addIssue({ code: "custom", path: ["emphasis", index, "word"], message: "Emphasis must name a word in content" });
 		}
+		if (seen.has(word)) context.addIssue({ code: "custom", path: ["emphasis", index], message: "Duplicate emphasis word" });
+		seen.add(word);
 	}
 });
 

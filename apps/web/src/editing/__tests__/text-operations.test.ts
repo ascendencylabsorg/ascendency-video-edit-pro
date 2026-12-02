@@ -45,19 +45,22 @@ function valueAt({ element, propertyPath, seconds }: { element: TextElement; pro
 }
 
 describe("insert_text real text params and entrance keyframes", () => {
-	test("captions_bold creates supported white bold uppercase text at 70% height with a dark pill", () => {
+	test("captions_bold creates supported white bold uppercase text at 70% height with outline and shadow", () => {
 		const before = sampleTracks();
 		const snapshot = canonicalJson(before);
 		const after = stage({ tracks: before });
 		const [element] = inserted({ tracks: after });
 		expect(element.params.content).toBe("STOP SCROLLING");
-		expect(element.params.fontFamily).toBe("Arial");
-		expect(element.params.fontWeight).toBe("bold");
+		expect(element.params.fontFamily).toBe("Montserrat");
+		expect(element.params.fontWeight).toBe("900");
 		expect(element.params.color).toBe("#ffffff");
 		expect(element.params.fontSize).toBe(4.5);
 		expect(element.params["transform.positionX"]).toBe(0);
 		expect(element.params["transform.positionY"]).toBeCloseTo(384);
-		expect(element.params["background.enabled"]).toBe(true);
+		expect(element.params["background.enabled"]).toBe(false);
+		expect(element.params["stroke.enabled"]).toBe(true);
+		expect(element.params["stroke.width"]).toBe(0.11);
+		expect(element.params["shadow.enabled"]).toBe(true);
 		expect(element.params["background.color"]).toBe("#000000c7");
 		const supported = new Set(getBuiltInElementParams({ type: "text" }).map((param) => param.key));
 		expect(Object.keys(element.params).every((key) => supported.has(key))).toBe(true);
@@ -122,36 +125,24 @@ describe("insert_text real text params and entrance keyframes", () => {
 		expect(() => stage({ operation: caption({ overrides: { track: "missing" } }) })).toThrow("No text track");
 	});
 
-	test("emphasis emits a second stacked coloured word with matching timing and entrance", () => {
-		const operation = caption({ overrides: { emphasis: { word: "scrolling", color: "#ffff00" } } });
-		const [base, accent] = inserted({ tracks: stage({ operation }) });
-		expect(base.params.content).toBe("STOP SCROLLING");
-		expect(accent.params.content).toBe("SCROLLING");
-		expect(accent.params.color).toBe("#ffff00");
-		expect(accent.startTime).toBe(base.startTime);
-		expect(accent.duration).toBe(base.duration);
-		expect(accent.params["transform.positionY"]).toBeLessThan(Number(base.params["transform.positionY"]));
-		expect(valueAt({ element: accent, propertyPath: "opacity", seconds: 0.06 })).toBeCloseTo(0.5);
-		expect(accent.id).not.toBe(base.id);
-		expect(insertTextSchema.safeParse(caption({ overrides: { emphasis: { word: "missing", color: "#ffff00" } } })).success).toBe(false);
+	test("emphasis stays inline in a single text element, including multiple words", () => {
+		const operation = caption({ overrides: { emphasis: [{ word: "scrolling", color: "#FF3B30" }, { word: "Stop", color: "#00ff00" }] } });
+		const elements = inserted({ tracks: stage({ operation }) });
+		expect(elements).toHaveLength(1);
+		expect(JSON.parse(String(elements[0].params.runs))).toEqual([
+			{ text: "STOP", color: "#00ff00" }, { text: " " }, { text: "SCROLLING", color: "#FF3B30" },
+		]);
+		expect(insertTextSchema.safeParse(caption({ overrides: { emphasis: [{ word: "missing", color: "#ffff00" }] } })).success).toBe(false);
 	});
 
-	test("scene builder emits both simultaneous text nodes and the renderer preserves pill alpha", () => {
-		const tracks = stage({ operation: caption({ overrides: { emphasis: { word: "scrolling", color: "#ffff00" } } }) });
+	test("scene builder emits one caption node; an explicitly requested pill keeps its alpha", () => {
+		const tracks = stage({ operation: caption({ overrides: { emphasis: { word: "scrolling", color: "#FF3B30" }, background: { enabled: true } } }) });
 		const scene = buildScene({ canvasSize: canvas, tracks, mediaAssets: [], duration: 12, background: { type: "color", color: "#ffffff" } });
-		const captionNodes = scene.children.filter((node): node is TextNode => node instanceof TextNode && node.params.id.startsWith("agent_text_"));
-		expect(captionNodes).toHaveLength(2);
-		expect(captionNodes[0].params.startTime).toBe(captionNodes[1].params.startTime);
-		expect(captionNodes[0].params.duration).toBe(captionNodes[1].params.duration);
-		const allTextNodes = scene.children.filter((node): node is TextNode => node instanceof TextNode);
-		expect(allTextNodes.map((node) => node.params.id)).toEqual(["t", "agent_text_0", "agent_text_0_emphasis"]);
+		const nodes = scene.children.filter((node): node is TextNode => node instanceof TextNode);
+		expect(nodes.map((node) => node.params.id)).toEqual(["t", "agent_text_0"]);
 		expect(tracks.overlay[0].id).toBe("captions");
-		const backgroundColor = resolveColorAtTime({
-			baseColor: String(captionNodes[0].params.params["background.color"]),
-			animations: captionNodes[0].params.animations,
-			propertyPath: "background.color",
-			localTime: mediaTimeFromSeconds({ seconds: 1 }),
-		});
+		const backgroundColor = resolveColorAtTime({ baseColor: String(nodes[1].params.params["background.color"]),
+			animations: nodes[1].params.animations, propertyPath: "background.color", localTime: mediaTimeFromSeconds({ seconds: 1 }) });
 		expect(backgroundColor).toBe("#000000c7");
 		expect(parseColorToLinearRgba({ color: backgroundColor })?.a).toBeCloseTo(199 / 255);
 	});
