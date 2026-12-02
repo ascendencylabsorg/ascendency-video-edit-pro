@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { EditorLoadingShell } from "@/components/editor/editor-loading-shell";
 import { EditorCore } from "@/core";
 import { useEditor } from "@/editor/use-editor";
 import { useKeybindingsListener } from "@/actions/use-keybindings";
@@ -10,11 +10,21 @@ import { useKeybindingsStore } from "@/actions/keybindings-store";
 import { useTimelineStore } from "@/timeline/timeline-store";
 import { useEditorActions } from "@/actions/use-editor-actions";
 import { loadFontAtlas } from "@/fonts/google-fonts";
-import { editorHref } from "@/editor/routes";
+import { FIRST_PROJECT_ID, FIRST_PROJECT_NAME, editorHref } from "@/editor/routes";
 import {
 	initializeGpuRenderer,
 	isGpuAvailable,
 } from "@/services/renderer/gpu-renderer";
+
+let firstProject: Promise<string> | null = null;
+
+/** Creates "My first video" once, however many times the editor asks while that address is open. */
+function createFirstProject(editor: EditorCore): Promise<string> {
+	firstProject ??= editor.project.createNewProject({ name: FIRST_PROJECT_NAME }).finally(() => {
+		firstProject = null;
+	});
+	return firstProject;
+}
 
 interface EditorProviderProps {
 	projectId: string;
@@ -41,6 +51,11 @@ export function EditorProvider({ projectId, children }: EditorProviderProps) {
 				setIsLoading(true);
 				await initializeGpuRenderer();
 				editor.renderer.setDegraded(!isGpuAvailable());
+				if (projectId === FIRST_PROJECT_ID) {
+					const newProjectId = await createFirstProject(editor);
+					if (!cancelled) router.replace(editorHref(newProjectId));
+					return;
+				}
 				await editor.project.loadProject({ id: projectId });
 
 				if (cancelled) return;
@@ -99,25 +114,11 @@ export function EditorProvider({ projectId, children }: EditorProviderProps) {
 	}
 
 	if (isLoading) {
-		return (
-			<div className="bg-background flex h-screen w-screen items-center justify-center">
-				<div className="flex flex-col items-center gap-4">
-					<Loader2 className="text-muted-foreground size-8 animate-spin" />
-					<p className="text-muted-foreground text-sm">Loading project...</p>
-				</div>
-			</div>
-		);
+		return <EditorLoadingShell message="Opening your project…" />;
 	}
 
 	if (!activeProject) {
-		return (
-			<div className="bg-background flex h-screen w-screen items-center justify-center">
-				<div className="flex flex-col items-center gap-4">
-					<Loader2 className="text-muted-foreground size-8 animate-spin" />
-					<p className="text-muted-foreground text-sm">Exiting project...</p>
-				</div>
-			</div>
-		);
+		return <EditorLoadingShell message="Closing your project…" />;
 	}
 
 	return (
