@@ -75,4 +75,33 @@ describe("T17 merge-gate regressions", () => {
 		expect(settle.length).toBe(2);
 		expect(editor.media.getAssets().length).toBe(1);
 	});
+
+	test("the real picker does not wait: preview, commit, preview, commit fired together is still one undo step", async () => {
+		const { editor, command, state } = setUp();
+		const manager = new ProjectManager(editor);
+		manager.setActiveProject({ project: { ...state.project, settings: { ...state.project.settings, background: { type: "color", color: "#000000" } } } as TProject });
+		Object.assign(editor, { project: manager });
+		const session = createBackgroundColourSession({ project: manager });
+		void session.preview("#ffffff");
+		void session.commit("#ffffff");
+		void session.preview("#ffffff");
+		await session.commit("#ffffff");
+		expect(manager.getActive().settings.background).toEqual({ type: "color", color: "#ffffff" });
+		command.undo();
+		expect(manager.getActive().settings.background).toEqual({ type: "color", color: "#000000" });
+		expect(command.canUndo()).toBe(false);
+	});
+
+	test("a preview left uncommitted does not become the undo target after the background is changed another way", async () => {
+		const { editor, command, state } = setUp();
+		const manager = new ProjectManager(editor);
+		manager.setActiveProject({ project: { ...state.project, settings: { ...state.project.settings, background: { type: "color", color: "#000000" } } } as TProject });
+		Object.assign(editor, { project: manager });
+		const session = createBackgroundColourSession({ project: manager });
+		await session.preview("#ff0000");
+		await manager.updateSettings({ settings: { background: { type: "blur", blurIntensity: 8 } } });
+		await session.commit("#00ff00");
+		command.undo();
+		expect(manager.getActive().settings.background).toEqual({ type: "blur", blurIntensity: 8 });
+	});
 });
