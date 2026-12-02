@@ -3,8 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Menu, X } from "lucide-react";
-import { GithubIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "./ui/button";
 import { ThemeToggle } from "./theme-toggle";
 import { Wordmark } from "./brand/wordmark";
@@ -33,26 +31,9 @@ export function Header() {
 					<Wordmark />
 				</Link>
 
-				<nav aria-label="Main" className="hidden items-center gap-1 md:flex">
-					{NAV_LINKS.map((link) => (
-						<Link
-							key={link.href}
-							href={link.href}
-							className="text-ink-2 hover:text-foreground hover:bg-accent rounded-md px-3 py-2 text-sm transition-colors"
-						>
-							{link.label}
-						</Link>
-					))}
-					<a
-						href={SOCIAL_LINKS.github}
-						target="_blank"
-						rel="noopener noreferrer"
-						className="text-ink-2 hover:text-foreground hover:bg-accent inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors"
-					>
-						<HugeiconsIcon icon={GithubIcon} className="size-4" />
-						Source
-					</a>
-					<MadeBy className="ml-1 hidden xl:inline-flex" />
+				{/* The full bar shows only where it fits its column; Roadmap, Privacy and Source live in the menu and the footer. */}
+				<nav aria-label="Main" className="hidden items-center gap-1 xl:flex">
+					<MadeBy className="ml-1" />
 					<HeaderClock className="mx-1" />
 					<HelpButtons inEditor={false} />
 					<ThemeToggle className="mx-1" />
@@ -62,23 +43,14 @@ export function Header() {
 							<ArrowRight />
 						</Link>
 					</Button>
+					<MenuButton isOpen={isMenuOpen} onToggle={() => setIsMenuOpen((open) => !open)} />
 				</nav>
 
-				<div className="flex items-center gap-1 md:hidden">
+				<div className="flex shrink-0 items-center gap-0.5 xl:hidden">
 					<HeaderClock />
 					<HelpButtons inEditor={false} />
 					<ThemeToggle />
-					<Button
-						variant="ghost"
-						size="icon"
-						className="size-11"
-						aria-expanded={isMenuOpen}
-						aria-controls="mobile-menu"
-						aria-label={isMenuOpen ? "Close menu" : "Open menu"}
-						onClick={() => setIsMenuOpen((open) => !open)}
-					>
-						{isMenuOpen ? <X className="!size-5" /> : <Menu className="!size-5" />}
-					</Button>
+					<MenuButton isOpen={isMenuOpen} onToggle={() => setIsMenuOpen((open) => !open)} />
 				</div>
 			</div>
 
@@ -86,7 +58,7 @@ export function Header() {
 				id="mobile-menu"
 				aria-label="Mobile"
 				className={cn(
-					"border-border bg-background border-t px-6 pb-6 md:hidden",
+					"border-border bg-background mx-auto max-w-[1320px] border-t px-6 pb-6",
 					isMenuOpen ? "block" : "hidden",
 				)}
 			>
@@ -125,5 +97,21 @@ export function Header() {
 			</div>
 			<OnboardingHost inEditor={false} />
 		</header>
+	);
+}
+
+function MenuButton({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => void }) {
+	return (
+		<Button
+			variant="ghost"
+			size="icon"
+			className="size-11"
+			aria-expanded={isOpen}
+			aria-controls="mobile-menu"
+			aria-label={isOpen ? "Close menu" : "Open menu"}
+			onClick={onToggle}
+		>
+			{isOpen ? <X className="!size-5" /> : <Menu className="!size-5" />}
+		</Button>
 	);
 }
