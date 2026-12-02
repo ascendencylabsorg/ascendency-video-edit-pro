@@ -122,12 +122,12 @@ export function HeaderClock({ className }: { className?: string }) {
 	const main = clockParts({ tz: base, date: now, hour12 });
 
 	return (
-		<div className={cn("flex items-center gap-1.5", className)} data-tour="clock">
+		<div className={cn("flex shrink-0 items-center gap-1.5", className)} data-tour="clock">
 			<div
 				role="timer"
 				aria-live="off"
 				aria-label={`Time: ${main.hour}:${main.minute}, ${main.weekday} ${main.day} ${main.month}, ${city(base)}`}
-				className="flex items-center gap-2.5 py-1 pr-3 pl-2.5"
+				className="flex shrink-0 items-center gap-2.5 py-1 pr-3 pl-2.5 whitespace-nowrap"
 				style={{
 					background: "var(--clock-bg)",
 					color: "var(--clock-fg)",

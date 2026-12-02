@@ -7,6 +7,7 @@ import { BrandBar } from "../brand/brand-bar";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { useRouter } from "next/navigation";
+import { useOnboardingStore } from "@/onboarding/store";
 
 const STORAGE_KEY = "mobile-acknowledged";
 
@@ -19,9 +20,18 @@ export function MobileGate({ children }: MobileGateProps) {
 	const [show, setShow] = useState<boolean | null>(null);
 
 	useEffect(() => {
-		const isMobile = window.innerWidth < 1024;
-		const acknowledged = localStorage.getItem(STORAGE_KEY) === "true";
-		setShow(isMobile && !acknowledged);
+		const decide = () => {
+			const isMobile = window.innerWidth < 1024;
+			// Someone who chose "Show me how" has asked to see the editor: the tour starts at once, not behind this page.
+			if (isMobile && useOnboardingStore.getState().tourPending) localStorage.setItem(STORAGE_KEY, "true");
+			const acknowledged = localStorage.getItem(STORAGE_KEY) === "true";
+			setShow(isMobile && !acknowledged);
+		};
+		if (useOnboardingStore.persist.hasHydrated()) {
+			decide();
+			return;
+		}
+		return useOnboardingStore.persist.onFinishHydration(decide);
 	}, []);
 
 	if (show === null) return null;
