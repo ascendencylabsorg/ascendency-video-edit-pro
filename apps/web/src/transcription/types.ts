@@ -2,10 +2,22 @@ import type { LanguageCode } from "./languages";
 
 export type TranscriptionLanguage = LanguageCode | "auto";
 
+export interface TranscriptionWord {
+	/** Recognized text, including model-provided spacing between words. */
+	text: string;
+	start: number;
+	end: number;
+}
+
+export interface TranscriptWord extends TranscriptionWord {
+	segmentIndex: number;
+}
+
 export interface TranscriptionSegment {
 	text: string;
 	start: number;
 	end: number;
+	words?: TranscriptionWord[];
 }
 
 export interface TranscriptionResult {
@@ -15,11 +27,7 @@ export interface TranscriptionResult {
 }
 
 export type TranscriptionStatus =
-	| "idle"
-	| "loading-model"
-	| "transcribing"
-	| "complete"
-	| "error";
+	"idle" | "loading-model" | "transcribing" | "complete" | "error";
 
 export interface TranscriptionProgress {
 	status: TranscriptionStatus;

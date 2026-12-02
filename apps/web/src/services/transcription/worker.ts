@@ -2,14 +2,15 @@ import {
 	env,
 	pipeline,
 	type AutomaticSpeechRecognitionPipeline,
-	type AutomaticSpeechRecognitionOutput,
 } from "@huggingface/transformers";
 import type { TranscriptionSegment } from "@/transcription/types";
 import {
 	DEFAULT_CHUNK_LENGTH_SECONDS,
 	DEFAULT_STRIDE_SECONDS,
+	DEFAULT_TRANSCRIPTION_SAMPLE_RATE,
 } from "@/transcription/audio";
 import { TRANSCRIBER_SESSION_OPTIONS, quietOrtWarnings } from "./ort-logging";
+import { transcribeWithWordTimestamps } from "./timestamps";
 
 // Load the ONNX Runtime from this site (public/ort/, copied at build time) instead of a public CDN, so the
 // Content-Security-Policy needs no third-party script host. Only model weights (data) come from Hugging Face.
@@ -142,39 +143,27 @@ async function handleTranscribe({
 	}
 
 	cancelled = false;
+	const activeTranscriber = transcriber;
 
 	try {
-		const rawResult = await transcriber(audio, {
-			chunk_length_s: DEFAULT_CHUNK_LENGTH_SECONDS,
-			stride_length_s: DEFAULT_STRIDE_SECONDS,
-			language: language === "auto" ? undefined : language,
-			return_timestamps: true,
+		const result = await transcribeWithWordTimestamps({
+			audioDuration: audio.length / DEFAULT_TRANSCRIPTION_SAMPLE_RATE,
+			isCancelled: () => cancelled,
+			transcribe: ({ returnTimestamps }) =>
+				activeTranscriber(audio, {
+					chunk_length_s: DEFAULT_CHUNK_LENGTH_SECONDS,
+					stride_length_s: DEFAULT_STRIDE_SECONDS,
+					language: language === "auto" ? undefined : language,
+					return_timestamps: returnTimestamps,
+				}),
 		});
 
-		if (cancelled) return;
-
-		const result: AutomaticSpeechRecognitionOutput = Array.isArray(rawResult)
-			? rawResult[0]
-			: rawResult;
-
-		const segments: TranscriptionSegment[] = [];
-
-		if (result.chunks) {
-			for (const chunk of result.chunks) {
-				if (chunk.timestamp && chunk.timestamp.length >= 2) {
-					segments.push({
-						text: chunk.text,
-						start: chunk.timestamp[0] ?? 0,
-						end: chunk.timestamp[1] ?? chunk.timestamp[0] ?? 0,
-					});
-				}
-			}
-		}
+		if (cancelled || !result) return;
 
 		self.postMessage({
 			type: "transcribe-complete",
 			text: result.text,
-			segments,
+			segments: result.segments,
 		} satisfies WorkerResponse);
 	} catch (error) {
 		if (cancelled) return;
