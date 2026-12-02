@@ -39,6 +39,7 @@ function percent(value: number | undefined): string {
 
 /** Describes an operation in editorial language, derived only from the operation data. */
 export function describeOperation({ operation, element }: { operation: EditOperation; element: TimelineElement | undefined }): string {
+	if (operation.kind === "move_range") return `Moved ${operation.startSeconds.toFixed(2)}–${operation.endSeconds.toFixed(2)} s ${operation.toSeconds === 0 ? "to the start" : `to ${operation.toSeconds.toFixed(2)} s (original timeline)`}`;
 	if (operation.kind === "cut_range") return `Cut ${operation.startSeconds.toFixed(2)}–${operation.endSeconds.toFixed(2)} s (${(operation.endSeconds - operation.startSeconds).toFixed(2)} s)`;
 	if (operation.kind === "insert_text") return `Caption '${operation.content}' at ${operation.startSeconds.toFixed(1)} s`;
 	if (operation.kind === "punch_in") return `Punch-in ${operation.scale.toFixed(2)}× at ${operation.startSeconds.toFixed(1)} s`;
@@ -137,7 +138,7 @@ export class EditGateway {
 			if (!(error instanceof StagingError)) throw error;
 			return { ok: false, status: "invalid", issues: [{ code: "unsupported_target", message: error.message, operationIndex: error.operationIndex }] };
 		}
-		const protectionIssues = validateProtection({ before, after, protectCutTiming: plan.operations.some((operation) => operation.kind === "cut_range") });
+		const protectionIssues = validateProtection({ before, after, protectCutTiming: plan.operations.some((operation) => operation.kind === "cut_range" || operation.kind === "move_range") });
 		if (protectionIssues.length > 0) return { ok: false, status: "blocked", issues: protectionIssues };
 
 		const changes = plan.operations.map((operation) =>

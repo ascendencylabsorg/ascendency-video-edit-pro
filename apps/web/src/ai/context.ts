@@ -72,6 +72,6 @@ export function buildProjectContext({ editor }: { editor: EditorCore }): Project
 		elements,
 		selected: elements.filter((element) => element.selected),
 		looks: LOOKS.map((look) => ({ key: `${look.id}@${look.version}`, name: look.name, description: look.description })),
-		operations: ["apply_look", "remove_look", "set_params", "cut_range", "insert_text", "punch_in"],
+		operations: ["apply_look", "remove_look", "set_params", "cut_range", "move_range", "insert_text", "punch_in"],
 	};
 }

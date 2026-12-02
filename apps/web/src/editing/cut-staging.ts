@@ -23,7 +23,7 @@ export function cutSpans({ operations }: { operations: readonly EditOperation[] 
 	return merged.reverse();
 }
 
-function fragment<T extends TimelineElement>({
+export function fragment<T extends TimelineElement>({
 	element, start, end, shift, id,
 }: { element: T; start: MediaTime; end: MediaTime; shift: MediaTime; id: string }): T {
 	const retime = "retime" in element ? element.retime : undefined;

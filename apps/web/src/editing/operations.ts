@@ -50,6 +50,13 @@ export const cutRangeSchema = z.object({
 	endSeconds: seconds,
 }).strict().refine((cut) => cut.endSeconds - cut.startSeconds >= 0.001, "A cut must last at least 0.001 seconds");
 
+export const moveRangeSchema = z.object({
+	kind: z.literal("move_range"),
+	startSeconds: seconds,
+	endSeconds: seconds,
+	toSeconds: seconds,
+}).strict().refine((move) => move.endSeconds - move.startSeconds >= 0.001, "A move must last at least 0.001 seconds");
+
 export const punchInSchema = z.object({
 	kind: z.literal("punch_in"),
 	target: elementRefSchema,
@@ -62,7 +69,7 @@ export const punchInSchema = z.object({
 }).strict().refine((punch) => punch.startSeconds + punch.durationSeconds <= 86_400, "The span must end within 24 hours");
 
 export const editOperationSchema = z.discriminatedUnion("kind", [
-	applyLookSchema, removeLookSchema, setParamsSchema, cutRangeSchema, insertTextSchema, punchInSchema,
+	applyLookSchema, removeLookSchema, setParamsSchema, cutRangeSchema, moveRangeSchema, insertTextSchema, punchInSchema,
 ]);
 export type EditOperation = z.infer<typeof editOperationSchema>;
 
