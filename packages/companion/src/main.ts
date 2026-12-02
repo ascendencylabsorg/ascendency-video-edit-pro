@@ -32,18 +32,35 @@ const MCP_PROTOCOL_VERSION = "2025-06-18";
 const PROPOSAL_TIMEOUT_MS = 10 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 30 * 1000;
 /** A pairing code is valid for ten minutes and for five wrong guesses, whichever comes first. */
-const PAIRING_CODE_LIFETIME_MS = 10 * 60 * 1000;
+const PAIRING_CODE_LIFETIME_MS = boundedLifetime({ value: process.env.ASCENDENCY_PAIRING_LIFETIME_MS });
+
+/** Tests may shorten the lifetime; anything missing or outside 1 s–10 min means the 10-minute default. */
+function boundedLifetime({ value }: { value: string | undefined }): number {
+	const parsed = Number(value);
+	return Number.isFinite(parsed) && parsed >= 1000 && parsed <= 10 * 60 * 1000 ? parsed : 10 * 60 * 1000;
+}
 const MAX_FAILED_PAIRINGS = 5;
 
 const port = Number(process.env.ASCENDENCY_BRIDGE_PORT ?? BRIDGE_DEFAULT_PORT);
 let pairingCode = "";
 let pairingCodeIssuedAt = 0;
 let failedPairings = 0;
+/** Codes that expired recently: an attempt with one is told it expired, not that it is wrong. */
+const expiredCodes = new Set<string>();
+let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 
 function issuePairingCode(reason: string): void {
+	if (reason === "The pairing code expired" && pairingCode) {
+		expiredCodes.add(pairingCode);
+		if (expiredCodes.size > 5) expiredCodes.delete(expiredCodes.values().next().value ?? "");
+	}
 	pairingCode = String(randomInt(0, 1_000_000)).padStart(6, "0");
 	pairingCodeIssuedAt = Date.now();
 	failedPairings = 0;
+	// Renew on time, so the code shown is always usable; checking only on use made the first late attempt fail.
+	if (expiryTimer) clearTimeout(expiryTimer);
+	expiryTimer = setTimeout(() => issuePairingCode("The pairing code expired"), PAIRING_CODE_LIFETIME_MS);
+	expiryTimer.unref?.();
 	process.stderr.write(`[ascendency-companion] ${reason}. Pairing code: ${pairingCode}  (Editor > Director > Connect an agent)\n`);
 }
 let agentName = "agent";
@@ -113,8 +130,14 @@ Bun.serve<{ paired: boolean }>({
 			if (!socket.data.paired) {
 				if (Date.now() - pairingCodeIssuedAt > PAIRING_CODE_LIFETIME_MS) issuePairingCode("The pairing code expired");
 				if (message.type !== "hello" || message.protocol !== BRIDGE_PROTOCOL_VERSION || message.pairingCode !== pairingCode) {
+					const expired = message.type === "hello" && expiredCodes.has(message.pairingCode);
 					failedPairings += 1;
-					send({ type: "rejected", reason: "That pairing code is not right. Check the code in the companion's terminal." });
+					send({
+						type: "rejected",
+						reason: expired
+							? "That pairing code has expired (codes last 10 minutes). Ask your agent for a new code and enter it."
+							: "That pairing code is not right. Ask your agent for the current code and enter it.",
+					});
 					socket.close(4001, "Pairing failed");
 					if (failedPairings >= MAX_FAILED_PAIRINGS) issuePairingCode(`${MAX_FAILED_PAIRINGS} wrong pairing codes; the code was replaced`);
 					return;
