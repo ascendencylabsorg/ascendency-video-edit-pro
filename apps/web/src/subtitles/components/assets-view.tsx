@@ -139,7 +139,11 @@ export function Captions() {
 			});
 
 			dispatch({ type: "update_step", step: "Generating captions..." });
-			const captionChunks = buildCaptionChunks({ segments: result.segments });
+			// Captions never run past the audio they transcribe, so they can't lengthen the timeline.
+			const captionChunks = buildCaptionChunks({
+				segments: result.segments,
+				maxEnd: samples.length / DEFAULT_TRANSCRIPTION_SAMPLE_RATE,
+			});
 
 			if (!insertCaptions({ captions: captionChunks })) {
 				dispatch({ type: "fail", error: "No captions were generated" });
