@@ -7,6 +7,8 @@ export const textRunsSchema = z.array(z.object({
 	backgroundColor: z.string().regex(/^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/).optional(),
 	scale: z.number().finite().min(1).max(1.5).optional(),
 	scaleReserve: z.number().finite().min(1).max(1.5).optional(),
+	// Fades fill, outline, shadow and background together; 0 keeps the word's space so later words never reflow.
+	opacity: z.number().finite().min(0).max(1).optional(),
 }).strict()).max(1_000);
 
 export type TextRun = z.infer<typeof textRunsSchema>[number];

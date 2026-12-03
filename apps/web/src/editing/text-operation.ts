@@ -6,8 +6,8 @@ const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a six-digit hex colour"
 const fraction = z.number().finite().min(0).max(1);
 
 const effectColor = z.string().regex(/^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/);
-const strokeSchema = z.object({ enabled: z.boolean(), color: effectColor, width: z.number().finite().min(0).max(0.5) }).strict();
-const shadowSchema = z.object({
+export const strokeSchema = z.object({ enabled: z.boolean(), color: effectColor, width: z.number().finite().min(0).max(0.5) }).strict();
+export const shadowSchema = z.object({
 	enabled: z.boolean(), color: effectColor, blur: z.number().finite().min(0).max(1),
 	offsetX: z.number().finite().min(-1).max(1), offsetY: z.number().finite().min(-1).max(1),
 }).strict();

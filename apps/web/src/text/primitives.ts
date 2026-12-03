@@ -333,7 +333,9 @@ function paintTextLine({ ctx, layout, index, mode, textColor }: {
 	for (const run of runs) {
 		const x = lineLeft({ layout, index }) + run.x;
 		const scale = run.scale ?? 1;
+		if (run.opacity === 0) continue;
 		ctx.save();
+		if (run.opacity !== undefined) ctx.globalAlpha *= run.opacity;
 		if (scale !== 1) {
 			ctx.translate(x + run.width / 2, y);
 			ctx.scale(scale, scale);
@@ -353,7 +355,8 @@ function drawRunBackgrounds({ ctx, layout }: { ctx: TextCanvasContext; layout: M
 	ctx.shadowColor = "transparent";
 	for (const [index, runs] of (layout.lineRuns ?? []).entries()) {
 		for (const run of runs) {
-			if (!run.backgroundColor) continue;
+			if (!run.backgroundColor || run.opacity === 0) continue;
+			ctx.globalAlpha = run.opacity ?? 1;
 			const padding = layout.scaledFontSize * 0.12;
 			const scale = run.scale ?? 1;
 			const width = run.width * scale + padding * 2;

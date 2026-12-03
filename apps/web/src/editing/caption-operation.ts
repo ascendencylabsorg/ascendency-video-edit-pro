@@ -1,5 +1,5 @@
 import { z } from "@/utils/zod";
-import { textStyleSchema } from "./text-operation";
+import { shadowSchema, strokeSchema, textStyleSchema } from "./text-operation";
 import { isBannedFont, BANNED_FONT_MESSAGE } from "./text-presets";
 import { mediaTimeFromSeconds } from "@/wasm";
 
@@ -12,14 +12,20 @@ export const insertCaptionLineSchema = z.object({
 	words: z.array(z.object({
 		text: z.string().trim().min(1).max(100).regex(/^\S+$/, "Each entry must contain one word"),
 		startSeconds: seconds, endSeconds: seconds, emphasis: color.optional(),
+		// Start a new line after this word (two-line caption cards).
+		breakAfter: z.boolean().optional(),
 	}).strict()).min(1).max(100),
 	style: textStyleSchema,
-	highlight: z.object({ color, mode: z.enum(["fill", "box", "scale"]) }).strict().optional(),
+	// reveal: each word appears as it is spoken (Captions-app cards); the card's full layout is reserved up front.
+	highlight: z.object({ color: color.optional(), mode: z.enum(["fill", "box", "scale", "reveal"]) }).strict().optional(),
 	position: z.object({ x: fraction, y: fraction }).strict().optional(),
 	avoid: z.object({ x: fraction, y: fraction, w: fraction.positive(), h: fraction.positive() }).strict().optional(),
 	animation: z.enum(["none", "pop", "fade", "slide_up"]).optional(),
 	track: z.string().min(1).max(200).optional(),
 	allowBannedFont: z.boolean().optional(),
+	// Default is a dark outline; a soft drop shadow with no outline is the Captions-app look.
+	stroke: strokeSchema.optional(),
+	shadow: shadowSchema.optional(),
 }).strict().superRefine((operation, context) => {
 	const issue = ({ path, message }: { path: (string | number)[]; message: string }) => context.addIssue({ code: "custom", path, message });
 	if (!operation.allowBannedFont && isBannedFont({ fontFamily: operation.style.fontFamily })) {

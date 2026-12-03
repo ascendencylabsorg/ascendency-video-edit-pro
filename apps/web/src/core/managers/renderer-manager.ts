@@ -5,6 +5,7 @@ import { CanvasRenderer } from "@/services/renderer/canvas-renderer";
 import { SceneExporter } from "@/services/renderer/scene-exporter";
 import { buildScene } from "@/services/renderer/scene-builder";
 import { createTimelineAudioBuffer } from "@/media/audio";
+import { normalizeLoudness } from "@/media/loudness";
 import { formatTimecode } from "opencut-wasm";
 import { frameRateToFloat } from "@/fps/utils";
 import { downloadBlob } from "@/utils/browser";
@@ -174,6 +175,11 @@ export class RendererManager {
 					mediaAssets,
 					duration,
 				});
+				if (audioBuffer) {
+					// Deliver at the social-platform level (-14 LUFS, peaks <= -1 dBFS) rather than wherever the source sat.
+					const channels = Array.from({ length: audioBuffer.numberOfChannels }, (_, index) => audioBuffer?.getChannelData(index) ?? new Float32Array());
+					normalizeLoudness({ channels, sampleRate: audioBuffer.sampleRate });
+				}
 			}
 
 			const scene = buildScene({
