@@ -8,6 +8,9 @@ import { effectPreviewService } from "@/services/renderer/effect-preview";
 import { useEditor } from "@/editor/use-editor";
 import { buildEffectElement } from "@/timeline/element-utils";
 import type { EffectDefinition } from "@/effects/types";
+import { BACKGROUND_EFFECT_TYPE } from "@/effects/definitions/background";
+import { Button } from "@/components/ui/button";
+import { findElement } from "@/editing/stage";
 
 export function EffectsView() {
 	const effects = effectsRegistry.getAll();
@@ -26,8 +29,40 @@ function EffectsGrid({ effects }: { effects: EffectDefinition[] }) {
 			style={{ gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))" }}
 		>
 			{effects.map((effect) => (
-				<EffectItem key={effect.type} effect={effect} />
+				effect.type === BACKGROUND_EFFECT_TYPE
+					? <BackgroundEffectItem key={effect.type} />
+					: <EffectItem key={effect.type} effect={effect} />
 			))}
+		</div>
+	);
+}
+
+/** This effect needs a video source, so never offer it as a standalone adjustment layer. */
+function BackgroundEffectItem() {
+	const editor = useEditor();
+	const selectedVideo = useEditor((core) => {
+		const selection = core.selection.getSnapshot().selectedElements;
+		const scene = core.scenes.getActiveSceneOrNull();
+		if (selection.length !== 1 || !scene) return null;
+		const target = selection[0];
+		const element = findElement({ tracks: scene.tracks, ...target })?.element;
+		return element?.type === "video" && !element.effects?.some((effect) => effect.type === BACKGROUND_EFFECT_TYPE) ? target : null;
+	});
+
+	return (
+		<div className="flex flex-col gap-2 text-xs">
+			<span>Background separation</span>
+			<Button
+				variant="outline"
+				size="sm"
+				disabled={!selectedVideo}
+				onClick={() => {
+					if (selectedVideo) editor.timeline.addClipEffect({ ...selectedVideo, effectType: BACKGROUND_EFFECT_TYPE });
+				}}
+			>
+				Add to video
+			</Button>
+			<span className="text-muted-foreground">Select one video to add. Adjust existing background separation in the clip’s Effects panel.</span>
 		</div>
 	);
 }

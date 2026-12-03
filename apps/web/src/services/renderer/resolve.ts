@@ -2,17 +2,11 @@ import { loadFonts } from "@/fonts/google-fonts";
 import { mediaTimeToSeconds, roundMediaTime } from "@/wasm";
 import { getElementLocalTime } from "@/animation";
 import { resolveEffectParamsAtTime } from "@/animation/effect-param-channel";
-import {
-	buildGaussianBlurPasses,
-	intensityToSigma,
-} from "@/effects/definitions/blur";
+import { buildGaussianBlurPasses, intensityToSigma } from "@/effects/definitions/blur";
 import { effectsRegistry, resolveEffectPasses } from "@/effects";
 import type { Effect, EffectPass } from "@/effects/types";
 import { getSourceTimeAtClipTime } from "@/retime";
-import {
-	DEFAULT_GRAPHIC_SOURCE_SIZE,
-	resolveGraphicElementParamsAtTime,
-} from "@/graphics";
+import { DEFAULT_GRAPHIC_SOURCE_SIZE, resolveGraphicElementParamsAtTime } from "@/graphics";
 import {
 	buildTextBackgroundFromElement,
 	getTextMeasurementContext,
@@ -32,14 +26,13 @@ import {
 	EffectLayerNode,
 	type ResolvedEffectLayerNodeState,
 } from "./nodes/effect-layer-node";
-import {
-	GraphicNode,
-	type ResolvedGraphicNodeState,
-} from "./nodes/graphic-node";
+import { GraphicNode, type ResolvedGraphicNodeState } from "./nodes/graphic-node";
 import { ImageNode, loadImageSource } from "./nodes/image-node";
 import { StickerNode, loadStickerSource } from "./nodes/sticker-node";
 import { TextNode, type ResolvedTextNodeState } from "./nodes/text-node";
 import { VideoNode } from "./nodes/video-node";
+import { BACKGROUND_EFFECT_TYPE, resolveBackgroundParameters } from "@/effects/definitions/background";
+import { renderBackgroundStage } from "./background-stage";
 import type {
 	ResolvedVisualNodeState,
 	ResolvedVisualSourceNodeState,
@@ -225,9 +218,27 @@ async function resolveVideoNode({
 		return null;
 	}
 
+	let source = frame.canvas;
+	for (const effect of node.params.effects ?? []) {
+		if (!effect.enabled || effect.type !== BACKGROUND_EFFECT_TYPE) continue;
+		const params = resolveBackgroundParameters(resolveEffectParamsAtTime({
+			effectId: effect.id,
+			params: effect.params,
+			animations: node.params.animations,
+			localTime: visualState.localTime,
+		}));
+		if (Object.values(params).every((value) => value === 0)) continue;
+		source = await renderBackgroundStage({
+			source,
+			file: node.params.file,
+			frameTime: frame.timestamp,
+			params: { ...params },
+		});
+	}
+
 	return {
 		...visualState,
-		source: frame.canvas,
+		source,
 		contentVersion: frame.contentVersion,
 		sourceWidth: frame.canvas.width,
 		sourceHeight: frame.canvas.height,

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { EditorCore } from "@/core";
+import { listLibrary } from "@/media/library";
 import { LOOKS, lookKey } from "@/colour/looks";
 import { editPlanSchema, type EditPlan } from "@/editing/operations";
 import { resolveTextStyle } from "@/editing/text-presets";
@@ -141,6 +142,7 @@ export class AgentBridge {
 	private async run({ tool, args }: { tool: AgentTool; args: Record<string, unknown> }): Promise<unknown> {
 		if (tool === "get_project_context") return buildProjectContext({ editor: this.editor });
 		if (tool === "list_looks") return LOOKS.map((look) => ({ key: lookKey(look), id: look.id, version: look.version, name: look.name, description: look.description }));
+		if (tool === "list_library") return listLibrary();
 		if (tool === "get_edit_history") return this.editor.editing.journal();
 		// Face avoidance measures the rendered phrase. Load validated caption fonts before
 		// the synchronous gateway stages it, so measurements cannot use a temporary face.
@@ -155,6 +157,9 @@ export class AgentBridge {
 			await loadFonts({ families: [...new Set(families)] });
 			if (this.socket !== socket) throw new Error("Agent disconnected while loading caption fonts");
 		}
+		const socket = this.socket;
+		await this.editor.editing.prepareMedia({ plan: args.plan });
+		if (this.socket !== socket) throw new Error("The agent disconnected while media was being prepared");
 		const outcome = this.editor.editing.validate(args.plan);
 		const summary = outcome.ok ? { ok: true, changes: outcome.changes } : { ok: false, status: outcome.status, issues: outcome.issues };
 		if (tool === "validate_edit_plan" || !outcome.ok) return summary;

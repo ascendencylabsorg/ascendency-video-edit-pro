@@ -116,6 +116,7 @@ describe("T8 review regressions", () => {
 			projectId: "project_1", revisionId: "rev_0000000000000000",
 			canvasSize: { width: 1080, height: 1920 }, durationSeconds: 4,
 			textTracks: [{ id: "text", name: "Text", hidden: false, elementIds: ["t"] }],
+			audioTracks: [], overlayTracks: [], mediaAssets: [], library: [],
 			elements, selected: elements.filter((e) => e.selected), looks: [], operations: [],
 		};
 		expect(proposeLook({ instruction: "make the selected title warmer", context, requestId: "r" }).kind).toBe("unsupported");

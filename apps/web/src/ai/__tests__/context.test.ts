@@ -51,7 +51,10 @@ describe("agent project context", () => {
 		]);
 		expect(context.elements.find((element) => element.elementId === "outro")).toMatchObject({ startSeconds: 13, durationSeconds: 2, trackId: "late-text" });
 		expect(context.elements.find((element) => element.elementId === "music")).toMatchObject({ startSeconds: 0.25, durationSeconds: 20, type: "audio" });
-		expect(context.operations).toEqual(["apply_look", "remove_look", "set_params", "cut_range", "move_range", "insert_text", "insert_caption_line", "punch_in"]);
+		expect(context.operations).toEqual(["apply_look", "remove_look", "set_params", "cut_range", "move_range", "insert_text", "insert_caption_line", "punch_in", "insert_media", "duck_music", "set_background"]);
+		expect(context.audioTracks).toEqual([{ id: "music-track", name: "Music", muted: false, elementIds: ["music"] }]);
+		expect(context.library.some((item) => item.id === "pop-text")).toBe(true);
+		expect(context.mediaAssets).toEqual([]);
 		context.canvasSize.height = 1;
 		context.textTracks[0].elementIds.push("not-in-project");
 		expect(state.project.settings.canvasSize.height).toBe(1920);
@@ -94,6 +97,9 @@ describe("agent project context", () => {
 			expect(TOOL_DESCRIPTIONS[tool]).toContain("[startSeconds,endSeconds)");
 			expect(TOOL_DESCRIPTIONS[tool]).toContain("allowBannedFont:true");
 			expect(TOOL_DESCRIPTIONS[tool]).toContain("avoid:{x,y,w,h}");
+			expect(TOOL_DESCRIPTIONS[tool]).toContain('fontFamily:"Archivo"');
+			expect(TOOL_DESCRIPTIONS[tool]).toContain("Geometric sans fonts");
+			expect(TOOL_DESCRIPTIONS[tool]).not.toContain('fontFamily:"Futura"');
 		}
 	});
 });

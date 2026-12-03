@@ -118,7 +118,7 @@ export function fakeEditor({ tracks = sampleTracks(), otherSceneTracks }: { trac
 	Object.assign(editor, { command: new CommandManager(editor), scenes: new ScenesManager(editor), timeline: new TimelineManager(editor) });
 	const scenes = [scene({ id: "scene_1", sceneTracks: tracks }), ...(otherSceneTracks ? [scene({ id: "scene_2", sceneTracks: otherSceneTracks })] : [])];
 	editor.scenes.setScenes({ scenes, activeSceneId: "scene_1" });
-	const gateway = new EditGateway(editor);
+	const gateway = new EditGateway({ editor });
 	Object.assign(editor, { editing: gateway });
 	return { editor, command: editor.command, gateway, state };
 }
