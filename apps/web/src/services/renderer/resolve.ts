@@ -1,4 +1,4 @@
-import { loadFonts } from "@/fonts/google-fonts";
+import { loadFonts, textElementFonts } from "@/fonts/google-fonts";
 import { mediaTimeToSeconds, roundMediaTime } from "@/wasm";
 import { getElementLocalTime } from "@/animation";
 import { resolveEffectParamsAtTime } from "@/animation/effect-param-channel";
@@ -79,7 +79,7 @@ async function resolveNode({
 		node.resolved = resolveGraphicNode({ node, context });
 	} else if (node instanceof TextNode) {
 		if (typeof document !== "undefined" && typeof node.params.params.fontFamily === "string") {
-			await loadFonts({ families: [node.params.params.fontFamily] });
+			await loadFonts(textElementFonts({ fontFamily: node.params.params.fontFamily, fontStyle: node.params.params.fontStyle, runs: node.params.params.runs }));
 		}
 		node.resolved = resolveTextNode({ node, context });
 	} else if (node instanceof BlurBackgroundNode) {

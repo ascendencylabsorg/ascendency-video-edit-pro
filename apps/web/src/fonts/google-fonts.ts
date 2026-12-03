@@ -68,9 +68,12 @@ function preloadChunkImages({ atlas }: { atlas: FontAtlas }): void {
 export async function loadFullFont({
 	family: requestedFamily,
 	weights,
+	italic = false,
 }: {
 	family: string;
 	weights?: number[];
+	/** Also load the italic faces (e.g. an italic serif accent word inside a caption). */
+	italic?: boolean;
 }): Promise<void> {
 	// Archivo is the caption family (non-geometric; geometric sans are banned, 3 Dec 2026): load its heavy faces.
 	const family = webFontFamily({ family: requestedFamily });
@@ -79,18 +82,20 @@ export async function loadFullFont({
 	const supported = atlas?.fonts[family]?.s.filter((style) => /^\d+$/.test(style)).map(Number);
 	const requestedWeights = weights ?? (heavyCaptionFamily ? [400, 700, 800, 900]
 		: supported?.length ? supported : [400, 700]);
-	const key = `${family}:${requestedWeights.join(",")}`;
+	const key = `${family}:${requestedWeights.join(",")}${italic ? ":italic" : ""}`;
 	if (fullLoaded.has(key)) return;
 	const pending = loadingFonts.get(key);
 	if (pending) return pending;
-	const loading = fetchFontStyles({ family, weights: requestedWeights }).then(() => { fullLoaded.add(key); });
+	const loading = fetchFontStyles({ family, weights: requestedWeights, italic }).then(() => { fullLoaded.add(key); });
 	loadingFonts.set(key, loading);
 	try { await loading; } finally { loadingFonts.delete(key); }
 }
 
-async function fetchFontStyles({ family, weights }: { family: string; weights: number[] }): Promise<void> {
-
-	const url = `${GOOGLE_FONTS_CSS}?family=${encodeGoogleFontsFamily(family)}:wght@${weights.join(";")}&display=swap`;
+async function fetchFontStyles({ family, weights, italic = false }: { family: string; weights: number[]; italic?: boolean }): Promise<void> {
+	const axes = italic
+		? `ital,wght@${[...weights.map((weight) => `0,${weight}`), ...weights.map((weight) => `1,${weight}`)].join(";")}`
+		: `wght@${weights.join(";")}`;
+	const url = `${GOOGLE_FONTS_CSS}?family=${encodeGoogleFontsFamily(family)}:${axes}&display=swap`;
 	const link = document.createElement("link");
 	link.rel = "stylesheet";
 	link.href = url;
@@ -100,18 +105,40 @@ async function fetchFontStyles({ family, weights }: { family: string; weights: n
 		link.addEventListener("error", () => { link.remove(); reject(new Error(`Failed to load font: ${family}`)); }, { once: true });
 	});
 	await Promise.all(
-		weights.map(async (weight) => {
-			const faces = await document.fonts.load(`${weight} 16px "${family.replace(/"/g, '\\"')}"`);
-			if (!faces.length) throw new Error(`Font face unavailable: ${family} ${weight}`);
-		}),
+		weights.flatMap((weight) => (italic ? ["normal", "italic"] : ["normal"]).map(async (style) => {
+			// Upright faces keep the original request ("800 16px Family"); italic faces add the style keyword.
+			const prefix = style === "italic" ? "italic " : "";
+			const faces = await document.fonts.load(`${prefix}${weight} 16px "${family.replace(/"/g, '\\"')}"`);
+			if (!faces.length) throw new Error(`Font face unavailable: ${family} ${prefix}${weight}`);
+		})),
 	);
 }
 
 export async function loadFonts({
 	families,
+	italicFamilies = [],
 }: {
 	families: string[];
+	italicFamilies?: string[];
 }): Promise<void> {
-	const googleFonts = families.filter((family) => !SYSTEM_FONTS.has(family));
-	await Promise.all(googleFonts.map((family) => loadFullFont({ family })));
+	const italic = new Set(italicFamilies);
+	const googleFonts = [...new Set([...families, ...italicFamilies])].filter((family) => !SYSTEM_FONTS.has(family));
+	await Promise.all(googleFonts.map((family) => loadFullFont({ family, italic: italic.has(family) })));
+}
+
+/** Every font a text element draws with: its own family plus any family set on a run (accent words). */
+export function textElementFonts({ fontFamily, fontStyle, runs }: { fontFamily: unknown; fontStyle?: unknown; runs?: unknown }): { families: string[]; italicFamilies: string[] } {
+	const families = typeof fontFamily === "string" ? [fontFamily] : [];
+	const italicFamilies = typeof fontFamily === "string" && fontStyle === "italic" ? [fontFamily] : [];
+	if (typeof runs === "string" && runs) {
+		try {
+			for (const run of JSON.parse(runs) as Array<{ fontFamily?: unknown; fontStyle?: unknown }>) {
+				const family = typeof run.fontFamily === "string" ? run.fontFamily : typeof fontFamily === "string" ? fontFamily : undefined;
+				if (!family) continue;
+				if (run.fontStyle === "italic") italicFamilies.push(family);
+				else if (typeof run.fontFamily === "string") families.push(family);
+			}
+		} catch { /* malformed runs are rejected by parseTextRuns; nothing extra to load */ }
+	}
+	return { families: [...new Set(families)], italicFamilies: [...new Set(italicFamilies)] };
 }

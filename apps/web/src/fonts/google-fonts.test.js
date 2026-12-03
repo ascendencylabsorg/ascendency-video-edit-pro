@@ -49,3 +49,25 @@ test("a missing font face rejects and can be retried instead of caching fallback
 	}
 });
 
+
+test("italic faces are requested with the ital axis and loaded alongside the upright ones", async () => {
+	const original = globalThis.document;
+	const urls = [];
+	const faces = [];
+	globalThis.document = {
+		createElement: () => ({ addEventListener: (name, callback) => { if (name === "load") queueMicrotask(callback); } }),
+		head: { appendChild: (link) => urls.push(link.href) },
+		fonts: { load: async (font) => { faces.push(font); return [{}]; } },
+	};
+	clearFontAtlasCache();
+	try {
+		await loadFonts({ families: [], italicFamilies: ["Instrument Serif"] });
+		expect(urls.at(-1)).toContain("family=Instrument+Serif:ital,wght@0,");
+		expect(urls.at(-1)).toContain(";1,");
+		expect(faces.some((face) => face.startsWith("italic ") && face.includes("Instrument Serif"))).toBe(true);
+		expect(faces.some((face) => !face.startsWith("italic ") && face.includes("Instrument Serif"))).toBe(true);
+	} finally {
+		globalThis.document = original;
+		clearFontAtlasCache();
+	}
+});

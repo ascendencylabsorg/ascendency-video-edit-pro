@@ -66,12 +66,29 @@ export function stageAudioJoin({ tracks, time, seconds }: { tracks: SceneTracks;
 	const replace = <T extends TimelineTrack>({ track }: { track: T }): T => ({ ...track,
 		elements: track.elements.map((element) => replacements.get(element.id) ?? element),
 	}) as T;
+	const audio = tracks.audio.map((track) => replace({ track }));
+	if (!tails.length) return { main: replace({ track: tracks.main }), overlay: tracks.overlay.map((track) => replace({ track })), audio };
+	// Crossfade tails share one "Cut crossfades" track wherever they fit, instead of one new track per cut (a 24-cut
+	// edit used to add 22 one-clip tracks and bury the timeline). A new track is made only if every existing one overlaps.
+	const overlaps = ({ track }: { track: TimelineTrack }) => track.elements.some((element) => tails.some((tail) =>
+		tail.startTime < element.startTime + element.duration && element.startTime < tail.startTime + tail.duration));
+	const sharedIndex = audio.findIndex((track) => track.id.startsWith(CROSSFADE_TRACK_PREFIX) && !track.muted && !overlaps({ track }));
+	if (sharedIndex >= 0) {
+		const shared = audio[sharedIndex];
+		const merged = { ...shared, elements: [...shared.elements, ...tails].sort((a, b) => a.startTime - b.startTime) };
+		return {
+			main: replace({ track: tracks.main }), overlay: tracks.overlay.map((track) => replace({ track })),
+			audio: audio.map((track, index) => index === sharedIndex ? merged : track),
+		};
+	}
 	const trackIds = new Set(all.map((track) => track.id));
-	let tailTrackId = `audio_join_${time}`;
+	let tailTrackId = `${CROSSFADE_TRACK_PREFIX}${time}`;
 	let suffix = 1;
-	while (trackIds.has(tailTrackId)) tailTrackId = `audio_join_${time}_${suffix++}`;
+	while (trackIds.has(tailTrackId)) tailTrackId = `${CROSSFADE_TRACK_PREFIX}${time}_${suffix++}`;
 	return {
 		main: replace({ track: tracks.main }), overlay: tracks.overlay.map((track) => replace({ track })),
-		audio: [...tracks.audio.map((track) => replace({ track })), ...(tails.length ? [{ id: tailTrackId, type: "audio" as const, name: "Cut crossfades", muted: false, elements: tails }] : [])],
+		audio: [...audio, { id: tailTrackId, type: "audio" as const, name: "Cut crossfades", muted: false, elements: tails }],
 	};
 }
+
+const CROSSFADE_TRACK_PREFIX = "audio_join_";

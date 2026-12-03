@@ -191,7 +191,7 @@ function ExportPopover({
 										</SectionContent>
 									</Section>
 
-									<Section collapsible defaultOpen={false}>
+									<Section collapsible defaultOpen>
 										<SectionHeader>
 											<SectionTitle>Quality</SectionTitle>
 										</SectionHeader>
@@ -214,12 +214,12 @@ function ExportPopover({
 												</div>
 												<div className="flex items-center space-x-2">
 													<RadioGroupItem value="high" id="high" />
-													<Label htmlFor="high">High - Recommended</Label>
+													<Label htmlFor="high">High - Smaller file, still clean</Label>
 												</div>
 												<div className="flex items-center space-x-2">
 													<RadioGroupItem value="very_high" id="very_high" />
 													<Label htmlFor="very_high">
-														Very high - Largest file size
+														Very high - Best for posting (recommended)
 													</Label>
 												</div>
 											</RadioGroup>

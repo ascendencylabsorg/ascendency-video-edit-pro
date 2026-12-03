@@ -30,6 +30,19 @@ type ExportParams = {
 	audioBuffer?: AudioBuffer;
 };
 
+/**
+ * Video bitrate from the picture actually being encoded: bits per pixel per frame. The library's quality presets gave
+ * about 7 Mbps for a 1080x1920 reel on "high", which is under what the platforms recommend for upload (15 Mbps and up),
+ * so a finished edit was being softened by our own export (3 Dec 2026).
+ */
+const VIDEO_BITS_PER_PIXEL: Record<ExportQuality, number> = { low: 0.05, medium: 0.09, high: 0.15, very_high: 0.25 };
+
+export function exportVideoBitrate({ width, height, fps, quality }: {
+	width: number; height: number; fps: number; quality: ExportQuality;
+}): number {
+	return Math.round(width * height * fps * VIDEO_BITS_PER_PIXEL[quality]);
+}
+
 const qualityMap = {
 	low: QUALITY_LOW,
 	medium: QUALITY_MEDIUM,
@@ -46,6 +59,8 @@ export type SceneExporterEvents = {
 
 export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 	private renderer: CanvasRenderer;
+	private width: number;
+	private height: number;
 	private format: ExportFormat;
 	private quality: ExportQuality;
 	private shouldIncludeAudio: boolean;
@@ -69,6 +84,8 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 			fps,
 		});
 
+		this.width = width;
+		this.height = height;
 		this.format = format;
 		this.quality = quality;
 		this.shouldIncludeAudio = shouldIncludeAudio ?? false;
@@ -101,7 +118,7 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 
 		const videoSource = new CanvasSource(this.renderer.getOutputCanvas(), {
 			codec: this.format === "webm" ? "vp9" : "avc",
-			bitrate: qualityMap[this.quality],
+			bitrate: exportVideoBitrate({ width: this.width, height: this.height, fps: fpsFloat, quality: this.quality }),
 		});
 
 		output.addVideoTrack(videoSource, { frameRate: fpsFloat });

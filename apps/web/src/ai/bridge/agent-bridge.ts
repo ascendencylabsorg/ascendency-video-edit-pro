@@ -150,11 +150,15 @@ export class AgentBridge {
 		if (parsed.success) {
 			const families = parsed.data.operations.flatMap((operation) =>
 				operation.kind === "insert_text" || operation.kind === "insert_caption_line"
-					? [resolveTextStyle({ style: operation.style }).fontFamily]
+					? [resolveTextStyle({ style: operation.style }).fontFamily,
+						...(operation.kind === "insert_caption_line" ? operation.words.flatMap((word) => word.font?.family && !word.font.italic ? [word.font.family] : []) : [])]
 					: operation.kind === "set_params" && typeof operation.params.fontFamily === "string"
 						? [operation.params.fontFamily] : []);
+			// Italic accent words need their italic faces loaded too.
+			const italicFamilies = parsed.data.operations.flatMap((operation) => operation.kind === "insert_caption_line"
+				? operation.words.flatMap((word) => word.font?.italic ? [word.font.family ?? resolveTextStyle({ style: operation.style }).fontFamily] : []) : []);
 			const socket = this.socket;
-			await loadFonts({ families: [...new Set(families)] });
+			await loadFonts({ families: [...new Set(families)], italicFamilies: [...new Set(italicFamilies)] });
 			if (this.socket !== socket) throw new Error("Agent disconnected while loading caption fonts");
 		}
 		const socket = this.socket;
