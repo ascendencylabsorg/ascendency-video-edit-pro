@@ -8,7 +8,7 @@ import {
 	measureTextBlock,
 	setCanvasLetterSpacing,
 } from "./layout";
-import { wrapTextLines, sliceLineRuns, type TextRun } from "./runs";
+import { wrapTextLines, sliceLineRuns, type TextRun, type TextLine } from "./runs";
 import type { TextAppearance } from "./appearance";
 import { FONT_SIZE_SCALE_REFERENCE } from "./typography";
 
@@ -43,7 +43,8 @@ export interface ResolvedTextLayout {
 
 export interface MeasuredTextLayout extends ResolvedTextLayout {
 	lines: string[];
-	lineRuns?: Array<Array<TextRun & { x: number }>>;
+	lineRuns?: Array<Array<TextRun & { x: number; width: number }>>;
+	runPadding: { x: number; y: number };
 	lineMetrics: TextMetrics[];
 	block: TextBlockMeasurement;
 }
@@ -73,7 +74,8 @@ export function buildTextFontString({
 	fontStyle: TextFontStyle;
 	scaledFontSize: number;
 }): string {
-	return `${fontStyle} ${fontWeight} ${scaledFontSize}px ${quoteFontFamily({ fontFamily })}, sans-serif`;
+	const fallback = "";
+	return `${fontStyle} ${fontWeight} ${scaledFontSize}px ${quoteFontFamily({ fontFamily })}${fallback}, sans-serif`;
 }
 
 export function resolveTextLayout({
@@ -126,14 +128,26 @@ export function measureTextLayout({
 		ctx,
 		letterSpacingPx: resolvedLayout.letterSpacing,
 	});
-	const sourceLines = wrapTextLines({ content: text.content, maxWidth: (text.wrapWidth ?? 0) * resolvedLayout.scaledFontSize, ctx });
+	const reserveWidth = ({ line }: { line: TextLine }) => sliceLineRuns({ line, runs: text.runs ?? [] })
+		.reduce((extra, run) => extra + ctx.measureText(run.text).width * ((run.scaleReserve ?? 1) - 1), 0);
+	const sourceLines = wrapTextLines({ content: text.content, maxWidth: (text.wrapWidth ?? 0) * resolvedLayout.scaledFontSize, ctx,
+		measure: (line) => ctx.measureText(line.text).width + reserveWidth({ line }) });
 	const lines = sourceLines.map((line) => line.text);
-	const lineMetrics = lines.map((line) => ctx.measureText(line));
+	const lineMetrics = sourceLines.map((line) => {
+		const metrics = ctx.measureText(line.text);
+		const extra = reserveWidth({ line });
+		return extra ? withReservedWidth({ metrics, extra }) : metrics;
+	});
 	const lineRuns = text.runs?.length ? sourceLines.map((line) => {
 		let prefix = "";
+		let reserved = 0;
 		return sliceLineRuns({ line, runs: text.runs ?? [] }).map((run) => {
 			prefix += run.text;
-			return { ...run, x: ctx.measureText(prefix).width - ctx.measureText(run.text).width };
+			const width = ctx.measureText(run.text).width;
+			const extra = width * ((run.scaleReserve ?? 1) - 1);
+			const x = ctx.measureText(prefix).width - width + reserved + extra / 2;
+			reserved += extra;
+			return { ...run, x, width };
 		});
 	}) : undefined;
 	ctx.restore();
@@ -148,7 +162,29 @@ export function measureTextLayout({
 		lines,
 		lineMetrics,
 		lineRuns,
+		runPadding: (lineRuns ?? []).flat().reduce((padding, run) => ({
+			x: Math.max(padding.x, run.width * ((run.scale ?? 1) - 1) / 2 + (run.backgroundColor ? resolvedLayout.scaledFontSize * 0.12 : 0)),
+			y: Math.max(padding.y, resolvedLayout.scaledFontSize * (((run.scale ?? 1) - 1) / 2 + (run.backgroundColor ? 0.12 : 0))),
+		}), { x: 0, y: 0 }),
 		block,
+	};
+}
+
+/** TextMetrics properties are prototype getters in browsers, so spread alone loses them. */
+function withReservedWidth({ metrics, extra }: { metrics: TextMetrics; extra: number }): TextMetrics {
+	return {
+		width: metrics.width + extra,
+		actualBoundingBoxAscent: metrics.actualBoundingBoxAscent,
+		actualBoundingBoxDescent: metrics.actualBoundingBoxDescent,
+		actualBoundingBoxLeft: metrics.actualBoundingBoxLeft,
+		actualBoundingBoxRight: metrics.actualBoundingBoxRight + extra,
+		fontBoundingBoxAscent: metrics.fontBoundingBoxAscent,
+		fontBoundingBoxDescent: metrics.fontBoundingBoxDescent,
+		emHeightAscent: metrics.emHeightAscent,
+		emHeightDescent: metrics.emHeightDescent,
+		alphabeticBaseline: metrics.alphabeticBaseline,
+		hangingBaseline: metrics.hangingBaseline,
+		ideographicBaseline: metrics.ideographicBaseline,
 	};
 }
 
@@ -214,6 +250,7 @@ export function drawMeasuredTextLayout({
 		}
 	}
 
+	drawRunBackgrounds({ ctx, layout });
 	if (appearance?.shadow.enabled) {
 		ctx.shadowColor = appearance.shadow.color;
 		ctx.shadowBlur = appearance.shadow.blur * layout.scaledFontSize;
@@ -227,26 +264,13 @@ export function drawMeasuredTextLayout({
 		ctx.shadowColor = "transparent";
 	} else if (appearance?.shadow.enabled && layout.lineRuns) {
 		for (let index = 0; index < layout.lines.length; index++) {
-			ctx.fillText(layout.lines[index], 0, index * layout.lineHeightPx - layout.block.visualCenterOffset);
+			paintTextLine({ ctx, layout, index, mode: "fill", textColor });
 		}
 		ctx.shadowColor = "transparent";
 	}
 	for (let index = 0; index < layout.lines.length; index++) {
 		const lineY = index * layout.lineHeightPx - layout.block.visualCenterOffset;
-		const runs = layout.lineRuns?.[index];
-		if (runs?.length) {
-			const width = layout.lineMetrics[index].width;
-			const left = layout.textAlign === "center" ? -width / 2 : layout.textAlign === "right" ? -width : 0;
-			ctx.textAlign = "left";
-			for (const run of runs) {
-				ctx.fillStyle = run.color ?? textColor;
-				ctx.fillText(run.text, left + run.x, lineY);
-			}
-			ctx.textAlign = layout.textAlign;
-			ctx.fillStyle = textColor;
-		} else {
-			ctx.fillText(layout.lines[index], 0, lineY);
-		}
+		paintTextLine({ ctx, layout, index, mode: "fill", textColor });
 		drawTextDecoration({
 			ctx,
 			textDecoration: layout.textDecoration,
@@ -283,7 +307,64 @@ export function strokeMeasuredTextLayout({
 	setCanvasLetterSpacing({ ctx, letterSpacingPx: layout.letterSpacing });
 
 	for (let index = 0; index < layout.lines.length; index++) {
-		const lineY = index * layout.lineHeightPx - layout.block.visualCenterOffset;
-		ctx.strokeText(layout.lines[index], 0, lineY);
+		paintTextLine({ ctx, layout, index, mode: "stroke" });
 	}
+}
+
+function lineLeft({ layout, index }: { layout: MeasuredTextLayout; index: number }): number {
+	const width = layout.lineMetrics[index].width;
+	return layout.textAlign === "center" ? -width / 2 : layout.textAlign === "right" ? -width : 0;
+}
+
+/** Scale about each word's center, preserving the phrase's measured advances. */
+function paintTextLine({ ctx, layout, index, mode, textColor }: {
+	ctx: TextCanvasContext; layout: MeasuredTextLayout; index: number;
+	mode: "fill" | "stroke"; textColor?: string;
+}): void {
+	const y = index * layout.lineHeightPx - layout.block.visualCenterOffset;
+	const runs = layout.lineRuns?.[index];
+	if (!runs?.length) {
+		if (mode === "fill") ctx.fillText(layout.lines[index], 0, y);
+		else ctx.strokeText(layout.lines[index], 0, y);
+		return;
+	}
+	ctx.save();
+	ctx.textAlign = "left";
+	for (const run of runs) {
+		const x = lineLeft({ layout, index }) + run.x;
+		const scale = run.scale ?? 1;
+		ctx.save();
+		if (scale !== 1) {
+			ctx.translate(x + run.width / 2, y);
+			ctx.scale(scale, scale);
+			ctx.translate(-(x + run.width / 2), -y);
+		}
+		if (mode === "fill") {
+			ctx.fillStyle = run.color ?? textColor ?? ctx.fillStyle;
+			ctx.fillText(run.text, x, y);
+		} else ctx.strokeText(run.text, x, y);
+		ctx.restore();
+	}
+	ctx.restore();
+}
+
+function drawRunBackgrounds({ ctx, layout }: { ctx: TextCanvasContext; layout: MeasuredTextLayout }): void {
+	ctx.save();
+	ctx.shadowColor = "transparent";
+	for (const [index, runs] of (layout.lineRuns ?? []).entries()) {
+		for (const run of runs) {
+			if (!run.backgroundColor) continue;
+			const padding = layout.scaledFontSize * 0.12;
+			const scale = run.scale ?? 1;
+			const width = run.width * scale + padding * 2;
+			const height = layout.scaledFontSize * scale + padding * 2;
+			const x = lineLeft({ layout, index }) + run.x + run.width / 2 - width / 2;
+			const y = index * layout.lineHeightPx - layout.block.visualCenterOffset - height / 2;
+			ctx.fillStyle = run.backgroundColor;
+			ctx.beginPath();
+			ctx.roundRect(x, y, width, height, layout.scaledFontSize * 0.15);
+			ctx.fill();
+		}
+	}
+	ctx.restore();
 }

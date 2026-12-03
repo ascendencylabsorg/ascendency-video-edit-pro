@@ -1,6 +1,8 @@
 import { z } from "@/utils/zod";
 import { canonicalJson, fingerprint } from "./revision";
 import { insertTextSchema } from "./text-operation";
+import { insertCaptionLineSchema } from "./caption-operation";
+import { isBannedFont, BANNED_FONT_MESSAGE } from "./text-presets";
 
 /**
  * The shared editing vocabulary. People and agents change a project only through these typed, serialisable
@@ -38,10 +40,12 @@ export const removeLookSchema = z.object({ kind: z.literal("remove_look"), targe
 export const setParamsSchema = z
 	.object({
 		kind: z.literal("set_params"),
+		allowBannedFont: z.boolean().optional(),
 		target: elementRefSchema,
 		params: z.record(z.string().min(1).max(100), paramValueSchema).refine((params) => Object.keys(params).length <= 50, "At most 50 parameters"),
 	})
-	.strict();
+	.strict().refine((operation) => operation.allowBannedFont || !isBannedFont({ fontFamily: operation.params.fontFamily }),
+		BANNED_FONT_MESSAGE);
 
 const seconds = z.number().finite().min(0).max(86_400);
 export const cutRangeSchema = z.object({
@@ -69,7 +73,7 @@ export const punchInSchema = z.object({
 }).strict().refine((punch) => punch.startSeconds + punch.durationSeconds <= 86_400, "The span must end within 24 hours");
 
 export const editOperationSchema = z.discriminatedUnion("kind", [
-	applyLookSchema, removeLookSchema, setParamsSchema, cutRangeSchema, moveRangeSchema, insertTextSchema, punchInSchema,
+	applyLookSchema, removeLookSchema, setParamsSchema, cutRangeSchema, moveRangeSchema, insertTextSchema, insertCaptionLineSchema, punchInSchema,
 ]);
 export type EditOperation = z.infer<typeof editOperationSchema>;
 

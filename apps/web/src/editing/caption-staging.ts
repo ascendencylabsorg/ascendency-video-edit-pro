@@ -1,0 +1,77 @@
+import type { TextRun } from "@/text/runs";
+import type { SceneTracks, TextElement } from "@/timeline/types";
+import { mediaTime, mediaTimeFromSeconds } from "@/wasm";
+import type { InsertCaptionLineOperation } from "./caption-operation";
+import { sliceAnimations } from "./cut-animations";
+import { positionCaptionStates } from "./caption-position";
+import { CAPTION_ACCENT, resolveTextStyle, TEXT_PRESETS } from "./text-presets";
+import { stageInsertText } from "./text-staging";
+import { StagingError } from "./stage";
+
+/** Runs/appearance are not keyframable: consecutive full-phrase elements encode half-open word states. */
+export function stageInsertCaptionLine({ tracks, operation, index, canvas, trackId }: {
+	tracks: SceneTracks;
+	operation: InsertCaptionLineOperation;
+	index: number;
+	canvas: { width: number; height: number };
+	trackId: string;
+}): SceneTracks {
+	const style = resolveTextStyle({ style: operation.style });
+	const highlight = operation.highlight ?? {
+		color: CAPTION_ACCENT,
+		mode: "preset" in operation.style ? TEXT_PRESETS[operation.style.preset].highlightMode : "fill",
+	};
+	const words = operation.words.map((word) => ({
+		...word, text: style.uppercase ? word.text.toUpperCase() : word.text,
+		start: mediaTimeFromSeconds({ seconds: word.startSeconds }), end: mediaTimeFromSeconds({ seconds: word.endSeconds }),
+	}));
+	const start = words[0].start;
+	const end = words.at(-1)!.end;
+	const boundaries = [...new Set(words.flatMap((word) => [word.start, word.end]))].sort((a, b) => a - b);
+	const staged = stageInsertText({
+		tracks, index, canvas, trackId,
+		operation: {
+			kind: "insert_text", content: words.map((word) => word.text).join(" "),
+			startSeconds: operation.words[0].startSeconds,
+			durationSeconds: operation.words.at(-1)!.endSeconds - operation.words[0].startSeconds,
+			style: { ...style, position: operation.position ?? style.position },
+			animation: operation.animation, track: operation.track, allowBannedFont: operation.allowBannedFont,
+		},
+	});
+	const destination = operation.track && operation.track !== "new" ? operation.track : trackId;
+	const track = staged.overlay.find((candidate) => candidate.id === destination && candidate.type === "text")!;
+	const base = track.elements.at(-1)!;
+	if (base.type !== "text") throw new StagingError({ operationIndex: index, message: "Caption staging requires a text element" });
+	const used = new Set([tracks.main, ...tracks.overlay, ...tracks.audio].flatMap((item) => item.elements.map((element) => element.id)));
+	const elements = boundaries.slice(0, -1).map((time, stateIndex): TextElement => {
+		let id = `${base.id}_word_${stateIndex}`;
+		while (used.has(id)) id += "_";
+		used.add(id);
+		const runs = words.flatMap((word, wordIndex): TextRun[] => {
+			const active = time >= word.start && time < word.end;
+			const color = word.emphasis ?? (active && highlight.mode === "fill" ? highlight.color : undefined);
+			const run: TextRun = {
+				text: word.text, ...(color ? { color } : {}),
+				...(active && highlight.mode === "box" ? { backgroundColor: highlight.color } : {}),
+				...(active && highlight.mode === "scale" ? { scale: 1.15 } : {}),
+				...(highlight.mode === "scale" ? { scaleReserve: 1.15 } : {}),
+			};
+			return wordIndex ? [{ text: " " }, run] : [run];
+		});
+		return {
+			...base, id, startTime: time, duration: mediaTime({ ticks: boundaries[stateIndex + 1] - time }),
+			params: { ...base.params, runs: JSON.stringify(runs) },
+			animations: sliceAnimations({
+				animations: base.animations, start: mediaTime({ ticks: time - start }),
+				end: mediaTime({ ticks: boundaries[stateIndex + 1] - start }),
+				duration: mediaTime({ ticks: end - start }), identity: id,
+			}),
+		};
+	});
+	const positioned = positionCaptionStates({ elements, operation, canvas, index });
+	return {
+		...staged,
+		overlay: staged.overlay.map((candidate) => candidate.id === destination && candidate.type === "text"
+			? { ...candidate, elements: [...candidate.elements.slice(0, -1), ...positioned] } : candidate),
+	};
+}

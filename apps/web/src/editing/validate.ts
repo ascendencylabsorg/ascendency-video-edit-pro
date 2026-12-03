@@ -69,7 +69,7 @@ export function validateOperations({
 			}
 			return;
 		}
-		if (operation.kind === "insert_text") {
+		if (operation.kind === "insert_text" || operation.kind === "insert_caption_line") {
 			if (operation.track && operation.track !== "new" && !tracks.overlay.some((track) => track.id === operation.track && track.type === "text")) {
 				issues.push({ code: "unknown_target", message: "Insert text requires an existing text track or 'new'", operationIndex });
 			}

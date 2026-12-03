@@ -3,6 +3,10 @@ import { buildProjectContext } from "@/ai/context";
 import { fakeEditor, sampleTracks, title } from "@/editing/__tests__/fixtures";
 import type { SceneTracks } from "@/timeline/types";
 import { mediaTimeFromSeconds } from "@/wasm";
+import { describeOperation } from "@/editing/gateway";
+import { editOperationSchema } from "@/editing/operations";
+import { validateOperations } from "@/editing/validate";
+import { TOOL_DESCRIPTIONS } from "@/ai/bridge/protocol";
 
 describe("agent project context", () => {
 	test("exposes real canvas dimensions, all-track duration, timings and empty text tracks", () => {
@@ -47,7 +51,7 @@ describe("agent project context", () => {
 		]);
 		expect(context.elements.find((element) => element.elementId === "outro")).toMatchObject({ startSeconds: 13, durationSeconds: 2, trackId: "late-text" });
 		expect(context.elements.find((element) => element.elementId === "music")).toMatchObject({ startSeconds: 0.25, durationSeconds: 20, type: "audio" });
-		expect(context.operations).toEqual(["apply_look", "remove_look", "set_params", "cut_range", "move_range", "insert_text", "punch_in"]);
+		expect(context.operations).toEqual(["apply_look", "remove_look", "set_params", "cut_range", "move_range", "insert_text", "insert_caption_line", "punch_in"]);
 		context.canvasSize.height = 1;
 		context.textTracks[0].elementIds.push("not-in-project");
 		expect(state.project.settings.canvasSize.height).toBe(1920);
@@ -68,5 +72,28 @@ describe("agent project context", () => {
 		expect(context.canvasSize).toEqual({ width: 1920, height: 1080 });
 		expect(context.textTracks).toEqual([{ id: "captions", name: "Captions", hidden: false, elementIds: [] }]);
 		expect(context.elements).toEqual([]);
+	});
+
+	test("timed captions expose an editorial change line and validate the destination", () => {
+		const operation = editOperationSchema.parse({
+			kind: "insert_caption_line",
+			words: [{ text: "KEEP", startSeconds: 1, endSeconds: 1.5 }, { text: "GOING", startSeconds: 1.5, endSeconds: 2 }],
+			style: { preset: "karaoke_box" },
+			track: "text",
+		});
+		expect(describeOperation({ operation, element: undefined }))
+			.toBe("Word-by-word caption 'KEEP GOING' from 1.00–2.00 s (box highlight)");
+		expect(validateOperations({ tracks: sampleTracks(), operations: [operation] })).toEqual([]);
+		const invalid = editOperationSchema.parse({ ...operation, track: "missing" });
+		expect(validateOperations({ tracks: sampleTracks(), operations: [invalid] })[0].code).toBe("unknown_target");
+	});
+
+	test("agent tools explain timed caption boundaries, font override and face avoidance", () => {
+		for (const tool of ["validate_edit_plan", "propose_edit_plan"] as const) {
+			expect(TOOL_DESCRIPTIONS[tool]).toContain("insert_caption_line");
+			expect(TOOL_DESCRIPTIONS[tool]).toContain("[startSeconds,endSeconds)");
+			expect(TOOL_DESCRIPTIONS[tool]).toContain("allowBannedFont:true");
+			expect(TOOL_DESCRIPTIONS[tool]).toContain("avoid:{x,y,w,h}");
+		}
 	});
 });

@@ -1,0 +1,50 @@
+import { z } from "@/utils/zod";
+import { textStyleSchema } from "./text-operation";
+import { isBannedFont, BANNED_FONT_MESSAGE } from "./text-presets";
+import { mediaTimeFromSeconds } from "@/wasm";
+
+const fraction = z.number().finite().min(0).max(1);
+const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const seconds = z.number().finite().min(0).max(86_400);
+
+export const insertCaptionLineSchema = z.object({
+	kind: z.literal("insert_caption_line"),
+	words: z.array(z.object({
+		text: z.string().trim().min(1).max(100).regex(/^\S+$/, "Each entry must contain one word"),
+		startSeconds: seconds, endSeconds: seconds, emphasis: color.optional(),
+	}).strict()).min(1).max(100),
+	style: textStyleSchema,
+	highlight: z.object({ color, mode: z.enum(["fill", "box", "scale"]) }).strict().optional(),
+	position: z.object({ x: fraction, y: fraction }).strict().optional(),
+	avoid: z.object({ x: fraction, y: fraction, w: fraction.positive(), h: fraction.positive() }).strict().optional(),
+	animation: z.enum(["none", "pop", "fade", "slide_up"]).optional(),
+	track: z.string().min(1).max(200).optional(),
+	allowBannedFont: z.boolean().optional(),
+}).strict().superRefine((operation, context) => {
+	const issue = ({ path, message }: { path: (string | number)[]; message: string }) => context.addIssue({ code: "custom", path, message });
+	if (!operation.allowBannedFont && isBannedFont({ fontFamily: operation.style.fontFamily })) {
+		issue({ path: ["style", "fontFamily"], message: BANNED_FONT_MESSAGE });
+	}
+	for (const [index, word] of operation.words.entries()) {
+		if (mediaTimeFromSeconds({ seconds: word.endSeconds }) <= mediaTimeFromSeconds({ seconds: word.startSeconds })) {
+			issue({ path: ["words", index], message: "Word end must follow start by at least one timeline tick" });
+		}
+		if (index > 0 && word.startSeconds < operation.words[index - 1].endSeconds) {
+			issue({ path: ["words", index], message: "Words must be chronological and non-overlapping" });
+		}
+	}
+	if (operation.words.length && operation.words.at(-1)!.endSeconds - operation.words[0].startSeconds > 3600) {
+		issue({ path: ["words"], message: "Caption span must not exceed 3600 seconds" });
+	}
+	if (operation.words.map((word) => word.text).join(" ").length > 1000) {
+		issue({ path: ["words"], message: "Caption content must not exceed 1000 characters" });
+	}
+	if ("preset" in operation.style && operation.style.preset === "hook_title" && (operation.words.length < 2 || operation.words.length > 5)) {
+		issue({ path: ["words"], message: "hook_title requires 2–5 words" });
+	}
+	if (operation.avoid && (operation.avoid.x + operation.avoid.w > 1 || operation.avoid.y + operation.avoid.h > 1)) {
+		issue({ path: ["avoid"], message: "Face rectangle must fit inside the canvas" });
+	}
+});
+
+export type InsertCaptionLineOperation = z.infer<typeof insertCaptionLineSchema>;

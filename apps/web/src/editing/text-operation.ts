@@ -1,5 +1,6 @@
 import { normalizeEmphasisWord } from "@/text/runs";
 import { z } from "@/utils/zod";
+import { isBannedFont, TEXT_PRESET_NAMES, BANNED_FONT_MESSAGE } from "./text-presets";
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a six-digit hex colour");
 const fraction = z.number().finite().min(0).max(1);
@@ -15,7 +16,7 @@ const emphasisSchema = z.object({
 }).strict();
 
 export const textStyleSchema = z.union([
-	z.object({ preset: z.enum(["captions_bold", "hook_title"]) }).strict(),
+	z.object({ preset: z.enum(TEXT_PRESET_NAMES), fontFamily: z.string().trim().min(1).max(100).optional() }).strict(),
 	z.object({
 		fontFamily: z.string().trim().min(1).max(100).optional(),
 		// Editor units: rendered pixels = fontSize * canvasHeight / 90.
@@ -36,6 +37,7 @@ export const insertTextSchema = z.object({
 	durationSeconds: z.number().finite().min(0.01).max(3_600),
 	content: z.string().trim().min(1).max(1_000),
 	style: textStyleSchema,
+	allowBannedFont: z.boolean().optional(),
 	animation: z.enum(["none", "pop", "fade", "slide_up"]).optional(),
 	track: z.string().min(1).max(200).optional(),
 	// The legacy single-word object remains readable for existing agent plans.
@@ -44,6 +46,9 @@ export const insertTextSchema = z.object({
 	shadow: shadowSchema.optional(),
 	background: z.object({ enabled: z.boolean(), color: color.optional(), opacity: fraction.optional() }).strict().optional(),
 }).strict().superRefine((operation, context) => {
+	if (!operation.allowBannedFont && isBannedFont({ fontFamily: operation.style.fontFamily })) {
+		context.addIssue({ code: "custom", path: ["style", "fontFamily"], message: BANNED_FONT_MESSAGE });
+	}
 	if (operation.startSeconds + operation.durationSeconds > 86_400) {
 		context.addIssue({ code: "custom", path: ["durationSeconds"], message: "Text must end within 86400 seconds" });
 	}

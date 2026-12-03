@@ -4,6 +4,9 @@ import type { TextCanvasContext } from "./layout";
 export const textRunsSchema = z.array(z.object({
 	text: z.string().min(1).max(10_000),
 	color: z.string().regex(/^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/).optional(),
+	backgroundColor: z.string().regex(/^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/).optional(),
+	scale: z.number().finite().min(1).max(1.5).optional(),
+	scaleReserve: z.number().finite().min(1).max(1.5).optional(),
 }).strict()).max(1_000);
 
 export type TextRun = z.infer<typeof textRunsSchema>[number];
@@ -44,10 +47,11 @@ export interface TextLine {
 }
 
 /** Preserve source offsets, including explicit newlines and discarded wrap spaces. */
-export function wrapTextLines({ content, maxWidth, ctx }: {
+export function wrapTextLines({ content, maxWidth, ctx, measure }: {
 	content: string;
 	maxWidth: number;
 	ctx: TextCanvasContext;
+	measure?: (line: TextLine) => number;
 }): TextLine[] {
 	const lines: TextLine[] = [];
 	let paragraphStart = 0;
@@ -56,7 +60,8 @@ export function wrapTextLines({ content, maxWidth, ctx }: {
 		let end = 0;
 		for (const token of paragraph.match(/\s+|\S+/gu) ?? []) {
 			if (maxWidth > 0 && token.trim() && end > start &&
-				ctx.measureText(paragraph.slice(start, end + token.length)).width > maxWidth) {
+				(measure?.({ text: paragraph.slice(start, end + token.length), start: paragraphStart + start }) ??
+					ctx.measureText(paragraph.slice(start, end + token.length)).width) > maxWidth) {
 				lines.push({ text: paragraph.slice(start, end).trimEnd(), start: paragraphStart + start });
 				start = end;
 			}

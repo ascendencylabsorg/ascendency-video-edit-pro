@@ -8,6 +8,17 @@ const FONT_CHUNK_PATH_PREFIX = "/fonts/font-chunk-";
 const fullLoaded = new Set<string>();
 const loadingFonts = new Map<string, Promise<void>>();
 
+function webFontFamily({ family }: { family: string }): string {
+	return family;
+}
+
+/** Synchronous geometry must never be measured against a temporary fallback face. */
+export function isFontReady({ family, weight }: { family: string; weight: number }): boolean {
+	if (SYSTEM_FONTS.has(family)) return true;
+	const prefix = `${webFontFamily({ family })}:`;
+	return [...fullLoaded].some((key) => key.startsWith(prefix) && key.slice(prefix.length).split(",").map(Number).includes(weight));
+}
+
 let cachedAtlas: FontAtlas | null = null;
 let atlasFetchPromise: Promise<FontAtlas | null> | null = null;
 
@@ -55,15 +66,18 @@ function preloadChunkImages({ atlas }: { atlas: FontAtlas }): void {
 }
 
 export async function loadFullFont({
-	family,
+	family: requestedFamily,
 	weights,
 }: {
 	family: string;
 	weights?: number[];
 }): Promise<void> {
-	const atlas = cachedAtlas ?? (family === "Montserrat" || weights ? null : await loadFontAtlas());
+	// Archivo is the caption family (non-geometric; geometric sans are banned, 3 Dec 2026): load its heavy faces.
+	const family = webFontFamily({ family: requestedFamily });
+	const heavyCaptionFamily = family === "Archivo";
+	const atlas = cachedAtlas ?? (heavyCaptionFamily || weights ? null : await loadFontAtlas());
 	const supported = atlas?.fonts[family]?.s.filter((style) => /^\d+$/.test(style)).map(Number);
-	const requestedWeights = weights ?? (family === "Montserrat" ? [400, 700, 800, 900]
+	const requestedWeights = weights ?? (heavyCaptionFamily ? [400, 700, 800, 900]
 		: supported?.length ? supported : [400, 700]);
 	const key = `${family}:${requestedWeights.join(",")}`;
 	if (fullLoaded.has(key)) return;

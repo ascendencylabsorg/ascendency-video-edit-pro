@@ -8,6 +8,7 @@ import { revisionOf } from "./revision";
 import { findElement, StagingError, stagePlan } from "./stage";
 import { EditTransactionCommand } from "./transaction";
 import { validateOperations, validateProtection, type ValidationIssue } from "./validate";
+import { TEXT_PRESETS } from "./text-presets";
 
 export type Actor = { kind: "human" | "agent"; id: string };
 
@@ -42,6 +43,10 @@ export function describeOperation({ operation, element }: { operation: EditOpera
 	if (operation.kind === "move_range") return `Moved ${operation.startSeconds.toFixed(2)}–${operation.endSeconds.toFixed(2)} s ${operation.toSeconds === 0 ? "to the start" : `to ${operation.toSeconds.toFixed(2)} s (original timeline)`}`;
 	if (operation.kind === "cut_range") return `Cut ${operation.startSeconds.toFixed(2)}–${operation.endSeconds.toFixed(2)} s (${(operation.endSeconds - operation.startSeconds).toFixed(2)} s)`;
 	if (operation.kind === "insert_text") return `Caption '${operation.content}' at ${operation.startSeconds.toFixed(1)} s`;
+	if (operation.kind === "insert_caption_line") {
+		const mode = operation.highlight?.mode ?? ("preset" in operation.style ? TEXT_PRESETS[operation.style.preset].highlightMode : "fill");
+		return `Word-by-word caption '${operation.words.map((word) => word.text).join(" ")}' from ${operation.words[0].startSeconds.toFixed(2)}–${operation.words.at(-1)!.endSeconds.toFixed(2)} s (${mode} highlight)`;
+	}
 	if (operation.kind === "punch_in") return `Punch-in ${operation.scale.toFixed(2)}× at ${operation.startSeconds.toFixed(1)} s`;
 	const name = element ? `"${element.name}"` : operation.target.elementId;
 	if (operation.kind === "apply_look") {

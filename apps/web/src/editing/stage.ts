@@ -5,6 +5,7 @@ import type { SceneTracks, TimelineElement, TimelineTrack } from "@/timeline/typ
 import type { EditOperation, LookParameters } from "./operations";
 import { lookKey } from "@/colour/looks";
 import { cutSpans, stageCut } from "./cut-staging";
+import { stageInsertCaptionLine } from "./caption-staging";
 import { stageInsertText } from "./text-staging";
 import { hasLinkedScale, stagePunch } from "./punch-staging";
 import { stageMovesAndCuts } from "./move-staging";
@@ -121,7 +122,7 @@ function withoutLook({ element }: { element: TimelineElement }): TimelineElement
 }
 
 function applyOne({ tracks, operation, index }: { tracks: SceneTracks; operation: EditOperation; index: number }): SceneTracks {
-	if (operation.kind === "cut_range" || operation.kind === "move_range" || operation.kind === "insert_text") return tracks;
+	if (operation.kind === "cut_range" || operation.kind === "move_range" || operation.kind === "insert_text" || operation.kind === "insert_caption_line") return tracks;
 	const located = findElement({ tracks, ...operation.target });
 	if (!located) {
 		throw new StagingError({ message: `No element ${operation.target.elementId} on track ${operation.target.trackId}`, operationIndex: index });
@@ -162,7 +163,9 @@ export function stagePlan({
 	const withEdits = operations.reduce((current, operation, index) =>
 		operation.kind === "insert_text"
 			? stageInsertText({ tracks: current, operation, index, canvas, trackId })
-			: applyOne({ tracks: current, operation, index }),
+			: operation.kind === "insert_caption_line"
+				? stageInsertCaptionLine({ tracks: current, operation, index, canvas, trackId })
+				: applyOne({ tracks: current, operation, index }),
 	tracks);
 	if (operations.some((operation) => operation.kind === "move_range")) {
 		return stageMovesAndCuts({ tracks: withEdits, operations });

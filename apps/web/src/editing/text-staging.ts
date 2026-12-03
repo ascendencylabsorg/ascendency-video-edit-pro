@@ -1,3 +1,4 @@
+import { resolveTextStyle } from "./text-presets";
 import { buildEmphasisRuns } from "@/text/runs";
 import type { ElementAnimations, ScalarChannel } from "@/animation/types";
 import { buildDefaultParamValues, getBuiltInElementParams } from "@/params/registry";
@@ -7,29 +8,6 @@ import { StagingError } from "./stage";
 import type { InsertTextOperation } from "./text-operation";
 
 type CanvasSize = { width: number; height: number };
-type ExplicitStyle = Exclude<InsertTextOperation["style"], { preset: string }>;
-
-/** Presets share the same real renderer parameters as manually styled text. */
-function resolveStyle({ style }: { style: InsertTextOperation["style"] }): Required<ExplicitStyle> {
-	const defaults: Required<ExplicitStyle> = {
-		fontFamily: "Montserrat",
-		fontSize: 4.5,
-		fontWeight: "900",
-		color: "#ffffff",
-		uppercase: true,
-		alignment: "center",
-		backgroundColor: "#000000",
-		backgroundOpacity: 0,
-		position: { x: 0.5, y: 0.7 },
-	};
-	if ("preset" in style) {
-		return style.preset === "hook_title"
-			? { ...defaults, fontSize: 6, position: { x: 0.5, y: 0.28 } }
-			: defaults;
-	}
-	return { ...defaults, ...style };
-}
-
 /** Pop settles in under three frames at 30 fps: quick enough to read as a snap, not a fade. */
 const POP_SECONDS = 0.08;
 const ENTRANCE_SECONDS = 0.12;
@@ -109,7 +87,7 @@ function buildText({
 	operation: InsertTextOperation;
 	canvas: CanvasSize;
 }): TextElement {
-	const style = resolveStyle({ style: operation.style });
+	const style = resolveTextStyle({ style: operation.style });
 	const mainContent = layoutContent({ operation });
 	const content = style.uppercase ? mainContent.toUpperCase() : mainContent;
 	const emphasis = operation.emphasis ? (Array.isArray(operation.emphasis) ? operation.emphasis : [operation.emphasis]) : [];

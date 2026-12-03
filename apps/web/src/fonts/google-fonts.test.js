@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { clearFontAtlasCache, loadFullFont } from "./google-fonts";
+import { clearFontAtlasCache, isFontReady, loadFonts, loadFullFont } from "./google-fonts";
 
-test("Montserrat loads real heavy faces, caches by weights, and coalesces concurrent requests", async () => {
+test("Archivo loads real heavy faces, caches by weights, and coalesces concurrent requests", async () => {
 	const original = globalThis.document;
 	const urls = [];
 	const faces = [];
@@ -12,13 +12,15 @@ test("Montserrat loads real heavy faces, caches by weights, and coalesces concur
 	};
 	clearFontAtlasCache();
 	try {
-		await loadFullFont({ family: "Montserrat", weights: [400] });
-		await Promise.all([loadFullFont({ family: "Montserrat" }), loadFullFont({ family: "Montserrat" })]);
+		await loadFullFont({ family: "Archivo", weights: [400] });
+		expect(isFontReady({ family: "Archivo", weight: 400 })).toBe(true);
+		expect(isFontReady({ family: "Archivo", weight: 900 })).toBe(false);
+		await Promise.all([loadFullFont({ family: "Archivo" }), loadFullFont({ family: "Archivo" })]);
 		expect(urls).toHaveLength(2);
-		expect(urls[1]).toBe("https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;800;900&display=swap");
-		expect(faces).toContain('800 16px "Montserrat"');
-		expect(faces).toContain('900 16px "Montserrat"');
-		await loadFullFont({ family: "Montserrat" });
+		expect(urls[1]).toBe("https://fonts.googleapis.com/css2?family=Archivo:wght@400;700;800;900&display=swap");
+		expect(faces).toContain('800 16px "Archivo"');
+		expect(faces).toContain('900 16px "Archivo"');
+		await loadFullFont({ family: "Archivo" });
 		expect(urls).toHaveLength(2);
 	} finally {
 		globalThis.document = original;
@@ -37,12 +39,13 @@ test("a missing font face rejects and can be retried instead of caching fallback
 	};
 	clearFontAtlasCache();
 	try {
-		await expect(loadFullFont({ family: "Montserrat" })).rejects.toThrow("Font face unavailable");
+		await expect(loadFullFont({ family: "Archivo" })).rejects.toThrow("Font face unavailable");
 		available = true;
-		await loadFullFont({ family: "Montserrat" });
+		await loadFullFont({ family: "Archivo" });
 		expect(requests).toBe(2);
 	} finally {
 		globalThis.document = original;
 		clearFontAtlasCache();
 	}
 });
+
