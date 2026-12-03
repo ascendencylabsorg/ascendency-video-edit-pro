@@ -4,8 +4,9 @@ import { cutSpans, fragment, type CutSpan } from "./cut-staging";
 import type { EditOperation } from "./operations";
 import { fingerprint } from "./revision";
 import { StagingError } from "./stage";
+import { stageAudioJoin } from "./audio-joins";
 
-interface MappedSpan extends CutSpan { destination: MediaTime }
+interface MappedSpan extends CutSpan { destination: MediaTime; joinFadeSeconds?: number }
 
 /**
  * Keep original coordinates on each piece while permuting playback order. Insert before the original destination
@@ -39,12 +40,21 @@ function timelineMap({ operations, duration }: { operations: readonly EditOperat
 		const index = anchor < 0 ? kept.length : anchor;
 		spans = [...kept.slice(0, index), ...moved, ...kept.slice(index)];
 	}
-	const surviving = spans.filter((span) => !cuts.some((cut) => span.start >= cut.start && span.end <= cut.end));
+	const surviving: Array<CutSpan & { joinFadeSeconds?: number }> = [];
+	let removedFade: number | undefined;
+	for (const span of spans) {
+		const cut = cuts.find((candidate) => span.start >= candidate.start && span.end <= candidate.end);
+		if (cut) removedFade = Math.max(removedFade ?? 0, cut.audioCrossfadeSeconds ?? 0.03);
+		else {
+			surviving.push({ ...span, ...(surviving.length && removedFade !== undefined ? { joinFadeSeconds: removedFade } : {}) });
+			removedFade = undefined;
+		}
+	}
 	// Cancelled/no-op moves must not split unchanged elements or rewrite their animation keys.
-	const joined: CutSpan[] = [];
+	const joined: typeof surviving = [];
 	for (const span of surviving) {
 		const previous = joined.at(-1);
-		if (previous?.end === span.start) joined[joined.length - 1] = { start: previous.start, end: span.end };
+		if (previous?.end === span.start && span.joinFadeSeconds === undefined) joined[joined.length - 1] = { ...previous, end: span.end };
 		else joined.push(span);
 	}
 	let destination = mediaTime({ ticks: 0 });
@@ -114,5 +124,8 @@ export function stageMovesAndCuts({
 			message: "This plan would leave a trailing gap on every track; the timeline cannot retain that empty duration",
 		});
 	}
-	return after;
+	// Mark joins in the permuted order before removing cut pieces; a moved cut need not have its original neighbours.
+	return map.reduce((current, span) => span.joinFadeSeconds !== undefined
+		? stageAudioJoin({ tracks: current, time: span.destination, seconds: span.joinFadeSeconds })
+		: current, after);
 }

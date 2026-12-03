@@ -1,6 +1,10 @@
 import { z } from "@/utils/zod";
 import { canonicalJson, fingerprint } from "./revision";
 import { insertTextSchema } from "./text-operation";
+import { insertCaptionLineSchema } from "./caption-operation";
+import { isBannedFont, BANNED_FONT_MESSAGE } from "./text-presets";
+import { insertMediaSchema } from "./media-operation";
+import { duckMusicSchema } from "./audio-operation";
 
 /**
  * The shared editing vocabulary. People and agents change a project only through these typed, serialisable
@@ -35,19 +39,33 @@ export const applyLookSchema = z
 
 export const removeLookSchema = z.object({ kind: z.literal("remove_look"), target: elementRefSchema }).strict();
 
+export const setBackgroundSchema = z.object({
+	kind: z.literal("set_background"),
+	target: elementRefSchema,
+	blur: z.number().finite().min(0).max(1).default(0),
+	dim: z.number().finite().min(0).max(1).default(0),
+	desaturate: z.number().finite().min(0).max(1).default(0),
+	subjectExposure: z.number().finite().min(-1).max(1).default(0),
+	subjectContrast: z.number().finite().min(-1).max(1).default(0),
+}).strict();
+
 export const setParamsSchema = z
 	.object({
 		kind: z.literal("set_params"),
+		allowBannedFont: z.boolean().optional(),
 		target: elementRefSchema,
 		params: z.record(z.string().min(1).max(100), paramValueSchema).refine((params) => Object.keys(params).length <= 50, "At most 50 parameters"),
 	})
-	.strict();
+	.strict().refine((operation) => operation.allowBannedFont || !isBannedFont({ fontFamily: operation.params.fontFamily }),
+		BANNED_FONT_MESSAGE);
 
 const seconds = z.number().finite().min(0).max(86_400);
 export const cutRangeSchema = z.object({
 	kind: z.literal("cut_range"),
 	startSeconds: seconds,
 	endSeconds: seconds,
+	audioCrossfadeSeconds: z.number().finite().min(0).max(0.4).optional(),
+	jCutSeconds: z.number().finite().min(0).max(0.4).optional(),
 }).strict().refine((cut) => cut.endSeconds - cut.startSeconds >= 0.001, "A cut must last at least 0.001 seconds");
 
 export const moveRangeSchema = z.object({
@@ -69,7 +87,8 @@ export const punchInSchema = z.object({
 }).strict().refine((punch) => punch.startSeconds + punch.durationSeconds <= 86_400, "The span must end within 24 hours");
 
 export const editOperationSchema = z.discriminatedUnion("kind", [
-	applyLookSchema, removeLookSchema, setParamsSchema, cutRangeSchema, moveRangeSchema, insertTextSchema, punchInSchema,
+	applyLookSchema, removeLookSchema, setParamsSchema, cutRangeSchema, moveRangeSchema, insertTextSchema, insertCaptionLineSchema, punchInSchema,
+	insertMediaSchema, duckMusicSchema, setBackgroundSchema,
 ]);
 export type EditOperation = z.infer<typeof editOperationSchema>;
 

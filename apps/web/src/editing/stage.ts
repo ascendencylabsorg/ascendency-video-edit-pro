@@ -5,12 +5,17 @@ import type { SceneTracks, TimelineElement, TimelineTrack } from "@/timeline/typ
 import type { EditOperation, LookParameters } from "./operations";
 import { lookKey } from "@/colour/looks";
 import { cutSpans, stageCut } from "./cut-staging";
+import { stageInsertCaptionLine } from "./caption-staging";
 import { stageInsertText } from "./text-staging";
 import { hasLinkedScale, stagePunch } from "./punch-staging";
 import { stageMovesAndCuts } from "./move-staging";
+import { stageInsertMedia, type StagingMedia } from "./media-staging";
+import { stageDuckMusic } from "./audio-staging";
+import { BACKGROUND_EFFECT_TYPE, resolveBackgroundParameters } from "@/effects/definitions/background";
 
 /** The registered effect type that carries a cinematic look on a clip. */
-export const LOOK_EFFECT_TYPE = "cinematic-look";
+export { LOOK_EFFECT_TYPE } from "./constants";
+import { LOOK_EFFECT_TYPE } from "./constants";
 
 export class StagingError extends Error {
 	readonly operationIndex: number;
@@ -121,12 +126,36 @@ function withoutLook({ element }: { element: TimelineElement }): TimelineElement
 }
 
 function applyOne({ tracks, operation, index }: { tracks: SceneTracks; operation: EditOperation; index: number }): SceneTracks {
-	if (operation.kind === "cut_range" || operation.kind === "move_range" || operation.kind === "insert_text") return tracks;
+	if (operation.kind === "cut_range" || operation.kind === "move_range" || operation.kind === "insert_text" || operation.kind === "insert_caption_line" || operation.kind === "insert_media") return tracks;
 	const located = findElement({ tracks, ...operation.target });
 	if (!located) {
 		throw new StagingError({ message: `No element ${operation.target.elementId} on track ${operation.target.trackId}`, operationIndex: index });
 	}
 	const { element } = located;
+	if (operation.kind === "duck_music") {
+		if (element.type !== "audio") throw new StagingError({ operationIndex: index, message: "Ducking requires an audio element" });
+		return replaceElement({ tracks, trackId: located.track.id, element: stageDuckMusic({ element, operation }) });
+	}
+	if (operation.kind === "set_background") {
+		if (element.type !== "video") {
+			throw new StagingError({ message: "Background separation requires a video element", operationIndex: index });
+		}
+		const existing = element.effects ?? [];
+		const current = existing.find((effect) => effect.type === BACKGROUND_EFFECT_TYPE);
+		const { blur, dim, desaturate, subjectExposure, subjectContrast } = operation;
+		const background: Effect = {
+			id: current?.id ?? `background_${element.id}`,
+			type: BACKGROUND_EFFECT_TYPE,
+			enabled: true,
+			params: { ...resolveBackgroundParameters({ blur, dim, desaturate, subjectExposure, subjectContrast }) },
+		};
+		// Set means replace: remove old background animations so they cannot override these explicit values.
+		const clean = withoutEffectAnimations({ element, effectId: background.id });
+		const effects = current
+			? existing.map((effect) => effect.id === current.id ? background : effect)
+			: [...existing, background];
+		return replaceElement({ tracks, trackId: located.track.id, element: { ...element, animations: clean.animations, effects } });
+	}
 	if (operation.kind === "punch_in") {
 		if (element.type !== "video") throw new StagingError({ message: "Punch-ins require a video element", operationIndex: index });
 		if (!hasLinkedScale({ element })) throw new StagingError({ message: "Punch-ins require matching X/Y scale and animation curves", operationIndex: index });
@@ -153,16 +182,20 @@ function applyOne({ tracks, operation, index }: { tracks: SceneTracks; operation
  * part-way through throws before anything is published, so a plan applies completely or not at all.
  */
 export function stagePlan({
-	tracks, operations, canvas = { width: 1920, height: 1080 },
-}: { tracks: SceneTracks; operations: readonly EditOperation[]; canvas?: { width: number; height: number } }): SceneTracks {
+	tracks, operations, canvas = { width: 1920, height: 1080 }, ...media
+}: { tracks: SceneTracks; operations: readonly EditOperation[]; canvas?: { width: number; height: number } } & StagingMedia): SceneTracks {
 	const trackIds = new Set(allTracks(tracks).map((track) => track.id));
 	let trackId = "agent_text";
 	let suffix = 1;
 	while (trackIds.has(trackId)) trackId = `agent_text_${suffix++}`;
 	const withEdits = operations.reduce((current, operation, index) =>
-		operation.kind === "insert_text"
+		operation.kind === "insert_media"
+			? stageInsertMedia({ tracks: current, operation, index, canvas, ...media })
+			: operation.kind === "insert_text"
 			? stageInsertText({ tracks: current, operation, index, canvas, trackId })
-			: applyOne({ tracks: current, operation, index }),
+			: operation.kind === "insert_caption_line"
+				? stageInsertCaptionLine({ tracks: current, operation, index, canvas, trackId })
+				: applyOne({ tracks: current, operation, index }),
 	tracks);
 	if (operations.some((operation) => operation.kind === "move_range")) {
 		return stageMovesAndCuts({ tracks: withEdits, operations });

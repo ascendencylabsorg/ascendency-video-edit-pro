@@ -1,7 +1,10 @@
 import { create } from "zustand";
 import type { EditorCore } from "@/core";
+import { listLibrary } from "@/media/library";
 import { LOOKS, lookKey } from "@/colour/looks";
-import type { EditPlan } from "@/editing/operations";
+import { editPlanSchema, type EditPlan } from "@/editing/operations";
+import { resolveTextStyle } from "@/editing/text-presets";
+import { loadFonts } from "@/fonts/google-fonts";
 import { buildProjectContext } from "../context";
 import { connectionFailureMessage, localNetworkPermission } from "./connection-help";
 import {
@@ -136,10 +139,27 @@ export class AgentBridge {
 		}
 	}
 
-	private run({ tool, args }: { tool: AgentTool; args: Record<string, unknown> }): Promise<unknown> | unknown {
+	private async run({ tool, args }: { tool: AgentTool; args: Record<string, unknown> }): Promise<unknown> {
 		if (tool === "get_project_context") return buildProjectContext({ editor: this.editor });
 		if (tool === "list_looks") return LOOKS.map((look) => ({ key: lookKey(look), id: look.id, version: look.version, name: look.name, description: look.description }));
+		if (tool === "list_library") return listLibrary();
 		if (tool === "get_edit_history") return this.editor.editing.journal();
+		// Face avoidance measures the rendered phrase. Load validated caption fonts before
+		// the synchronous gateway stages it, so measurements cannot use a temporary face.
+		const parsed = editPlanSchema.safeParse(args.plan);
+		if (parsed.success) {
+			const families = parsed.data.operations.flatMap((operation) =>
+				operation.kind === "insert_text" || operation.kind === "insert_caption_line"
+					? [resolveTextStyle({ style: operation.style }).fontFamily]
+					: operation.kind === "set_params" && typeof operation.params.fontFamily === "string"
+						? [operation.params.fontFamily] : []);
+			const socket = this.socket;
+			await loadFonts({ families: [...new Set(families)] });
+			if (this.socket !== socket) throw new Error("Agent disconnected while loading caption fonts");
+		}
+		const socket = this.socket;
+		await this.editor.editing.prepareMedia({ plan: args.plan });
+		if (this.socket !== socket) throw new Error("The agent disconnected while media was being prepared");
 		const outcome = this.editor.editing.validate(args.plan);
 		const summary = outcome.ok ? { ok: true, changes: outcome.changes } : { ok: false, status: outcome.status, issues: outcome.issues };
 		if (tool === "validate_edit_plan" || !outcome.ok) return summary;

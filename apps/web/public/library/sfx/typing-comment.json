@@ -1,0 +1,7 @@
+{
+ "prompt": "quick phone keyboard taps typing one short word",
+ "seconds": 1.0,
+ "influence": 0.6,
+ "engine": "elevenlabs/sound-generation",
+ "created": "2026-09-29T08:59:17.594195"
+}

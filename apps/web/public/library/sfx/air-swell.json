@@ -1,0 +1,7 @@
+{
+ "prompt": "soft cinematic air swell whoosh rising then fading, warm shimmer, smooth",
+ "seconds": 1.2,
+ "influence": 0.6,
+ "engine": "elevenlabs/sound-generation",
+ "created": "2026-10-20T01:29:44.091593"
+}

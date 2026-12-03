@@ -1,0 +1,7 @@
+{
+ "prompt": "bright social media notification ding",
+ "seconds": 0.6,
+ "influence": 0.6,
+ "engine": "elevenlabs/sound-generation",
+ "created": "2026-09-29T08:59:19.362658"
+}

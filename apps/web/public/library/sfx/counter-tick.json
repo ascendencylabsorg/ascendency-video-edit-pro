@@ -1,0 +1,7 @@
+{
+ "prompt": "rapid digital counter ticking up numbers",
+ "seconds": 1.2,
+ "influence": 0.6,
+ "engine": "elevenlabs/sound-generation",
+ "created": "2026-09-29T08:59:21.206543"
+}

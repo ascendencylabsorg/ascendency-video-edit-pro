@@ -1,4 +1,5 @@
 import type { EditorCore } from "@/core";
+import { calculateTotalDuration } from "@/timeline";
 import {
 	addMediaTime,
 	clampMediaTime,
@@ -25,6 +26,12 @@ export class PlaybackManager {
 
 	constructor(private editor: EditorCore) {}
 
+	/** Proposal playback follows detached tracks while export and project duration stay committed. */
+	private previewDuration(): MediaTime {
+		const tracks = this.editor.timeline.getPreviewTracks();
+		return tracks ? calculateTotalDuration({ tracks }) : ZERO_MEDIA_TIME;
+	}
+
 	bindTimelineScope(): void {
 		if (this.timelineScopeBound) {
 			return;
@@ -40,7 +47,7 @@ export class PlaybackManager {
 	}
 
 	play(): void {
-		const maxTime = this.editor.timeline.getTotalDuration();
+		const maxTime = this.previewDuration();
 		if (maxTime <= 0) {
 			return;
 		}
@@ -152,7 +159,7 @@ export class PlaybackManager {
 	}
 
 	private reconcileTimelineScope(): void {
-		const maxTime = this.editor.timeline.getTotalDuration();
+		const maxTime = this.previewDuration();
 		const nextTime = this.clampTimeToTimeline(this.currentTime);
 		const shouldPause = this.isPlaying && nextTime >= maxTime;
 		const timeChanged = nextTime !== this.currentTime;
@@ -221,7 +228,7 @@ export class PlaybackManager {
 			b: mediaTimeFromSeconds({ seconds: elapsedSeconds }),
 		});
 		const newTime = fps ? roundFrameTime({ time: rawTime, fps }) : rawTime;
-		const maxTime = this.editor.timeline.getTotalDuration();
+		const maxTime = this.previewDuration();
 
 		if (newTime >= maxTime) {
 			this.pause();
@@ -239,7 +246,7 @@ export class PlaybackManager {
 	};
 
 	private clampTimeToTimeline(time: MediaTime): MediaTime {
-		const maxTime = this.editor.timeline.getTotalDuration();
+		const maxTime = this.previewDuration();
 		return clampMediaTime({ time, min: ZERO_MEDIA_TIME, max: maxTime });
 	}
 

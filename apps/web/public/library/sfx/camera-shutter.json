@@ -1,0 +1,7 @@
+{
+ "prompt": "DSLR camera shutter snap",
+ "seconds": 0.5,
+ "influence": 0.6,
+ "engine": "elevenlabs/sound-generation",
+ "created": "2026-09-29T08:59:26.569202"
+}

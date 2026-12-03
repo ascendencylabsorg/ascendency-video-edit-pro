@@ -10,6 +10,7 @@ import { CanvasRenderer } from "@/services/renderer/canvas-renderer";
 import { TICKS_PER_SECOND } from "@/wasm";
 import type { RootNode } from "@/services/renderer/nodes/root-node";
 import { buildScene } from "@/services/renderer/scene-builder";
+import { calculateTotalDuration } from "@/timeline";
 import { PreviewOverlayLayer } from "./overlay-layer";
 import { PreviewInteractionOverlay } from "./preview-interaction-overlay";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
@@ -98,7 +99,7 @@ function RenderTreeController() {
 	const tracks = useEditor(
 		(e) => e.timeline.getPreviewTracks() ?? e.scenes.getActiveScene().tracks,
 	);
-	const mediaAssets = useEditor((e) => e.media.getAssets());
+	const mediaAssets = useEditor((e) => e.editing.previewMediaAssets());
 	const activeProject = useEditor((e) => e.project.getActive());
 
 	const { width, height } = usePreviewSize();
@@ -106,7 +107,7 @@ function RenderTreeController() {
 	useDeepCompareEffect(() => {
 		if (!activeProject) return;
 
-		const duration = editor.timeline.getTotalDuration();
+		const duration = calculateTotalDuration({ tracks });
 		const renderTree = buildScene({
 			tracks,
 			mediaAssets,

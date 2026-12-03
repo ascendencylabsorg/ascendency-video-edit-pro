@@ -22,21 +22,27 @@ export class AddMediaAssetCommand extends Command {
 	constructor({
 		projectId,
 		asset,
+		assetId,
+		editor,
 	}: {
 		projectId: string;
 		asset: Omit<MediaAsset, "id">;
+		assetId?: string;
+		editor?: EditorCore;
 	}) {
 		super();
 		this.projectId = projectId;
 		this.asset = asset;
-		this.assetId = generateUUID();
+		this.assetId = assetId ?? generateUUID();
+		this.editor = editor;
 	}
 
 	private projectId: string;
 	private asset: Omit<MediaAsset, "id">;
+	private editor?: EditorCore;
 
 	execute(): CommandResult | undefined {
-		const editor = EditorCore.getInstance();
+		const editor = this.editor ?? EditorCore.getInstance();
 		this.savedAssets = [...editor.media.getAssets()];
 
 		this.createdAsset = {
@@ -112,7 +118,7 @@ export class AddMediaAssetCommand extends Command {
 
 	undo(): void {
 		if (this.savedAssets) {
-			const editor = EditorCore.getInstance();
+			const editor = this.editor ?? EditorCore.getInstance();
 			editor.media.setAssets({ assets: this.savedAssets });
 			// Importing may have raised the project's frame rate; undoing the import puts it back.
 			this.restoreProjectFpsAfterFailedSave({ editor });

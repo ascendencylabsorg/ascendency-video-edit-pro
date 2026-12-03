@@ -69,7 +69,7 @@ describe("companion", () => {
 		expect((init.result as { serverInfo: { name: string } }).serverInfo.name).toBe("ascendency-video-edit-pro");
 		const list = await mcp("tools/list");
 		const names = (list.result as { tools: { name: string }[] }).tools.map((tool) => tool.name);
-		expect(names).toEqual(["get_project_context", "list_looks", "validate_edit_plan", "propose_edit_plan", "get_edit_history"]);
+		expect(names).toEqual(["get_project_context", "list_looks", "list_library", "validate_edit_plan", "propose_edit_plan", "get_edit_history"]);
 	});
 
 	test("tools fail clearly when no editor is connected", async () => {

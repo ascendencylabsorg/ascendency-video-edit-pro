@@ -45,18 +45,18 @@ function valueAt({ element, propertyPath, seconds }: { element: TextElement; pro
 }
 
 describe("insert_text real text params and entrance keyframes", () => {
-	test("captions_bold creates supported white bold uppercase text at 70% height with outline and shadow", () => {
+	test("captions_bold creates supported white bold uppercase text at 72% height with outline and shadow", () => {
 		const before = sampleTracks();
 		const snapshot = canonicalJson(before);
 		const after = stage({ tracks: before });
 		const [element] = inserted({ tracks: after });
 		expect(element.params.content).toBe("STOP SCROLLING");
-		expect(element.params.fontFamily).toBe("Montserrat");
-		expect(element.params.fontWeight).toBe("900");
+		expect(element.params.fontFamily).toBe("Archivo");
+		expect(element.params.fontWeight).toBe("800");
 		expect(element.params.color).toBe("#ffffff");
-		expect(element.params.fontSize).toBe(4.5);
+		expect(element.params.fontSize).toBe(3.4);
 		expect(element.params["transform.positionX"]).toBe(0);
-		expect(element.params["transform.positionY"]).toBeCloseTo(384);
+		expect(element.params["transform.positionY"]).toBeCloseTo(422.4);
 		expect(element.params["background.enabled"]).toBe(false);
 		expect(element.params["stroke.enabled"]).toBe(true);
 		expect(element.params["stroke.width"]).toBe(0.11);
@@ -76,8 +76,8 @@ describe("insert_text real text params and entrance keyframes", () => {
 
 	test("hook_title is larger at upper third with default pop and 2–5 words", () => {
 		const [element] = inserted({ tracks: stage({ operation: caption({ overrides: { style: { preset: "hook_title" } } }) }) });
-		expect(element.params.fontSize).toBe(6);
-		expect(element.params["transform.positionY"]).toBeCloseTo(-422.4);
+		expect(element.params.fontSize).toBe(4.6);
+		expect(element.params["transform.positionY"]).toBeCloseTo(-460.8);
 		expect(valueAt({ element, propertyPath: "transform.scaleX", seconds: 0 })).toBe(0.8);
 		expect(insertTextSchema.safeParse(caption({ overrides: { style: { preset: "hook_title" }, content: "One" } })).success).toBe(false);
 		expect(insertTextSchema.safeParse(caption({ overrides: { style: { preset: "hook_title" }, content: "This title has far too many words" } })).success).toBe(false);
@@ -106,8 +106,8 @@ describe("insert_text real text params and entrance keyframes", () => {
 		expect(Object.keys(fade.animations ?? {})).toEqual(["opacity"]);
 		expect(valueAt({ element: fade, propertyPath: "opacity", seconds: 0.01 })).toBe(1);
 		const [slide] = inserted({ tracks: stage({ operation: caption({ overrides: { animation: "slide_up" } }) }) });
-		expect(valueAt({ element: slide, propertyPath: "transform.positionY", seconds: 0 })).toBeCloseTo(432);
-		expect(valueAt({ element: slide, propertyPath: "transform.positionY", seconds: 0.12 })).toBeCloseTo(384);
+		expect(valueAt({ element: slide, propertyPath: "transform.positionY", seconds: 0 })).toBeCloseTo(470.4);
+		expect(valueAt({ element: slide, propertyPath: "transform.positionY", seconds: 0.12 })).toBeCloseTo(422.4);
 		const [minimum] = inserted({ tracks: stage({ operation: caption({ overrides: { durationSeconds: 0.01 } }) }) });
 		expect(minimum.animations?.opacity).toBeUndefined();
 		expect(valueAt({ element: minimum, propertyPath: "transform.scaleX", seconds: 0 })).toBe(0.8);
