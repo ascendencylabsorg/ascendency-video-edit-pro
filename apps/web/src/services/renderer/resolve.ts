@@ -40,6 +40,8 @@ import { ImageNode, loadImageSource } from "./nodes/image-node";
 import { StickerNode, loadStickerSource } from "./nodes/sticker-node";
 import { TextNode, type ResolvedTextNodeState } from "./nodes/text-node";
 import { VideoNode } from "./nodes/video-node";
+import { BACKGROUND_EFFECT_TYPE, resolveBackgroundParameters } from "@/effects/definitions/background";
+import { renderBackgroundStage } from "./background-stage";
 import type {
 	ResolvedVisualNodeState,
 	ResolvedVisualSourceNodeState,
@@ -225,9 +227,27 @@ async function resolveVideoNode({
 		return null;
 	}
 
+	let source = frame.canvas;
+	for (const effect of node.params.effects ?? []) {
+		if (!effect.enabled || effect.type !== BACKGROUND_EFFECT_TYPE) continue;
+		const params = resolveBackgroundParameters(resolveEffectParamsAtTime({
+			effectId: effect.id,
+			params: effect.params,
+			animations: node.params.animations,
+			localTime: visualState.localTime,
+		}));
+		if (Object.values(params).every((value) => value === 0)) continue;
+		source = await renderBackgroundStage({
+			source,
+			file: node.params.file,
+			frameTime: frame.timestamp,
+			params: { ...params },
+		});
+	}
+
 	return {
 		...visualState,
-		source: frame.canvas,
+		source,
 		contentVersion: frame.contentVersion,
 		sourceWidth: frame.canvas.width,
 		sourceHeight: frame.canvas.height,

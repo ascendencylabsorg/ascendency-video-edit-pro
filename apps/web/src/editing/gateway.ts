@@ -44,6 +44,9 @@ export function describeOperation({ operation, element }: { operation: EditOpera
 	if (operation.kind === "insert_text") return `Caption '${operation.content}' at ${operation.startSeconds.toFixed(1)} s`;
 	if (operation.kind === "punch_in") return `Punch-in ${operation.scale.toFixed(2)}× at ${operation.startSeconds.toFixed(1)} s`;
 	const name = element ? `"${element.name}"` : operation.target.elementId;
+	if (operation.kind === "set_background") {
+		return `Separate the background on ${name} (blur ${Math.round(operation.blur * 100)}%, dim ${Math.round(operation.dim * 100)}%, desaturate ${Math.round(operation.desaturate * 100)}%, subject exposure ${operation.subjectExposure.toFixed(2)}, contrast ${operation.subjectContrast.toFixed(2)})`;
+	}
 	if (operation.kind === "apply_look") {
 		const look = findLook({ id: operation.look.id, version: operation.look.version });
 		const extras = Object.entries(operation.parameters)

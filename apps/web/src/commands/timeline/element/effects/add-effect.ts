@@ -3,6 +3,7 @@ import { EditorCore } from "@/core";
 import { isVisualElement, updateElementInSceneTracks } from "@/timeline";
 import type { SceneTracks, VisualElement } from "@/timeline";
 import { buildDefaultEffectInstance } from "@/effects";
+import { BACKGROUND_EFFECT_TYPE } from "@/effects/definitions/background";
 
 function addEffectToElement({
 	element,
@@ -11,6 +12,12 @@ function addEffectToElement({
 	element: VisualElement;
 	effectType: string;
 }): VisualElement {
+	if (effectType === BACKGROUND_EFFECT_TYPE && element.type !== "video") {
+		throw new Error("Background separation requires a video element");
+	}
+	if (effectType === BACKGROUND_EFFECT_TYPE && element.effects?.some((effect) => effect.type === BACKGROUND_EFFECT_TYPE)) {
+		return element;
+	}
 	const instance = buildDefaultEffectInstance({ effectType });
 	const currentEffects = element.effects ?? [];
 	return { ...element, effects: [...currentEffects, instance] };
@@ -47,13 +54,16 @@ export class AddClipEffectCommand extends Command {
 			trackId: this.trackId,
 			elementId: this.elementId,
 			elementPredicate: isVisualElement,
-		update: (element) => {
-			const updated = addEffectToElement({
-				element: element as VisualElement,
-				effectType: this.effectType,
-			});
+			update: (element) => {
+				if (!isVisualElement(element)) return element;
+				const updated = addEffectToElement({
+					element,
+					effectType: this.effectType,
+				});
 				const effects = updated.effects ?? [];
-				this.effectId = effects[effects.length - 1]?.id ?? null;
+				this.effectId = this.effectType === BACKGROUND_EFFECT_TYPE
+					? effects.find((effect) => effect.type === BACKGROUND_EFFECT_TYPE)?.id ?? null
+					: effects[effects.length - 1]?.id ?? null;
 				return updated;
 			},
 		});

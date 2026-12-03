@@ -1,8 +1,9 @@
 import { effectsRegistry } from "../registry";
 import { blurEffectDefinition } from "./blur";
 import { cinematicLookEffectDefinition } from "./cinematic-look";
+import { backgroundEffectDefinition } from "./background";
 
-const defaultEffects = [blurEffectDefinition, cinematicLookEffectDefinition];
+const defaultEffects = [blurEffectDefinition, cinematicLookEffectDefinition, backgroundEffectDefinition];
 
 export function registerDefaultEffects(): void {
 	for (const definition of defaultEffects) {

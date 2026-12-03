@@ -35,6 +35,16 @@ export const applyLookSchema = z
 
 export const removeLookSchema = z.object({ kind: z.literal("remove_look"), target: elementRefSchema }).strict();
 
+export const setBackgroundSchema = z.object({
+	kind: z.literal("set_background"),
+	target: elementRefSchema,
+	blur: z.number().finite().min(0).max(1).default(0),
+	dim: z.number().finite().min(0).max(1).default(0),
+	desaturate: z.number().finite().min(0).max(1).default(0),
+	subjectExposure: z.number().finite().min(-1).max(1).default(0),
+	subjectContrast: z.number().finite().min(-1).max(1).default(0),
+}).strict();
+
 export const setParamsSchema = z
 	.object({
 		kind: z.literal("set_params"),
@@ -69,7 +79,7 @@ export const punchInSchema = z.object({
 }).strict().refine((punch) => punch.startSeconds + punch.durationSeconds <= 86_400, "The span must end within 24 hours");
 
 export const editOperationSchema = z.discriminatedUnion("kind", [
-	applyLookSchema, removeLookSchema, setParamsSchema, cutRangeSchema, moveRangeSchema, insertTextSchema, punchInSchema,
+	applyLookSchema, removeLookSchema, setParamsSchema, cutRangeSchema, moveRangeSchema, insertTextSchema, punchInSchema, setBackgroundSchema,
 ]);
 export type EditOperation = z.infer<typeof editOperationSchema>;
 

@@ -8,6 +8,7 @@ import { cutSpans, stageCut } from "./cut-staging";
 import { stageInsertText } from "./text-staging";
 import { hasLinkedScale, stagePunch } from "./punch-staging";
 import { stageMovesAndCuts } from "./move-staging";
+import { BACKGROUND_EFFECT_TYPE, resolveBackgroundParameters } from "@/effects/definitions/background";
 
 /** The registered effect type that carries a cinematic look on a clip. */
 export const LOOK_EFFECT_TYPE = "cinematic-look";
@@ -127,6 +128,26 @@ function applyOne({ tracks, operation, index }: { tracks: SceneTracks; operation
 		throw new StagingError({ message: `No element ${operation.target.elementId} on track ${operation.target.trackId}`, operationIndex: index });
 	}
 	const { element } = located;
+	if (operation.kind === "set_background") {
+		if (element.type !== "video") {
+			throw new StagingError({ message: "Background separation requires a video element", operationIndex: index });
+		}
+		const existing = element.effects ?? [];
+		const current = existing.find((effect) => effect.type === BACKGROUND_EFFECT_TYPE);
+		const { blur, dim, desaturate, subjectExposure, subjectContrast } = operation;
+		const background: Effect = {
+			id: current?.id ?? `background_${element.id}`,
+			type: BACKGROUND_EFFECT_TYPE,
+			enabled: true,
+			params: { ...resolveBackgroundParameters({ blur, dim, desaturate, subjectExposure, subjectContrast }) },
+		};
+		// Set means replace: remove old background animations so they cannot override these explicit values.
+		const clean = withoutEffectAnimations({ element, effectId: background.id });
+		const effects = current
+			? existing.map((effect) => effect.id === current.id ? background : effect)
+			: [...existing, background];
+		return replaceElement({ tracks, trackId: located.track.id, element: { ...element, animations: clean.animations, effects } });
+	}
 	if (operation.kind === "punch_in") {
 		if (element.type !== "video") throw new StagingError({ message: "Punch-ins require a video element", operationIndex: index });
 		if (!hasLinkedScale({ element })) throw new StagingError({ message: "Punch-ins require matching X/Y scale and animation curves", operationIndex: index });

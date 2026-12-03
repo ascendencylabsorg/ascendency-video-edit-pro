@@ -82,6 +82,12 @@ export function validateOperations({
 			return;
 		}
 		const { element } = located;
+		if (operation.kind === "set_background") {
+			if (element.type !== "video") {
+				issues.push({ code: "unsupported_target", message: "Background separation requires a video element", operationIndex, elementId });
+			}
+			return;
+		}
 		if (operation.kind === "punch_in") {
 			if (element.type !== "video") issues.push({ code: "unsupported_target", message: "Punch-ins require a video element", operationIndex, elementId });
 			else if (!hasLinkedScale({ element })) issues.push({ code: "unsupported_target", message: "Punch-ins require matching X/Y scale and animation curves; link the scales first", operationIndex, elementId });

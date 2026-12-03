@@ -47,7 +47,7 @@ describe("agent project context", () => {
 		]);
 		expect(context.elements.find((element) => element.elementId === "outro")).toMatchObject({ startSeconds: 13, durationSeconds: 2, trackId: "late-text" });
 		expect(context.elements.find((element) => element.elementId === "music")).toMatchObject({ startSeconds: 0.25, durationSeconds: 20, type: "audio" });
-		expect(context.operations).toEqual(["apply_look", "remove_look", "set_params", "cut_range", "move_range", "insert_text", "punch_in"]);
+		expect(context.operations).toEqual(["apply_look", "remove_look", "set_params", "cut_range", "move_range", "insert_text", "punch_in", "set_background"]);
 		context.canvasSize.height = 1;
 		context.textTracks[0].elementIds.push("not-in-project");
 		expect(state.project.settings.canvasSize.height).toBe(1920);
