@@ -7,10 +7,22 @@ test("a synthetic soft mask mixes treated background with unchanged subject and 
 	const blurred = new Uint8ClampedArray([100, 80, 60, 255, 100, 80, 60, 255, 100, 80, 60, 255]);
 	const output = compositeBackgroundPixels({
 		source, blurred, width: 3, height: 1,
-		mask: { data: new Float32Array([0, 0.5, 1]), width: 3, height: 1 },
+		// 0.65 is the midpoint of the mask choke (0.45-0.85), so it mixes subject and background evenly.
+		mask: { data: new Float32Array([0, 0.65, 1]), width: 3, height: 1 },
 		params: { ...DEFAULT_BACKGROUND_PARAMETERS, dim: 0.3 },
 	});
 	expect([...output]).toEqual([70, 56, 42, 255, 135, 78, 46, 128, 200, 100, 50, 0]);
+});
+
+test("a half-confident mask edge is treated as background, so no undimmed halo rings the subject", () => {
+	const source = new Uint8ClampedArray([200, 100, 50, 255]);
+	const blurred = new Uint8ClampedArray([100, 80, 60, 255]);
+	const output = compositeBackgroundPixels({
+		source, blurred, width: 1, height: 1,
+		mask: { data: new Float32Array([0.5]), width: 1, height: 1 },
+		params: { ...DEFAULT_BACKGROUND_PARAMETERS, dim: 0.3 },
+	});
+	expect([...output]).toEqual([76, 58, 42, 255]);
 });
 
 test("subject exposure is stops; desaturation and dim affect only the background", () => {
