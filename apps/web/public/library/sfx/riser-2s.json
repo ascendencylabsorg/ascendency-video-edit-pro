@@ -1,0 +1,7 @@
+{
+ "prompt": "tension riser building for two seconds into a drop, cinematic, no hit at the end",
+ "seconds": 2.0,
+ "influence": 0.6,
+ "engine": "elevenlabs/sound-generation",
+ "created": "2026-09-29T08:59:10.749091"
+}

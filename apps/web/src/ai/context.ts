@@ -3,6 +3,8 @@ import { findLookByKey, LOOKS } from "@/colour/looks";
 import { describeProtection, type ElementProtection } from "@/editing/protection";
 import { allTracks, LOOK_EFFECT_TYPE } from "@/editing/stage";
 import type { TimelineElement } from "@/timeline/types";
+import { listLibrary, type LibraryItem } from "@/media/library";
+import type { MediaType } from "@/media/types";
 import { mediaTimeToSeconds } from "@/wasm";
 
 export interface ElementSummary {
@@ -13,6 +15,8 @@ export interface ElementSummary {
 	startSeconds: number;
 	durationSeconds: number;
 	selected: boolean;
+	mediaId?: string;
+	volumeDb?: number;
 	protection?: ElementProtection;
 	protectionSummary?: string;
 	look?: { key: string; name: string };
@@ -26,6 +30,10 @@ export interface ProjectContext {
 	/** End of the last element on any track in the active scene, in seconds. */
 	durationSeconds: number;
 	textTracks: { id: string; name: string; hidden: boolean; elementIds: string[] }[];
+	audioTracks: { id: string; name: string; muted: boolean; elementIds: string[] }[];
+	overlayTracks: { id: string; name: string; hidden: boolean; elementIds: string[] }[];
+	mediaAssets: { id: string; name: string; type: MediaType; durationSeconds?: number }[];
+	library: LibraryItem[];
 	elements: ElementSummary[];
 	selected: ElementSummary[];
 	looks: { key: string; name: string; description: string }[];
@@ -55,6 +63,8 @@ export function buildProjectContext({ editor }: { editor: EditorCore }): Project
 				startSeconds: mediaTimeToSeconds({ time: element.startTime }),
 				durationSeconds: mediaTimeToSeconds({ time: element.duration }),
 				selected: selectedIds.has(element.id),
+				mediaId: "mediaId" in element ? element.mediaId : undefined,
+				volumeDb: (element.type === "audio" || element.type === "video") && typeof element.params.volume === "number" ? element.params.volume : undefined,
 				protection: element.protection,
 				protectionSummary: element.protection ? describeProtection(element.protection) : undefined,
 				look: currentLook(element),
@@ -69,9 +79,13 @@ export function buildProjectContext({ editor }: { editor: EditorCore }): Project
 		textTracks: scene.tracks.overlay.flatMap((track) =>
 			track.type === "text" ? [{ id: track.id, name: track.name, hidden: track.hidden, elementIds: track.elements.map((element) => element.id) }] : [],
 		),
+		audioTracks: scene.tracks.audio.map((track) => ({ id: track.id, name: track.name, muted: track.muted, elementIds: track.elements.map((element) => element.id) })),
+		overlayTracks: scene.tracks.overlay.flatMap((track) => track.type === "video" ? [{ id: track.id, name: track.name, hidden: track.hidden, elementIds: track.elements.map((element) => element.id) }] : []),
+		mediaAssets: editor.media.getAssets().map((asset) => ({ id: asset.id, name: asset.name, type: asset.type, durationSeconds: asset.duration })),
+		library: listLibrary(),
 		elements,
 		selected: elements.filter((element) => element.selected),
 		looks: LOOKS.map((look) => ({ key: `${look.id}@${look.version}`, name: look.name, description: look.description })),
-		operations: ["apply_look", "remove_look", "set_params", "cut_range", "move_range", "insert_text", "punch_in"],
+		operations: ["apply_look", "remove_look", "set_params", "cut_range", "move_range", "insert_text", "punch_in", "insert_media", "duck_music"],
 	};
 }

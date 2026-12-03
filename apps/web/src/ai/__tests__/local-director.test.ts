@@ -21,6 +21,7 @@ function context({ revisionId, selected }: { revisionId: string; selected: strin
 		canvasSize: { width: 1080, height: 1920 },
 		durationSeconds: 12,
 		textTracks: [{ id: "text", name: "Text", hidden: false, elementIds: ["t"] }],
+		audioTracks: [], overlayTracks: [], mediaAssets: [], library: [],
 		elements,
 		selected: elements.filter((element) => element.selected),
 		looks: [],

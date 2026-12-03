@@ -7,6 +7,7 @@ import { ASPECT_LABELS, PROTECTION_ASPECTS, ROLE_LABELS, type ProtectionAspect }
 import { allTracks, findElement } from "./stage";
 import { mediaTimeFromSeconds } from "@/wasm";
 import { hasLinkedScale } from "./punch-staging";
+import { mediaInsertionProblem, type StagingMedia } from "./media-staging";
 
 export type IssueCode =
 	| "stale_revision"
@@ -50,10 +51,11 @@ function checkParam({ element, key, value }: { element: TimelineElement; key: st
 export function validateOperations({
 	tracks,
 	operations,
+	...media
 }: {
 	tracks: SceneTracks;
 	operations: readonly EditOperation[];
-}): ValidationIssue[] {
+} & StagingMedia): ValidationIssue[] {
 	const issues: ValidationIssue[] = [];
 	const sequenceEnd = Math.max(0, ...allTracks(tracks).flatMap((track) => track.elements.map((element) => element.startTime + element.duration)));
 	operations.forEach((operation, operationIndex) => {
@@ -64,9 +66,17 @@ export function validateOperations({
 			return;
 		}
 		if (operation.kind === "cut_range") {
+			if ((operation.jCutSeconds ?? 0) > 0) {
+				issues.push({ code: "unsupported_target", message: "J-cuts are not supported yet; use audioCrossfadeSeconds and omit jCutSeconds", operationIndex });
+			}
 			if (mediaTimeFromSeconds({ seconds: operation.endSeconds }) > sequenceEnd) {
 				issues.push({ code: "invalid_param", message: "Cut extends beyond the original timeline", operationIndex });
 			}
+			return;
+		}
+		if (operation.kind === "insert_media") {
+			const problem = mediaInsertionProblem({ tracks, operation, ...media });
+			if (problem) issues.push({ code: "invalid_param", message: problem, operationIndex });
 			return;
 		}
 		if (operation.kind === "insert_text") {
@@ -82,6 +92,10 @@ export function validateOperations({
 			return;
 		}
 		const { element } = located;
+		if (operation.kind === "duck_music") {
+			if (element.type !== "audio") issues.push({ code: "unsupported_target", message: "Ducking requires an audio element", operationIndex, elementId });
+			return;
+		}
 		if (operation.kind === "punch_in") {
 			if (element.type !== "video") issues.push({ code: "unsupported_target", message: "Punch-ins require a video element", operationIndex, elementId });
 			else if (!hasLinkedScale({ element })) issues.push({ code: "unsupported_target", message: "Punch-ins require matching X/Y scale and animation curves; link the scales first", operationIndex, elementId });
@@ -144,8 +158,11 @@ export function aspectState({ element, aspect }: { element: TimelineElement; asp
 		return canonicalJson([element.startTime, element.duration, element.trimStart, element.trimEnd, record.retime ?? null]);
 	}
 	if (aspect === "words") return canonicalJson(params.words);
-	if (aspect === "audio") return canonicalJson([params.audio, record.isSourceAudioEnabled ?? null]);
-	return canonicalJson([params.visual, record.effects ?? [], record.masks ?? [], element.animations ?? null, record.hidden ?? null]);
+	if (aspect === "audio") return canonicalJson([params.audio, record.isSourceAudioEnabled ?? null, element.animations?.volume ?? null, element.animations?.muted ?? null]);
+	const visualAnimations = element.animations
+		? Object.fromEntries(Object.entries(element.animations).filter(([key]) => !AUDIO_KEYS.has(key)))
+		: null;
+	return canonicalJson([params.visual, record.effects ?? [], record.masks ?? [], visualAnimations && Object.keys(visualAnimations).length ? visualAnimations : null, record.hidden ?? null]);
 }
 
 /**

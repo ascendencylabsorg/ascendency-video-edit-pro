@@ -1,3 +1,4 @@
+import { isLeafChannelData } from "@/animation/channel-data";
 import { hasKeyframesForPath } from "@/animation/keyframe-query";
 import { resolveNumberAtTime } from "@/animation/values";
 import { VOLUME_DB_MAX, VOLUME_DB_MIN } from "./audio-constants";
@@ -107,27 +108,18 @@ export function buildAudioGainAutomation({
 		Number.isFinite(stepSeconds) && stepSeconds > 0
 			? stepSeconds
 			: DEFAULT_STEP_SECONDS;
-	const points: Array<{ localTime: number; gain: number }> = [];
-
-	for (let localTime = startTime; localTime < endTime; localTime += safeStep) {
-		points.push({
-			localTime,
-			gain: resolveEffectiveAudioGain({
-				element,
-				trackMuted,
-				localTime,
-			}),
-		});
+	const times = new Set<number>([endTime]);
+	const channel = element.animations?.volume;
+	// Include exact fade/duck boundaries: 60 Hz alone can skip a short crossfade entirely.
+	if (channel && isLeafChannelData(channel)) {
+		for (const key of channel.keys) {
+			const seconds = key.time / TICKS_PER_SECOND;
+			if (seconds >= startTime && seconds <= endTime) times.add(seconds);
+		}
 	}
 
-	points.push({
-		localTime: endTime,
-		gain: resolveEffectiveAudioGain({
-			element,
-			trackMuted,
-			localTime: endTime,
-		}),
-	});
-
-	return points;
+	for (let localTime = startTime; localTime < endTime; localTime += safeStep) times.add(localTime);
+	return [...times].sort((a, b) => a - b).map((localTime) => ({
+		localTime, gain: resolveEffectiveAudioGain({ element, trackMuted, localTime }),
+	}));
 }

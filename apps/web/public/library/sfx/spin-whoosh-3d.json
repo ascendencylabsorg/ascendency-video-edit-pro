@@ -1,0 +1,7 @@
+{
+ "prompt": "whooshing spin of a 3D logo rotating fast in the palm of a hand",
+ "seconds": 1.0,
+ "influence": 0.6,
+ "engine": "elevenlabs/sound-generation",
+ "created": "2026-09-29T08:59:23.227718"
+}

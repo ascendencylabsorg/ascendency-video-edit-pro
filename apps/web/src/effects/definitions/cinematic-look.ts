@@ -2,7 +2,7 @@ import type { EffectDefinition, EffectPass } from "@/effects/types";
 import type { ParamValues } from "@/params";
 import { findLookByKey, lookKey, LOOKS, resolveGrade } from "@/colour/looks";
 import type { LookParameters } from "@/editing/operations";
-import { LOOK_EFFECT_TYPE } from "@/editing/stage";
+import { LOOK_EFFECT_TYPE } from "@/editing/constants";
 
 /** Render pass shader registered in the Rust effects pipeline (contract: docs/engineering/contracts/colour-grade-v1.md). */
 export const COLOUR_GRADE_SHADER = "colour-grade";

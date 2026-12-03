@@ -13,32 +13,38 @@ export class EditTransactionCommand extends Command {
 	private readonly after: SceneTracks;
 	/** Publishes tracks to the live project; injected so the command has no hidden global dependency. */
 	private readonly publish: (tracks: SceneTracks) => void;
+	private readonly imports: readonly Command[];
 
 	constructor({
 		before,
 		after,
 		label,
 		publish,
+		imports = [],
 	}: {
 		before: SceneTracks;
 		after: SceneTracks;
 		label: string;
 		publish: (tracks: SceneTracks) => void;
+		imports?: readonly Command[];
 	}) {
 		super();
 		this.before = before;
 		this.after = after;
 		this.label = label;
 		this.publish = publish;
+		this.imports = imports;
 	}
 
 	execute(): CommandResult | undefined {
+		for (const command of this.imports) command.execute();
 		this.publish(this.after);
 		return undefined;
 	}
 
 	undo(): void {
 		this.publish(this.before);
+		for (const command of [...this.imports].reverse()) command.undo();
 	}
 }
 

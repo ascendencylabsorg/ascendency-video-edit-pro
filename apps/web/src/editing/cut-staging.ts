@@ -4,20 +4,22 @@ import { mediaTime, mediaTimeFromSeconds, roundMediaTime, type MediaTime } from 
 import type { EditOperation } from "./operations";
 import { sliceAnimations } from "./cut-animations";
 import { fingerprint } from "./revision";
+import { stageAudioJoin } from "./audio-joins";
 
-export interface CutSpan { start: MediaTime; end: MediaTime }
+export interface CutSpan { start: MediaTime; end: MediaTime; audioCrossfadeSeconds?: number }
 
 /** Original-timeline intervals form a union: overlaps/duplicates must never remove time twice. */
 export function cutSpans({ operations }: { operations: readonly EditOperation[] }): CutSpan[] {
 	const cuts = operations.flatMap((operation) => operation.kind === "cut_range" ? [{
 		start: mediaTimeFromSeconds({ seconds: operation.startSeconds }),
 		end: mediaTimeFromSeconds({ seconds: operation.endSeconds }),
+		audioCrossfadeSeconds: operation.audioCrossfadeSeconds ?? 0.03,
 	}] : []).sort((a, b) => a.start - b.start);
 	const merged: CutSpan[] = [];
 	for (const cut of cuts) {
 		const previous = merged.at(-1);
 		if (previous && cut.start <= previous.end) {
-			merged[merged.length - 1] = { start: previous.start, end: mediaTime({ ticks: Math.max(previous.end, cut.end) }) };
+			merged[merged.length - 1] = { start: previous.start, end: mediaTime({ ticks: Math.max(previous.end, cut.end) }), audioCrossfadeSeconds: Math.max(previous.audioCrossfadeSeconds ?? 0.03, cut.audioCrossfadeSeconds ?? 0.03) };
 		} else merged.push(cut);
 	}
 	return merged.reverse();
@@ -66,7 +68,7 @@ export function stageCut({ tracks, cut }: { tracks: SceneTracks; cut: CutSpan })
 		}
 		return result;
 	});
-	return {
+	const after: SceneTracks = {
 		main: { ...tracks.main, elements: cutElements({ elements: tracks.main.elements }) },
 		overlay: tracks.overlay.map((track) => {
 			switch (track.type) {
@@ -78,4 +80,5 @@ export function stageCut({ tracks, cut }: { tracks: SceneTracks; cut: CutSpan })
 		}),
 		audio: tracks.audio.map((track) => ({ ...track, elements: cutElements({ elements: track.elements }) })),
 	};
+	return stageAudioJoin({ tracks: after, time: cut.start, seconds: cut.audioCrossfadeSeconds ?? 0.03 });
 }
