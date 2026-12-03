@@ -11,6 +11,19 @@ function clamp({ value, min = 0, max = 1 }: { value: number; min?: number; max?:
 	return Math.min(max, Math.max(min, value));
 }
 
+/**
+ * Mask choke: the 256×256 mask is upscaled onto a 1080×1920 frame, so its soft edge spills past the person. Below
+ * CHOKE_LOW a pixel is background, above CHOKE_HIGH it is the person, with a smooth step between. Without it the
+ * half-confident band of wall stayed undimmed and showed as a light halo around the head and shoulders (2 Dec 2026).
+ */
+export const CHOKE_LOW = 0.45;
+export const CHOKE_HIGH = 0.85;
+
+export function chokeMask({ probability }: { probability: number }): number {
+	const t = clamp({ value: (probability - CHOKE_LOW) / (CHOKE_HIGH - CHOKE_LOW) });
+	return t * t * (3 - 2 * t);
+}
+
 /** Bilinear, pixel-centred sampling preserves soft hair/edge probabilities. */
 export function samplePersonMask({ mask, x, y }: { mask: PersonMask; x: number; y: number }): number {
 	const px = clamp({ value: x * mask.width - 0.5, max: mask.width - 1 });
@@ -48,7 +61,7 @@ export function compositeBackgroundPixels({
 	for (let y = 0; y < height; y++) {
 		for (let x = 0; x < width; x++) {
 			const i = (y * width + x) * 4;
-			const alpha = samplePersonMask({ mask, x: (x + 0.5) / width, y: (y + 0.5) / height });
+			const alpha = chokeMask({ probability: samplePersonMask({ mask, x: (x + 0.5) / width, y: (y + 0.5) / height }) });
 			const grey = blurred[i] * 0.2126 + blurred[i + 1] * 0.7152 + blurred[i + 2] * 0.0722;
 			for (let c = 0; c < 3; c++) {
 				const background = (blurred[i + c] * (1 - params.desaturate) + grey * params.desaturate) * (1 - params.dim);

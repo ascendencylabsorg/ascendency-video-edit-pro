@@ -107,7 +107,9 @@ function resolveEffectPassGroups({
 	height: number;
 }): EffectPass[][] {
 	return (effects ?? [])
-		.filter((effect) => effect.enabled)
+		// The background effect is applied on the decoded frame before the compositor (renderBackgroundStage); it has no
+		// shader passes, and handing it to the compositor failed every frame ("At least one effect pass is required").
+		.filter((effect) => effect.enabled && effect.type !== BACKGROUND_EFFECT_TYPE)
 		.map((effect) => {
 			const resolvedParams = resolveEffectParamsAtTime({
 				effectId: effect.id,
