@@ -38,13 +38,13 @@ describe("integrated loudness (ITU-R BS.1770)", () => {
 });
 
 describe("normalise to the social target", () => {
-	test("a quiet stereo mix is brought to -14 LUFS with peaks at or under -1 dBFS", () => {
+	test("a quiet stereo mix is brought to -14 LUFS with peaks at or under -1.5 dBFS", () => {
 		const channels = [sine({ amplitude: 0.05 }), sine({ amplitude: 0.05 })];
 		const { measuredLufs, gainDb } = normalizeLoudness({ channels, sampleRate: RATE });
 		expect(measuredLufs).toBeLessThan(-25);
 		expect(gainDb).toBeGreaterThan(10);
 		expect(Math.abs(measureIntegratedLoudness({ channels, sampleRate: RATE }) - -14)).toBeLessThan(0.3);
-		expect(peak(channels)).toBeLessThanOrEqual(10 ** (-1 / 20) + 1e-6);
+		expect(peak(channels)).toBeLessThanOrEqual(10 ** (-1.5 / 20) + 1e-6);
 	});
 
 	test("silence is left untouched", () => {
@@ -63,5 +63,20 @@ describe("look-ahead limiter", () => {
 		// 0.3 s after the hit the release has recovered: the tone is back at (nearly) full level.
 		const later = samples.slice(Math.round(RATE * 0.8), Math.round(RATE * 0.82));
 		expect(peak([later])).toBeGreaterThan(0.19);
+	});
+});
+
+describe("peaky material", () => {
+	test("speech-like bursts with sharp transients still land within 0.3 LU of the target after limiting", () => {
+		const left = new Float32Array(RATE * 6);
+		for (let index = 0; index < left.length; index++) {
+			const burst = Math.floor(index / (RATE * 0.25)) % 2 === 0 ? 1 : 0.15;
+			left[index] = 0.04 * burst * Math.sin((2 * Math.PI * 220 * index) / RATE);
+		}
+		for (let hit = 0; hit < 6; hit++) left[Math.round(RATE * (hit + 0.5))] = 0.6;
+		const channels = [left, Float32Array.from(left)];
+		normalizeLoudness({ channels, sampleRate: RATE });
+		expect(Math.abs(measureIntegratedLoudness({ channels, sampleRate: RATE }) - -14)).toBeLessThan(0.3);
+		expect(peak(channels)).toBeLessThanOrEqual(10 ** (-1.5 / 20) + 1e-6);
 	});
 });

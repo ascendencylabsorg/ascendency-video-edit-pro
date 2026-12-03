@@ -8,7 +8,11 @@
  */
 
 export const SOCIAL_LOUDNESS_TARGET_LUFS = -14;
-export const PEAK_CEILING_DBFS = -1;
+// Sample-peak ceiling. Lossy encoding (AAC) overshoots by a few tenths of a dB, so -1.5 here keeps the delivered
+// file's true peak under -1 dBTP (measured: -1 here gave -0.8 dBTP after encode).
+export const PEAK_CEILING_DBFS = -1.5;
+const NORMALIZE_PASSES = 3;
+const NORMALIZE_TOLERANCE_LU = 0.2;
 
 const BLOCK_SECONDS = 0.4;
 const BLOCK_STEP_SECONDS = 0.1;
@@ -177,11 +181,18 @@ export function normalizeLoudness({
 }): { measuredLufs: number; gainDb: number } {
 	const measuredLufs = measureIntegratedLoudness({ channels, sampleRate });
 	if (!Number.isFinite(measuredLufs)) return { measuredLufs, gainDb: 0 };
-	const gainDb = Math.min(MAX_GAIN_DB, targetLufs - measuredLufs);
-	const gain = 10 ** (gainDb / 20);
-	for (const channel of channels) {
-		for (let index = 0; index < channel.length; index++) channel[index] *= gain;
+	// Limiting takes some loudness back off peaky speech, so measure again and top up (a couple of passes converge).
+	let totalGainDb = 0;
+	let current = measuredLufs;
+	for (let pass = 0; pass < NORMALIZE_PASSES && Math.abs(targetLufs - current) > NORMALIZE_TOLERANCE_LU; pass++) {
+		const gainDb = Math.min(MAX_GAIN_DB - totalGainDb, targetLufs - current);
+		const gain = 10 ** (gainDb / 20);
+		for (const channel of channels) {
+			for (let index = 0; index < channel.length; index++) channel[index] *= gain;
+		}
+		limitPeaks({ channels, sampleRate, ceiling: 10 ** (ceilingDbfs / 20) });
+		totalGainDb += gainDb;
+		current = measureIntegratedLoudness({ channels, sampleRate });
 	}
-	limitPeaks({ channels, sampleRate, ceiling: 10 ** (ceilingDbfs / 20) });
-	return { measuredLufs, gainDb };
+	return { measuredLufs, gainDb: totalGainDb };
 }
