@@ -67,6 +67,13 @@ describe("audio staging and real mixer", () => {
 		expect(result.audio[1].elements[0].startTime).toBe(time(5));
 		expect(result.audio[1].elements[0].trimStart).toBe(time(2));
 	});
+	test("crossfades from several cuts share one track instead of one track per cut", () => {
+		const first = stageCut({ tracks: tracks(), cut: { start: time(3), end: time(5), audioCrossfadeSeconds: 0.03 } });
+		const second = stageCut({ tracks: first, cut: { start: time(5), end: time(6), audioCrossfadeSeconds: 0.03 } });
+		const crossfades = second.audio.filter((track) => track.name === "Cut crossfades");
+		expect(crossfades).toHaveLength(1);
+		expect(crossfades[0].elements.map((element) => element.startTime)).toEqual([time(3), time(5)]);
+	});
 	test("zero crossfade leaves no audio tail", () => {
 		const result = stageCut({ tracks: tracks(), cut: { start: time(3), end: time(5), audioCrossfadeSeconds: 0 } });
 		expect(result.audio).toHaveLength(1);
