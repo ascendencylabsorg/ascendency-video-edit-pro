@@ -25,6 +25,27 @@ export function getTimelineZoomMin({
 	return Math.min(TIMELINE_ZOOM_MAX, zoomToFit);
 }
 
+/** Share of the visible timeline the whole edit takes after "Fit" (a little air on the right for the last clip). */
+export const TIMELINE_FIT_CONTENT_RATIO = 0.94;
+
+/**
+ * The zoom level at which the whole edit is in view. The minimum zoom leaves the edit in a quarter of the width
+ * (room to drag far beyond the end), which is not what "show me everything" means.
+ */
+export function getTimelineZoomFit({
+	duration,
+	viewportWidth,
+	minZoom,
+}: {
+	duration: number;
+	viewportWidth: number;
+	minZoom: number;
+}): number {
+	const seconds = Math.max(duration / TICKS_PER_SECOND, 1);
+	const fit = (viewportWidth * TIMELINE_FIT_CONTENT_RATIO) / (seconds * BASE_TIMELINE_PIXELS_PER_SECOND);
+	return Math.max(minZoom, Math.min(TIMELINE_ZOOM_MAX, fit));
+}
+
 export function getTimelinePaddingPx({
 	containerWidth,
 	zoomLevel,

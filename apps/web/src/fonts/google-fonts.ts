@@ -106,8 +106,10 @@ async function fetchFontStyles({ family, weights, italic = false }: { family: st
 	});
 	await Promise.all(
 		weights.flatMap((weight) => (italic ? ["normal", "italic"] : ["normal"]).map(async (style) => {
-			const faces = await document.fonts.load(`${style} ${weight} 16px "${family.replace(/"/g, '\\"')}"`);
-			if (!faces.length) throw new Error(`Font face unavailable: ${family} ${style} ${weight}`);
+			// Upright faces keep the original request ("800 16px Family"); italic faces add the style keyword.
+			const prefix = style === "italic" ? "italic " : "";
+			const faces = await document.fonts.load(`${prefix}${weight} 16px "${family.replace(/"/g, '\\"')}"`);
+			if (!faces.length) throw new Error(`Font face unavailable: ${family} ${prefix}${weight}`);
 		})),
 	);
 }

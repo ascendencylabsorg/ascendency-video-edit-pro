@@ -54,10 +54,12 @@ export function TimelineToolbar({
 	zoomLevel,
 	minZoom,
 	setZoomLevel,
+	onFit,
 }: {
 	zoomLevel: number;
 	minZoom: number;
 	setZoomLevel: ({ zoom }: { zoom: number }) => void;
+	onFit: () => void;
 }) {
 	const handleZoom = ({ direction }: { direction: "in" | "out" }) => {
 		const newZoomLevel =
@@ -79,6 +81,7 @@ export function TimelineToolbar({
 					minZoom={minZoom}
 					onZoomChange={(zoom) => setZoomLevel({ zoom })}
 					onZoom={handleZoom}
+					onFit={onFit}
 				/>
 			</div>
 		</ScrollArea>
@@ -269,11 +272,13 @@ function ToolbarRightSection({
 	minZoom,
 	onZoomChange,
 	onZoom,
+	onFit,
 }: {
 	zoomLevel: number;
 	minZoom: number;
 	onZoomChange: (zoom: number) => void;
 	onZoom: (options: { direction: "in" | "out" }) => void;
+	onFit: () => void;
 }) {
 	const snappingEnabled = useTimelineStore((s) => s.snappingEnabled);
 	const rippleEditingEnabled = useTimelineStore((s) => s.rippleEditingEnabled);
@@ -302,8 +307,19 @@ function ToolbarRightSection({
 
 			<div className="flex items-center gap-1">
 				<Button
+					variant="outline"
+					size="sm"
+					aria-label="Fit the whole edit in the timeline"
+					title="Fit the whole edit in the timeline"
+					data-timeline-fit
+					onClick={onFit}
+				>
+					Fit
+				</Button>
+				<Button
 					variant="text"
 					size="icon"
+					aria-label="Zoom out"
 					onClick={() => onZoom({ direction: "out" })}
 				>
 					<HugeiconsIcon icon={SearchMinusIcon} />
@@ -321,6 +337,7 @@ function ToolbarRightSection({
 				<Button
 					variant="text"
 					size="icon"
+					aria-label="Zoom in"
 					onClick={() => onZoom({ direction: "in" })}
 				>
 					<HugeiconsIcon icon={SearchAddIcon} />

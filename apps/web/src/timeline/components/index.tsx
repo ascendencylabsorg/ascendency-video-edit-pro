@@ -51,6 +51,7 @@ import {
 	canTrackHaveAudio,
 	canTrackBeHidden,
 	getTimelineZoomMin,
+	getTimelineZoomFit,
 	getTimelinePaddingPx,
 } from "@/timeline";
 import { timelineTimeToPixels } from "@/timeline/pixel-utils";
@@ -440,6 +441,17 @@ export function Timeline() {
 				zoomLevel={zoomLevel}
 				minZoom={minZoomLevel}
 				setZoomLevel={({ zoom }) => setZoomLevel(zoom)}
+				onFit={() => {
+					setZoomLevel(getTimelineZoomFit({
+						duration: timelineDuration,
+						viewportWidth: tracksViewportWidth || containerWidth,
+						minZoom: minZoomLevel,
+					}));
+					requestAnimationFrame(() => {
+						if (tracksScrollRef.current) tracksScrollRef.current.scrollLeft = 0;
+						if (rulerScrollRef.current) rulerScrollRef.current.scrollLeft = 0;
+					});
+				}}
 			/>
 
 			<div className="relative flex flex-1 overflow-hidden" ref={timelineRef}>
