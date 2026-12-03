@@ -84,6 +84,8 @@ export const punchInSchema = z.object({
 	easing: z.enum(["linear", "ease_in_out"]).optional(),
 	/** Return to 1 within the span (default); false holds the zoom afterwards. */
 	returnToOriginal: z.boolean().optional(),
+	/** Zoom-in/out time (default 0.12 s). 0 is a hard framing cut: wide to medium on the frame, no visible zoom. */
+	rampSeconds: z.number().finite().min(0).max(1).optional(),
 }).strict().refine((punch) => punch.startSeconds + punch.durationSeconds <= 86_400, "The span must end within 24 hours");
 
 export const editOperationSchema = z.discriminatedUnion("kind", [

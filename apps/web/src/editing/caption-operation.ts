@@ -14,10 +14,21 @@ export const insertCaptionLineSchema = z.object({
 		startSeconds: seconds, endSeconds: seconds, emphasis: color.optional(),
 		// Start a new line after this word (two-line caption cards).
 		breakAfter: z.boolean().optional(),
+		// A second type voice for this word (e.g. an italic serif accent inside a sans caption); scale is a real size step.
+		font: z.object({
+			family: z.string().trim().min(1).max(100).optional(),
+			italic: z.boolean().optional(),
+			weight: z.enum(["normal", "bold", "800", "900"]).optional(),
+			scale: z.number().finite().min(0.5).max(2).optional(),
+		}).strict().optional(),
 	}).strict()).min(1).max(100),
 	style: textStyleSchema,
 	// reveal: each word appears as it is spoken (Captions-app cards); the card's full layout is reserved up front.
-	highlight: z.object({ color: color.optional(), mode: z.enum(["fill", "box", "scale", "reveal"]) }).strict().optional(),
+	// revealOpacity: how visible unspoken words are in reveal mode (0 = hidden until spoken; 0.35 = the card shows dimmed).
+	highlight: z.object({
+		color: color.optional(), mode: z.enum(["fill", "box", "scale", "reveal"]),
+		revealOpacity: z.number().finite().min(0).max(0.9).optional(),
+	}).strict().optional(),
 	position: z.object({ x: fraction, y: fraction }).strict().optional(),
 	avoid: z.object({ x: fraction, y: fraction, w: fraction.positive(), h: fraction.positive() }).strict().optional(),
 	animation: z.enum(["none", "pop", "fade", "slide_up"]).optional(),
@@ -32,6 +43,9 @@ export const insertCaptionLineSchema = z.object({
 		issue({ path: ["style", "fontFamily"], message: BANNED_FONT_MESSAGE });
 	}
 	for (const [index, word] of operation.words.entries()) {
+		if (!operation.allowBannedFont && isBannedFont({ fontFamily: word.font?.family })) {
+			issue({ path: ["words", index, "font", "family"], message: BANNED_FONT_MESSAGE });
+		}
 		if (mediaTimeFromSeconds({ seconds: word.endSeconds }) <= mediaTimeFromSeconds({ seconds: word.startSeconds })) {
 			issue({ path: ["words", index], message: "Word end must follow start by at least one timeline tick" });
 		}

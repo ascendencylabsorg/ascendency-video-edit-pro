@@ -261,3 +261,21 @@ describe("T17 preservation regressions", () => {
 		expect(command.canUndo()).toBe(false);
 	});
 });
+
+describe("hard framing cut (rampSeconds 0)", () => {
+	test("the scale steps to the medium framing on the first frame of the span and back on the first frame after it", () => {
+		const video = videoClip({ id: "video", start: 0, duration: 10 });
+		const operation: EditOperation = {
+			kind: "punch_in", target: { trackId: "main", elementId: "video" }, startSeconds: 4, durationSeconds: 2, scale: 1.125, rampSeconds: 0,
+		};
+		const result = stagePlan({ tracks: tracksWith({ video }), operations: [operation] }).main.elements[0];
+		if (result.type !== "video") throw new Error("Expected video");
+		for (const axis of ["X", "Y"] as const) {
+			expect(scaleAt({ video: result, axis, seconds: 3.99 })).toBe(1);
+			expect(scaleAt({ video: result, axis, seconds: 4 })).toBe(1.125);
+			expect(scaleAt({ video: result, axis, seconds: 4.04 })).toBe(1.125);
+			expect(scaleAt({ video: result, axis, seconds: 5.99 })).toBe(1.125);
+			expect(scaleAt({ video: result, axis, seconds: 6 })).toBe(1);
+		}
+	});
+});

@@ -26,7 +26,7 @@ export function stagePunch({
 	const start = mediaTime({ ticks: mediaTimeFromSeconds({ seconds: operation.startSeconds }) - element.startTime });
 	const duration = mediaTimeFromSeconds({ seconds: operation.durationSeconds });
 	const end = mediaTime({ ticks: start + duration });
-	const ramp = Math.min(mediaTimeFromSeconds({ seconds: 0.12 }), Math.floor(duration / 3));
+	const ramp = Math.min(mediaTimeFromSeconds({ seconds: operation.rampSeconds ?? 0.12 }), Math.floor(duration / 3));
 	const returns = operation.returnToOriginal !== false;
 	const easing = operation.easing === "ease_in_out" ? "bezier" : "linear";
 	const existing = element.animations?.["transform.scaleX"];
@@ -40,7 +40,13 @@ export function stagePunch({
 	})?.scale;
 	const before = isLeafChannelData(prefix) && isScalarChannel(prefix) ? prefix.keys.filter((key) => key.time < start) : [];
 	const incomingHandle = isLeafChannelData(prefix) && isScalarChannel(prefix) ? prefix.keys.find((key) => key.time === start)?.leftHandle : undefined;
-	const points: Array<Pick<ScalarAnimationKey, "time" | "value" | "segmentToNext">> = [
+	// A zero ramp is a hard framing cut: the scale steps on the first frame of the span and steps back at its end.
+	// The key one tick before the cut holds the previous framing up to the cut frame (keys "hold" outside their range).
+	const points: Array<Pick<ScalarAnimationKey, "time" | "value" | "segmentToNext">> = ramp === 0 ? [
+		...(start > 0 ? [{ time: mediaTime({ ticks: start - 1 }), value: startValue, segmentToNext: "step" } as const] : []),
+		{ time: start, value: operation.scale, segmentToNext: "step" },
+		{ time: end, value: returns ? 1 : operation.scale, segmentToNext: "step" },
+	] : [
 		{ time: start, value: startValue, segmentToNext: easing },
 		{ time: mediaTime({ ticks: start + ramp }), value: operation.scale, segmentToNext: "step" },
 		...(returns ? [{ time: mediaTime({ ticks: end - ramp }), value: operation.scale, segmentToNext: easing } as const] : []),

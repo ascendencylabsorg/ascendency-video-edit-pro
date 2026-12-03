@@ -60,9 +60,17 @@ export function stageInsertCaptionLine({ tracks, operation, index, canvas, track
 		const runs = words.flatMap((word, wordIndex): TextRun[] => {
 			const active = time >= word.start && time < word.end;
 			const color = word.emphasis ?? (active && highlight.mode === "fill" ? highlight.color : undefined);
-			const opacity = !reveal ? undefined : time < word.start ? 0 : time < fadeMid(word) ? REVEAL_FADE_OPACITY : undefined;
+			const unspoken = operation.highlight?.revealOpacity ?? 0;
+			const opacity = !reveal ? undefined : time < word.start ? unspoken
+				: time < fadeMid(word) ? Math.max(unspoken, REVEAL_FADE_OPACITY) : undefined;
+			const font = word.font ? {
+				...(word.font.family ? { fontFamily: word.font.family } : {}),
+				...(word.font.italic !== undefined ? { fontStyle: word.font.italic ? "italic" as const : "normal" as const } : {}),
+				...(word.font.weight ? { fontWeight: word.font.weight } : {}),
+				...(word.font.scale !== undefined ? { fontScale: word.font.scale } : {}),
+			} : {};
 			const run: TextRun = {
-				text: word.text, ...(color ? { color } : {}), ...(opacity !== undefined ? { opacity } : {}),
+				text: word.text, ...(color ? { color } : {}), ...(opacity !== undefined ? { opacity } : {}), ...font,
 				...(active && highlight.mode === "box" ? { backgroundColor: highlight.color } : {}),
 				...(active && highlight.mode === "scale" ? { scale: 1.15 } : {}),
 				...(highlight.mode === "scale" ? { scaleReserve: 1.15 } : {}),

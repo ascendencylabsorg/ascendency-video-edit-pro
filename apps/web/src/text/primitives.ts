@@ -8,7 +8,7 @@ import {
 	measureTextBlock,
 	setCanvasLetterSpacing,
 } from "./layout";
-import { wrapTextLines, sliceLineRuns, type TextRun, type TextLine } from "./runs";
+import { wrapTextLines, sliceLineRuns, runHasOwnFont, type TextRun, type TextLine } from "./runs";
 import type { TextAppearance } from "./appearance";
 import { FONT_SIZE_SCALE_REFERENCE } from "./typography";
 
@@ -43,7 +43,7 @@ export interface ResolvedTextLayout {
 
 export interface MeasuredTextLayout extends ResolvedTextLayout {
 	lines: string[];
-	lineRuns?: Array<Array<TextRun & { x: number; width: number }>>;
+	lineRuns?: Array<Array<TextRun & { x: number; width: number; font?: string }>>;
 	runPadding: { x: number; y: number };
 	lineMetrics: TextMetrics[];
 	block: TextBlockMeasurement;
@@ -128,8 +128,27 @@ export function measureTextLayout({
 		ctx,
 		letterSpacingPx: resolvedLayout.letterSpacing,
 	});
+	const baseStyle = resolvedLayout.fontString;
+	const runFont = (run: TextRun): string | undefined => runHasOwnFont(run) ? buildTextFontString({
+		fontFamily: run.fontFamily ?? text.fontFamily,
+		fontWeight: run.fontWeight ?? text.fontWeight,
+		fontStyle: run.fontStyle ?? (text.fontStyle === "italic" ? "italic" : "normal"),
+		scaledFontSize: resolvedLayout.scaledFontSize * (run.fontScale ?? 1),
+	}) : undefined;
+	const runWidth = (run: TextRun): number => {
+		const font = runFont(run);
+		if (!font) return ctx.measureText(run.text).width;
+		ctx.font = font;
+		const width = ctx.measureText(run.text).width;
+		ctx.font = baseStyle;
+		return width;
+	};
+	// Extra width a line needs beyond its base-font measurement: scale reserves plus runs set in their own font.
 	const reserveWidth = ({ line }: { line: TextLine }) => sliceLineRuns({ line, runs: text.runs ?? [] })
-		.reduce((extra, run) => extra + ctx.measureText(run.text).width * ((run.scaleReserve ?? 1) - 1), 0);
+		.reduce((extra, run) => {
+			const own = runHasOwnFont(run) ? runWidth(run) - ctx.measureText(run.text).width : 0;
+			return extra + own + runWidth(run) * ((run.scaleReserve ?? 1) - 1);
+		}, 0);
 	const sourceLines = wrapTextLines({ content: text.content, maxWidth: (text.wrapWidth ?? 0) * resolvedLayout.scaledFontSize, ctx,
 		measure: (line) => ctx.measureText(line.text).width + reserveWidth({ line }) });
 	const lines = sourceLines.map((line) => line.text);
@@ -139,9 +158,22 @@ export function measureTextLayout({
 		return extra ? withReservedWidth({ metrics, extra }) : metrics;
 	});
 	const lineRuns = text.runs?.length ? sourceLines.map((line) => {
+		const runs = sliceLineRuns({ line, runs: text.runs ?? [] });
+		if (runs.some(runHasOwnFont)) {
+			// Mixed type voices: advance run by run with each run's own font.
+			let cursor = 0;
+			return runs.map((run) => {
+				const width = runWidth(run);
+				const extra = width * ((run.scaleReserve ?? 1) - 1);
+				const x = cursor + extra / 2;
+				cursor += width + extra;
+				const font = runFont(run);
+				return font ? { ...run, x, width, font } : { ...run, x, width };
+			});
+		}
 		let prefix = "";
 		let reserved = 0;
-		return sliceLineRuns({ line, runs: text.runs ?? [] }).map((run) => {
+		return runs.map((run) => {
 			prefix += run.text;
 			const width = ctx.measureText(run.text).width;
 			const extra = width * ((run.scaleReserve ?? 1) - 1);
@@ -164,7 +196,8 @@ export function measureTextLayout({
 		lineRuns,
 		runPadding: (lineRuns ?? []).flat().reduce((padding, run) => ({
 			x: Math.max(padding.x, run.width * ((run.scale ?? 1) - 1) / 2 + (run.backgroundColor ? resolvedLayout.scaledFontSize * 0.12 : 0)),
-			y: Math.max(padding.y, resolvedLayout.scaledFontSize * (((run.scale ?? 1) - 1) / 2 + (run.backgroundColor ? 0.12 : 0))),
+			y: Math.max(padding.y, resolvedLayout.scaledFontSize * (((run.scale ?? 1) - 1) / 2 + ((run.fontScale ?? 1) - 1) / 2
+				+ (run.backgroundColor ? 0.12 : 0))),
 		}), { x: 0, y: 0 }),
 		block,
 	};
@@ -336,6 +369,7 @@ function paintTextLine({ ctx, layout, index, mode, textColor }: {
 		if (run.opacity === 0) continue;
 		ctx.save();
 		if (run.opacity !== undefined) ctx.globalAlpha *= run.opacity;
+		if (run.font) ctx.font = run.font;
 		if (scale !== 1) {
 			ctx.translate(x + run.width / 2, y);
 			ctx.scale(scale, scale);

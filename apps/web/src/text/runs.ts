@@ -9,7 +9,17 @@ export const textRunsSchema = z.array(z.object({
 	scaleReserve: z.number().finite().min(1).max(1.5).optional(),
 	// Fades fill, outline, shadow and background together; 0 keeps the word's space so later words never reflow.
 	opacity: z.number().finite().min(0).max(1).optional(),
+	// A second type voice inside one line (e.g. an italic serif accent word in a sans caption). fontScale is a real
+	// size change, measured into the line's width, unlike `scale`, which is a visual pop about the word's centre.
+	fontFamily: z.string().trim().min(1).max(100).optional(),
+	fontStyle: z.enum(["normal", "italic"]).optional(),
+	fontWeight: z.enum(["normal", "bold", "800", "900"]).optional(),
+	fontScale: z.number().finite().min(0.5).max(2).optional(),
 }).strict()).max(1_000);
+
+export function runHasOwnFont(run: TextRun): boolean {
+	return run.fontFamily !== undefined || run.fontStyle !== undefined || run.fontWeight !== undefined || run.fontScale !== undefined;
+}
 
 export type TextRun = z.infer<typeof textRunsSchema>[number];
 
