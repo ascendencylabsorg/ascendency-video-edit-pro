@@ -138,6 +138,11 @@ export function writePlainText({ lines }: { lines: CaptionLine[] }): string {
 		.join("\n");
 }
 
+/** The download name for a plain-text caption list, always ending in -captions.txt. */
+export function captionsTextFileName({ base }: { base: string }): string {
+	return base.length === 0 ? "captions.txt" : `${base}-captions.txt`;
+}
+
 export function writeSrt({ lines }: { lines: CaptionLine[] }): string {
 	return lines
 		.map(

@@ -43,6 +43,7 @@ import {
 } from "@/interchange/timeline-file";
 import {
 	captionLinesFromTracks,
+	captionsTextFileName,
 	writePlainText,
 	writeSrt,
 	writeVtt,
@@ -243,6 +244,37 @@ function ExportPopover({
 			);
 		} catch (error) {
 			toast.error("Could not copy the captions.");
+			console.error(error);
+		}
+	};
+
+	const handleDownloadCaptionText = () => {
+		if (!activeProject) return;
+
+		try {
+			const lines = captionLinesFromTracks({
+				tracks: editor.scenes.getActiveScene().tracks,
+			});
+
+			if (lines.length === 0) {
+				toast.info("No captions to save. Add captions first.");
+				return;
+			}
+
+			downloadBuffer({
+				buffer: new TextEncoder().encode(`${writePlainText({ lines })}\n`)
+					.buffer as ArrayBuffer,
+				filename: captionsTextFileName({
+					base: safeFileBase(activeProject.metadata.name),
+				}),
+				mimeType: "text/plain",
+			});
+
+			toast.success(
+				`Saved ${lines.length} caption${lines.length === 1 ? "" : "s"}`,
+			);
+		} catch (error) {
+			toast.error("Could not save the captions.");
 			console.error(error);
 		}
 	};
@@ -547,6 +579,14 @@ function ExportPopover({
 														Copy text
 													</Button>
 												</div>
+												<Button
+													variant="outline"
+													size="sm"
+													className="h-8 w-full text-xs"
+													onClick={handleDownloadCaptionText}
+												>
+													Download .txt
+												</Button>
 											</div>
 										</SectionContent>
 									</Section>
