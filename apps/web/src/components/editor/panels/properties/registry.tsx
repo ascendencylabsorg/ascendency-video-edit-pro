@@ -40,6 +40,7 @@ import { AnimationsTab } from "@/motion/components/animations-tab";
 import { SilenceTools } from "@/audio-analysis/components/silence-tools";
 import { ScenesTab } from "@/media-index/components/scenes-tab";
 import { StabiliseSection } from "@/stabilise/components/stabilise-section";
+import { DeflickerSection } from "@/deflicker/components/deflicker-section";
 import { FadeTools } from "@/audio-analysis/components/fade-tools";
 import { DuckingTools } from "@/audio-analysis/components/ducking-tools";
 import { BeatTools } from "@/audio-analysis/components/beat-tools";
@@ -137,7 +138,10 @@ function buildTransformTab({
 					sectionKey="transform"
 				/>
 				{element.type === "video" && (
-					<StabiliseSection element={element} trackId={trackId} />
+					<>
+						<StabiliseSection element={element} trackId={trackId} />
+						<DeflickerSection element={element} trackId={trackId} />
+					</>
 				)}
 				{after?.({ trackId })}
 				{(element.type === "image" || element.type === "video") && (
