@@ -862,6 +862,14 @@ function ExportPopover({
 												>
 													EDL (Resolve, Premiere)
 												</Button>
+												<Button
+													variant="outline"
+													size="sm"
+													className="h-8 w-full text-xs"
+													onClick={() => handleTimelineFile("xmeml")}
+												>
+													Premiere / Resolve XML
+												</Button>
 											</div>
 										</SectionContent>
 									</Section>

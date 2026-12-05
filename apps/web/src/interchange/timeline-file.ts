@@ -4,19 +4,30 @@ import { exportSceneToEdl } from "./edl/export";
 import { exportSceneToFcpxml } from "./fcpxml/export";
 import type { FcpxmlMediaAsset } from "./fcpxml/export";
 import { exportSceneToOtio } from "./otio/export";
+import { exportSceneToXmeml } from "./xmeml/export";
 
-export type TimelineFileKind = "otio" | "fcpxml" | "edl";
+export type TimelineFileKind = "otio" | "fcpxml" | "edl" | "xmeml";
 
 export const TIMELINE_FILE_LABELS: Record<TimelineFileKind, string> = {
 	otio: "OpenTimelineIO",
 	fcpxml: "Final Cut Pro XML",
 	edl: "EDL",
+	xmeml: "Premiere / Resolve XML",
 };
 
 export const TIMELINE_FILE_MIME: Record<TimelineFileKind, string> = {
 	otio: "application/json",
 	fcpxml: "application/xml",
 	edl: "text/plain",
+	xmeml: "application/xml",
+};
+
+/** The download extension; xmeml is the FCP7 XML that Premiere and Resolve open. */
+export const TIMELINE_FILE_EXTENSIONS: Record<TimelineFileKind, string> = {
+	otio: ".otio",
+	fcpxml: ".fcpxml",
+	edl: ".edl",
+	xmeml: ".xml",
 };
 
 export interface TimelineFileAsset {
@@ -80,7 +91,7 @@ export function buildTimelineFile({
 	scene,
 	mediaAssets,
 }: BuildTimelineFileInput): TimelineFile {
-	const filename = `${safeFileBase(project.metadata.name)}.${kind}`;
+	const filename = `${safeFileBase(project.metadata.name)}${TIMELINE_FILE_EXTENSIONS[kind]}`;
 	const mimeType = TIMELINE_FILE_MIME[kind];
 
 	if (kind === "otio") {
@@ -100,6 +111,15 @@ export function buildTimelineFile({
 	if (kind === "edl") {
 		const { text, warnings } = exportSceneToEdl({ project, scene });
 		return { filename, text, mimeType, warnings };
+	}
+
+	if (kind === "xmeml") {
+		const { xml, warnings } = exportSceneToXmeml({
+			project,
+			scene,
+			mediaAssets: mediaAssets.filter(isFcpxmlMediaAsset),
+		});
+		return { filename, text: xml, mimeType, warnings };
 	}
 
 	const { xml, warnings } = exportSceneToFcpxml({
