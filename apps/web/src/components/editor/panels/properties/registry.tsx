@@ -38,6 +38,7 @@ import { TransitionTab } from "@/transitions/components/transition-tab";
 import { AnimationsTab } from "@/motion/components/animations-tab";
 import { SilenceTools } from "@/audio-analysis/components/silence-tools";
 import { ScenesTab } from "@/media-index/components/scenes-tab";
+import { StabiliseSection } from "@/stabilise/components/stabilise-section";
 import { FadeTools } from "@/audio-analysis/components/fade-tools";
 import { DuckingTools } from "@/audio-analysis/components/ducking-tools";
 import { BeatTools } from "@/audio-analysis/components/beat-tools";
@@ -123,12 +124,17 @@ function buildTransformTab({
 		label: "Transform",
 		icon: <HugeiconsIcon icon={ArrowExpandIcon} size={16} />,
 		content: ({ trackId }) => (
-			<ElementParamsTab
-				element={element}
-				trackId={trackId}
-				paramKeys={TRANSFORM_PARAM_KEYS}
-				sectionKey="transform"
-			/>
+			<>
+				<ElementParamsTab
+					element={element}
+					trackId={trackId}
+					paramKeys={TRANSFORM_PARAM_KEYS}
+					sectionKey="transform"
+				/>
+				{element.type === "video" && (
+					<StabiliseSection element={element} trackId={trackId} />
+				)}
+			</>
 		),
 	};
 }
