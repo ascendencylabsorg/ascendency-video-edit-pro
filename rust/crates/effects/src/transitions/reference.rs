@@ -6,8 +6,11 @@
 
 use super::presets::{TRANSITION_PRESETS, TransitionPresetInfo, pack_params};
 
-const SQRT_2: f32 = 1.414213562373;
-const PI: f32 = 3.141592653589;
+use std::f32::consts::{PI, SQRT_2};
+
+/// Dreamy's phase is the literal 3.14 in the original GLSL, not pi; kept exact so the port matches.
+#[allow(clippy::approx_constant)]
+const DREAMY_PHASE: f32 = 3.14;
 
 type Sample<'a> = dyn Fn([f32; 2]) -> [f32; 4] + 'a;
 
@@ -186,7 +189,7 @@ pub fn evaluate(
         }
         "dreamy" => {
             let from_offset = offset(progress, uv[0], 0.0);
-            let to_offset = offset(1.0 - progress, uv[0], 3.14);
+            let to_offset = offset(1.0 - progress, uv[0], DREAMY_PHASE);
             mix4(
                 sample(from, [uv[0] + from_offset[0], uv[1] + from_offset[1]]),
                 sample(to, [uv[0] + to_offset[0], uv[1] + to_offset[1]]),
