@@ -1,4 +1,5 @@
 import { parseAss } from "./ass";
+import { parseLrc } from "./lrc";
 import { parseSrt } from "./srt";
 import { parseVtt } from "./vtt";
 import type { ParseSubtitleResult } from "./types";
@@ -20,6 +21,8 @@ export function parseSubtitleFile({
 			return parseAss({ input });
 		case "vtt":
 			return parseVtt({ input });
+		case "lrc":
+			return parseLrc({ input });
 		default:
 			throw new Error("Unsupported subtitle format");
 	}

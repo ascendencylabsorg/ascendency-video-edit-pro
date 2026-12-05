@@ -283,7 +283,7 @@ export function Captions() {
 			<input
 				ref={fileInputRef}
 				type="file"
-				accept=".srt,.ass,.vtt"
+				accept=".srt,.ass,.vtt,.lrc"
 				className="hidden"
 				onChange={(event) => void handleFileChange({ event })}
 			/>
