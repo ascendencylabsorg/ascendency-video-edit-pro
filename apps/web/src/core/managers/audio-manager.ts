@@ -6,7 +6,10 @@ import type { AudioClipSource } from "@/media/audio";
 import { createAudioContext, collectAudioClips } from "@/media/audio";
 import { hasAnimatedVolume } from "@/timeline/audio-state";
 import { createAudioMasteringChain } from "@/media/audio-mastering";
-import { getClipTimeAtSourceTime, getSourceTimeAtClipTime } from "@/retime";
+import {
+	getClipSecondsAtSourceSeconds,
+	getSourceSecondsAtClipSeconds,
+} from "@/retime";
 import type { WrappedAudioBuffer } from "mediabunny";
 import {
 	AudioPlaybackSources,
@@ -256,8 +259,8 @@ export class AudioManager {
 		}
 		const sourceStartTime =
 			clip.trimStart +
-			getSourceTimeAtClipTime({
-				clipTime: iteratorStartTime - clip.startTime,
+			getSourceSecondsAtClipSeconds({
+				clipSeconds: iteratorStartTime - clip.startTime,
 				retime: clip.retime,
 			});
 
@@ -271,8 +274,8 @@ export class AudioManager {
 
 			const timelineTime =
 				clip.startTime +
-				getClipTimeAtSourceTime({
-					sourceTime: timestamp - clip.trimStart,
+				getClipSecondsAtSourceSeconds({
+					sourceSeconds: timestamp - clip.trimStart,
 					retime: clip.retime,
 				});
 			if (timelineTime >= clipEnd) break;
