@@ -32,6 +32,11 @@ export function formatChapterTime({ seconds }: { seconds: number }): string {
 	return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
 }
 
+/** The download name for a chapter list, always ending in -chapters.txt. */
+export function chaptersFileName({ base }: { base: string }): string {
+	return base.length === 0 ? "chapters.txt" : `${base}-chapters.txt`;
+}
+
 /**
  * Bookmark times in seconds to a YouTube chapter list.
  *
