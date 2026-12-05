@@ -4,6 +4,7 @@ import type { ParamValues } from "@/params";
 export const BACKGROUND_EFFECT_TYPE = "background";
 
 export interface BackgroundParameters {
+	remove: number;
 	blur: number;
 	dim: number;
 	desaturate: number;
@@ -12,6 +13,7 @@ export interface BackgroundParameters {
 }
 
 export const DEFAULT_BACKGROUND_PARAMETERS: BackgroundParameters = {
+	remove: 0,
 	blur: 0,
 	dim: 0,
 	desaturate: 0,
@@ -26,6 +28,7 @@ export function resolveBackgroundParameters(params: ParamValues): BackgroundPara
 		return typeof input === "number" && Number.isFinite(input) ? Math.max(min, Math.min(1, input)) : 0;
 	};
 	return {
+		remove: value({ key: "remove" }),
 		blur: value({ key: "blur" }),
 		dim: value({ key: "dim" }),
 		desaturate: value({ key: "desaturate" }),
@@ -39,6 +42,7 @@ export const backgroundEffectDefinition: EffectDefinition = {
 	name: "Background separation",
 	keywords: ["background", "portrait", "person", "blur", "dim", "subject"],
 	params: [
+		{ key: "remove", label: "Remove background", type: "number", default: 0, min: 0, max: 1, step: 0.01 },
 		{ key: "blur", label: "Background blur", type: "number", default: 0, min: 0, max: 1, step: 0.01 },
 		{ key: "dim", label: "Background dim", type: "number", default: 0, min: 0, max: 1, step: 0.01 },
 		{ key: "desaturate", label: "Background desaturation", type: "number", default: 0, min: 0, max: 1, step: 0.01 },
