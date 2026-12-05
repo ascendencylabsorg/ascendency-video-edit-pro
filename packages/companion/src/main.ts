@@ -193,6 +193,7 @@ const toolSchemas: Record<AgentTool, object> = {
 		required: ["plan"],
 	},
 	get_edit_history: { type: "object", properties: {}, additionalProperties: false },
+	list_bookmarks: { type: "object", properties: {}, additionalProperties: false },
 };
 
 const write = (message: object) => process.stdout.write(`${JSON.stringify(message)}\n`);

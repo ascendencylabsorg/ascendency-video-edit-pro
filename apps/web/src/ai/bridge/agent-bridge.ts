@@ -6,6 +6,7 @@ import { editPlanSchema, type EditPlan } from "@/editing/operations";
 import { resolveTextStyle } from "@/editing/text-presets";
 import { loadFonts } from "@/fonts/google-fonts";
 import { buildProjectContext } from "../context";
+import { bookmarksForAgent } from "./bookmarks";
 import { connectionFailureMessage, localNetworkPermission } from "./connection-help";
 import {
 	BRIDGE_DEFAULT_PORT,
@@ -144,6 +145,7 @@ export class AgentBridge {
 		if (tool === "list_looks") return LOOKS.map((look) => ({ key: lookKey(look), id: look.id, version: look.version, name: look.name, description: look.description }));
 		if (tool === "list_library") return listLibrary();
 		if (tool === "get_edit_history") return this.editor.editing.journal();
+		if (tool === "list_bookmarks") return bookmarksForAgent({ bookmarks: this.editor.scenes.getActiveScene().bookmarks });
 		// Face avoidance measures the rendered phrase. Load validated caption fonts before
 		// the synchronous gateway stages it, so measurements cannot use a temporary face.
 		const parsed = editPlanSchema.safeParse(args.plan);

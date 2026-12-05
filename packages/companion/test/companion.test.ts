@@ -64,12 +64,12 @@ beforeAll(async () => {
 afterAll(() => proc.kill());
 
 describe("companion", () => {
-	test("speaks MCP: initialize records the agent's name and lists exactly five tools", async () => {
+	test("speaks MCP: initialize records the agent's name and lists exactly seven tools", async () => {
 		const init = await mcp("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "claude-code", version: "test" }, capabilities: {} });
 		expect((init.result as { serverInfo: { name: string } }).serverInfo.name).toBe("ascendency-video-edit-pro");
 		const list = await mcp("tools/list");
 		const names = (list.result as { tools: { name: string }[] }).tools.map((tool) => tool.name);
-		expect(names).toEqual(["get_project_context", "list_looks", "list_library", "validate_edit_plan", "propose_edit_plan", "get_edit_history"]);
+		expect(names).toEqual(["get_project_context", "list_looks", "list_library", "validate_edit_plan", "propose_edit_plan", "get_edit_history", "list_bookmarks"]);
 	});
 
 	test("tools fail clearly when no editor is connected", async () => {

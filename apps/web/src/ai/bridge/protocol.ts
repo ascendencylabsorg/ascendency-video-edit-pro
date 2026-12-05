@@ -10,7 +10,15 @@ export const BRIDGE_DEFAULT_PORT = 47827;
 export const BRIDGE_PATH = "/bridge";
 export const BRIDGE_PROTOCOL_VERSION = 1;
 
-export const AGENT_TOOLS = ["get_project_context", "list_looks", "list_library", "validate_edit_plan", "propose_edit_plan", "get_edit_history"] as const;
+export const AGENT_TOOLS = [
+	"get_project_context",
+	"list_looks",
+	"list_library",
+	"validate_edit_plan",
+	"propose_edit_plan",
+	"get_edit_history",
+	"list_bookmarks",
+] as const;
 export type AgentTool = (typeof AGENT_TOOLS)[number];
 
 export type BrowserToCompanion =
@@ -60,6 +68,7 @@ export const TOOL_DESCRIPTIONS: Record<AgentTool, string> = {
 	propose_edit_plan:
 		`Show an edit plan to the person: it is previewed in their viewer with your rationale, and waits until they accept or discard it (up to 10 minutes). Add rationale:["Short reason"] beside plan. Returns their decision and, if accepted, the new revision.\n${EDIT_PLAN_GUIDE}`,
 	get_edit_history: "Read the journal of edits applied through the director and agents in this project.",
+	list_bookmarks: "List the active scene's bookmarks, oldest first: seconds on the timeline, note and color (null when unset). Read-only; changes nothing.",
 };
 
 /** Validates every message the editor receives from the companion: a system boundary, so nothing is trusted. */
