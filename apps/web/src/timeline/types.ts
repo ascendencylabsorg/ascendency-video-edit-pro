@@ -83,8 +83,14 @@ export interface SceneTracks {
  */
 export interface SpeedCurve {
 	points: number[];
-	/** Source length the curve covers, in the same unit as sourceTime. */
+	/** Source length THIS clip covers, in the same unit as sourceTime. */
 	sourceSpan: number;
+	/**
+	 * The part of the original curve this clip plays, as fractions 0..1 of the
+	 * original curve. Defaults to [0, 1]. Lets the clip keep its slice of a
+	 * curve after a split without rescaling the points.
+	 */
+	window?: [number, number];
 }
 
 export interface RetimeConfig {
