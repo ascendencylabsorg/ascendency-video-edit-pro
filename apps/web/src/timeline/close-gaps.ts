@@ -1,5 +1,6 @@
 import { mediaTime, type MediaTime } from "@/wasm";
 import type { PlannedElementMove } from "@/timeline/group-move/types";
+import type { SceneTracks } from "@/timeline/types";
 
 /**
  * Plans moves that close the empty gaps on one track, keeping the clips in
@@ -40,4 +41,24 @@ export function planCloseGaps({
 	}
 
 	return moves;
+}
+
+/**
+ * Plans the moves that close the gaps on every track of a scene: the main
+ * track first, then each overlay track in array order, then each audio track
+ * in array order.
+ *
+ * Each track is closed on its own — nothing is aligned across tracks — so the
+ * result is simply the per-track plans concatenated.
+ */
+export function planCloseGapsAllTracks({
+	tracks,
+}: {
+	tracks: SceneTracks;
+}): PlannedElementMove[] {
+	const allTracks = [tracks.main, ...tracks.overlay, ...tracks.audio];
+
+	return allTracks.flatMap((track) =>
+		planCloseGaps({ trackId: track.id, elements: track.elements }),
+	);
 }

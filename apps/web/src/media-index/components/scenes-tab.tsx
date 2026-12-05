@@ -24,7 +24,7 @@ import {
 } from "@/timeline/bookmarks";
 import { shotListText, shotRows, type ShotRow } from "@/media-index/shot-list";
 import { hasMediaId } from "@/timeline/element-utils";
-import { planCloseGaps } from "@/timeline/close-gaps";
+import { planCloseGaps, planCloseGapsAllTracks } from "@/timeline/close-gaps";
 import { mediaTime } from "@/wasm";
 import type { VideoElement } from "@/timeline";
 
@@ -201,6 +201,25 @@ export function ScenesTab({
 		}
 	};
 
+	const closeGapsOnEveryTrack = () => {
+		try {
+			const moves = planCloseGapsAllTracks({
+				tracks: editor.scenes.getActiveScene().tracks,
+			});
+			if (moves.length === 0) {
+				toast.info("No gaps on any track.");
+				return;
+			}
+			editor.timeline.moveElements({ moves });
+			toast.success(
+				`Closed gaps: moved ${moves.length} clip${moves.length === 1 ? "" : "s"}`,
+			);
+		} catch (error) {
+			toast.error("Could not close the gaps.");
+			console.error(error);
+		}
+	};
+
 	return (
 		<Section collapsible sectionKey={`${element.id}:scene-cuts`}>
 			<SectionHeader>
@@ -248,6 +267,14 @@ export function ScenesTab({
 							onClick={closeGaps}
 						>
 							Close gaps
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={closeGapsOnEveryTrack}
+						>
+							Close gaps on every track
 						</Button>
 					</div>
 					{shots.length > 0 && (
