@@ -77,7 +77,8 @@ export function LoudnessTools({
 		() => measuredLoudnessCache.get(element.id) ?? null,
 	);
 	// The measurement is of the source file; the clip's own volume rides on top.
-	const volumeDb = typeof element.params.volume === "number" ? element.params.volume : 0;
+	const volumeDb =
+		typeof element.params.volume === "number" ? element.params.volume : 0;
 	const playedPeak =
 		measured === null
 			? null
@@ -155,8 +156,8 @@ export function LoudnessTools({
 							{playedPeak > TRUE_PEAK_LIMIT_DB ? (
 								<>
 									<p className="text-destructive text-xs">
-										Peak {playedPeak.toFixed(1)} dBTP. Above -1 dBTP can
-										distort after upload.
+										Peak {playedPeak.toFixed(1)} dBTP. Above -1 dBTP can distort
+										after upload.
 									</p>
 									<Button
 										variant="secondary"
