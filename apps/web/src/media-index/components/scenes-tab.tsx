@@ -24,6 +24,7 @@ import {
 } from "@/timeline/bookmarks";
 import { shotListText, shotRows, type ShotRow } from "@/media-index/shot-list";
 import { hasMediaId } from "@/timeline/element-utils";
+import { planCloseGaps } from "@/timeline/close-gaps";
 import { mediaTime } from "@/wasm";
 import type { VideoElement } from "@/timeline";
 
@@ -179,6 +180,27 @@ export function ScenesTab({
 		}
 	};
 
+	const closeGaps = () => {
+		try {
+			const main = editor.scenes.getActiveScene().tracks.main;
+			const moves = planCloseGaps({
+				trackId: main.id,
+				elements: main.elements,
+			});
+			if (moves.length === 0) {
+				toast.info("No gaps on the main track.");
+				return;
+			}
+			editor.timeline.moveElements({ moves });
+			toast.success(
+				`Closed gaps: moved ${moves.length} clip${moves.length === 1 ? "" : "s"}`,
+			);
+		} catch (error) {
+			toast.error("Could not close the gaps.");
+			console.error(error);
+		}
+	};
+
 	return (
 		<Section collapsible sectionKey={`${element.id}:scene-cuts`}>
 			<SectionHeader>
@@ -218,6 +240,14 @@ export function ScenesTab({
 							onClick={splitAtBookmarks}
 						>
 							Split at bookmarks
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={closeGaps}
+						>
+							Close gaps
 						</Button>
 					</div>
 					{shots.length > 0 && (
