@@ -1,10 +1,24 @@
 import { useRef } from "react";
 import { useEditor } from "@/editor/use-editor";
 import { NumberField } from "@/components/ui/number-field";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { DashboardSpeed02Icon } from "@hugeicons/core-free-icons";
 import { buildConstantRetime } from "@/retime";
+import {
+	CUSTOM_CURVE,
+	NO_CURVE,
+	SPEED_CURVE_OPTIONS,
+	curveChoiceOf,
+	retimeForChoice,
+} from "@/speed/curve-choice";
 import {
 	DEFAULT_RETIME_RATE,
 	MIN_RETIME_RATE,
@@ -70,6 +84,11 @@ export function SpeedTab({
 	});
 	const isPitchPreserveAvailable = canMaintainPitch({ rate });
 	const maintainPitch = element.retime?.maintainPitch ?? false;
+	const curveChoice = curveChoiceOf({ retime: element.retime });
+	const curveOptions =
+		curveChoice === CUSTOM_CURVE
+			? [...SPEED_CURVE_OPTIONS, { value: CUSTOM_CURVE, label: "Custom" }]
+			: SPEED_CURVE_OPTIONS;
 	const pendingRateRef = useRef(rate);
 
 	const commitRetime = ({
@@ -119,6 +138,7 @@ export function SpeedTab({
 						<NumberField
 							icon={<HugeiconsIcon icon={DashboardSpeed02Icon} />}
 							value={speedDraft.displayValue}
+							disabled={curveChoice !== NO_CURVE}
 							suffix="x"
 							scrubRanges={[
 								{ from: 0.01, to: 1, pixelsPerUnit: 160 },
@@ -138,6 +158,29 @@ export function SpeedTab({
 							}
 							isDefault={rate === DEFAULT_RETIME_RATE}
 						/>
+					</SectionField>
+					<SectionField label="Speed curve">
+						<Select
+							value={curveChoice}
+							onValueChange={(choice) =>
+								editor.timeline.updateElementRetime({
+									trackId,
+									elementId: element.id,
+									retime: retimeForChoice({ choice, element }),
+								})
+							}
+						>
+							<SelectTrigger className="w-full">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								{curveOptions.map((option) => (
+									<SelectItem key={option.value} value={option.value}>
+										{option.label}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
 					</SectionField>
 					<div className="flex items-center justify-between">
 						<span className="text-sm">Change pitch</span>
