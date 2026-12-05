@@ -89,6 +89,7 @@ import { cn } from "@/utils/ui";
 import { usePropertiesStore } from "@/components/editor/panels/properties/stores/properties-store";
 import { getTrackTypeForElementType } from "@/timeline/placement/compatibility";
 import { useTimelineStore } from "@/timeline/timeline-store";
+import { jobText, useClipJob } from "@/timeline/clip-jobs";
 import { KEYFRAME_LANE_HEIGHT_PX } from "./layout";
 import {
 	getExpandedRows,
@@ -591,6 +592,7 @@ function ElementInner({
 	const isReducedOpacity =
 		(canElementBeHidden(visibleElement) && visibleElement.hidden) ||
 		isDropTarget;
+	const job = useClipJob({ elementId: element.id });
 	return (
 		<div
 			className="absolute top-0 bottom-0"
@@ -642,6 +644,20 @@ function ElementInner({
 					</button>
 				</div>
 			</div>
+
+			{job && (
+				<div className="pointer-events-none absolute inset-x-0 bottom-0 overflow-hidden">
+					<span className="block truncate px-1.5 text-[0.6rem] leading-tight text-white/75">
+						{jobText({ job })}
+					</span>
+					<div className="h-[3px] w-full bg-black/30">
+						<div
+							className="h-full bg-primary"
+							style={{ width: `${job.progress * 100}%` }}
+						/>
+					</div>
+				</div>
+			)}
 
 			{isSelected && (
 				<>
