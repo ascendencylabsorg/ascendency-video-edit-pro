@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 /* eslint-disable opencut/prefer-object-params -- test fixtures read best with positional shorthand. */
 import type { MediaTime } from "@/wasm";
 import {
+	activityRanges,
 	findActiveTransition,
 	isClipVisibleAt,
 	type MainClip,
@@ -153,6 +154,50 @@ describe("sourceTimeAt", () => {
 				retimeSourceTime: (value) => 2 * value,
 			}),
 		).toBe(3 * S);
+	});
+});
+
+describe("activityRanges", () => {
+	test("a fade widens the outgoing end and the incoming start", () => {
+		const ranges = activityRanges(ab());
+
+		expect(ranges.get("A")).toEqual({ activeStart: 0, activeEnd: 10.5 * S });
+		expect(ranges.get("B")).toEqual({
+			activeStart: 9.5 * S,
+			activeEnd: 20 * S,
+		});
+	});
+
+	test("clips without transitions keep their own spans", () => {
+		const ranges = activityRanges([clip("A", 0, 10), clip("B", 12, 5)]);
+
+		expect(ranges.get("A")).toEqual({ activeStart: 0, activeEnd: 10 * S });
+		expect(ranges.get("B")).toEqual({ activeStart: 12 * S, activeEnd: 17 * S });
+	});
+
+	test("a chain extends the middle clip on both sides", () => {
+		const ranges = activityRanges([
+			clip("A", 0, 10, transition(2)),
+			clip("B", 10, 4, transition(2)),
+			clip("C", 14, 10),
+		]);
+
+		expect(ranges.get("A")).toEqual({ activeStart: 0, activeEnd: 11 * S });
+		expect(ranges.get("B")).toEqual({ activeStart: 9 * S, activeEnd: 15 * S });
+		expect(ranges.get("C")).toEqual({ activeStart: 13 * S, activeEnd: 24 * S });
+	});
+
+	test("a pair that is not adjacent leaves both spans alone", () => {
+		const ranges = activityRanges([
+			clip("A", 0, 10, transition(1)),
+			{ ...clip("B", 10, 10), startTime: mt(10 * S + 1) },
+		]);
+
+		expect(ranges.get("A")).toEqual({ activeStart: 0, activeEnd: 10 * S });
+		expect(ranges.get("B")).toEqual({
+			activeStart: 10 * S + 1,
+			activeEnd: 20 * S + 1,
+		});
 	});
 });
 

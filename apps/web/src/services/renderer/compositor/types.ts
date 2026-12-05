@@ -23,7 +23,21 @@ export type FrameItemDescriptor =
 	| {
 			type: "sceneEffect";
 			effectPassGroups: EffectPass[][];
+	  }
+	| {
+			type: "transition";
+			presetId: string;
+			progress: number;
+			params: { name: string; value: number[] }[];
+			from: LayerItemDescriptor[];
+			to: LayerItemDescriptor[];
 	  };
+
+/** The layer shape defined once in the union above, reused by transition sides. */
+export type LayerItemDescriptor = Extract<
+	FrameItemDescriptor,
+	{ type: "layer" }
+>;
 
 export type QuadTransformDescriptor = {
 	centerX: number;

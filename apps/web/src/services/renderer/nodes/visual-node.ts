@@ -9,6 +9,12 @@ export interface VisualNodeParams {
 	timeOffset: number;
 	trimStart: number;
 	trimEnd: number;
+	/** First tick the node renders, when a transition extends it past `timeOffset`. */
+	activeStart?: number;
+	/** Exclusive last tick the node renders, when a transition extends it. */
+	activeEnd?: number;
+	/** Length of the source media in ticks, so extended looks hold its edges. */
+	sourceDuration?: number;
 	retime?: RetimeConfig;
 	transform: Transform;
 	animations?: VisualElement["animations"];
