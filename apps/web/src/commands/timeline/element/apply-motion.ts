@@ -133,8 +133,9 @@ function applyPlanCurves({
 	const channel = getEditableScalarChannels({
 		animations,
 		propertyPath: plan.path,
-	})?.channels.find((candidate) => candidate.componentKey === componentKey)
-		?.channel;
+	})?.channels.find(
+		(candidate) => candidate.componentKey === componentKey,
+	)?.channel;
 	if (!channel) {
 		return animations;
 	}

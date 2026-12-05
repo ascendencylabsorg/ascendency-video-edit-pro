@@ -7,7 +7,13 @@ import {
 import { ApplyMotionCommand } from "@/commands/timeline/element";
 import { EditorCore } from "@/core";
 import { fakeEditor, videoClip } from "@/editing/__tests__/fixtures";
-import { type MotionPhase, type MotionPresetId, type MotionPath, planMotion, type RestingValues } from "@/motion";
+import {
+	type MotionPhase,
+	type MotionPresetId,
+	type MotionPath,
+	planMotion,
+	type RestingValues,
+} from "@/motion";
 import { EASE_OUT } from "@/motion/presets";
 import type { SceneTracks } from "@/timeline";
 import { mediaTime, TICKS_PER_SECOND } from "@/wasm";
@@ -133,7 +139,8 @@ test("writes a fade in plan as an opacity pair whose first segment is a bezier",
 
 	const keyframes = keyframesOf({ editor, propertyPath: "opacity" });
 	expect(keyframes.map((keyframe) => Number(keyframe.time))).toEqual([
-		0, MOTION_END,
+		0,
+		MOTION_END,
 	]);
 	expect(keyframes.map((keyframe) => keyframe.value)).toEqual([0, 1]);
 	expect(keyframes.map((keyframe) => keyframe.interpolation)).toEqual([
@@ -184,7 +191,10 @@ test("fade in then fade out keeps both pairs and reapplying fade in replaces onl
 
 	const applied = keyframesOf({ editor, propertyPath: "opacity" });
 	expect(applied.map((keyframe) => Number(keyframe.time))).toEqual([
-		0, MOTION_END, CLIP - MOTION_END, CLIP,
+		0,
+		MOTION_END,
+		CLIP - MOTION_END,
+		CLIP,
 	]);
 	expect(applied.map((keyframe) => keyframe.value)).toEqual([0, 1, 1, 0]);
 
@@ -197,7 +207,10 @@ test("fade in then fade out keeps both pairs and reapplying fade in replaces onl
 
 	const reapplied = keyframesOf({ editor, propertyPath: "opacity" });
 	expect(reapplied.map((keyframe) => Number(keyframe.time))).toEqual([
-		0, MOTION_END, CLIP - MOTION_END, CLIP,
+		0,
+		MOTION_END,
+		CLIP - MOTION_END,
+		CLIP,
 	]);
 	expect(reapplied.map((keyframe) => keyframe.value)).toEqual([0, 1, 1, 0]);
 });
@@ -212,11 +225,16 @@ test("writes a pop in plan as three scale keys per axis with the planned values"
 		phase: "in",
 	}).execute();
 
-	for (const propertyPath of ["transform.scaleX", "transform.scaleY"] as const) {
+	for (const propertyPath of [
+		"transform.scaleX",
+		"transform.scaleY",
+	] as const) {
 		const keyframes = keyframesOf({ editor, propertyPath });
 		expect(keyframes).toHaveLength(3);
 		expect(keyframes.map((keyframe) => Number(keyframe.time))).toEqual([
-			0, Math.round(MOTION_END * 0.7), MOTION_END,
+			0,
+			Math.round(MOTION_END * 0.7),
+			MOTION_END,
 		]);
 		expect(keyframes.map((keyframe) => keyframe.value)).toEqual([0.3, 1.1, 1]);
 	}
@@ -232,9 +250,13 @@ test("writes a slide left in plan as position keys from off-canvas back to the r
 		phase: "in",
 	}).execute();
 
-	const keyframes = keyframesOf({ editor, propertyPath: "transform.positionX" });
+	const keyframes = keyframesOf({
+		editor,
+		propertyPath: "transform.positionX",
+	});
 	expect(keyframes.map((keyframe) => Number(keyframe.time))).toEqual([
-		0, MOTION_END,
+		0,
+		MOTION_END,
 	]);
 	expect(keyframes.map((keyframe) => keyframe.value)).toEqual([1930, 10]);
 });
