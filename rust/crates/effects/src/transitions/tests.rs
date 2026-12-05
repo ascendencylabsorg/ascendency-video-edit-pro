@@ -58,6 +58,26 @@ fn registry_has_the_ordered_stage_one_presets() {
         ("swap", "Swap", "3d"),
         ("squeeze", "Squeeze", "slide"),
         ("fly-eye", "Fly eye", "stylised"),
+        ("whip-pan", "Whip pan", "slide"),
+        ("whip-spin", "Whip spin", "slide"),
+        ("whip-tilt", "Whip tilt", "slide"),
+        ("bounce", "Bounce", "slide"),
+        ("zoom-in-out", "Zoom in and out", "zoom"),
+        ("rotate-scale-fade", "Spin zoom", "zoom"),
+        ("simple-flip", "Flip", "3d"),
+        ("grid-flip", "Grid flip", "3d"),
+        ("page-curl", "Page curl", "3d"),
+        ("window-blinds", "Blinds", "wipe"),
+        ("wind", "Wind", "wipe"),
+        ("clock-wipe", "Clock wipe", "wipe"),
+        ("heart-wipe", "Heart", "shape"),
+        ("star-wipe", "Star", "shape"),
+        ("diamond-wipe", "Diamond", "shape"),
+        ("hexagonalize", "Hexagons", "shape"),
+        ("glitch-memories", "Glitch", "stylised"),
+        ("film-burn", "Film burn", "stylised"),
+        ("light-streaks", "Light streaks", "stylised"),
+        ("tv-off", "TV off", "stylised"),
     ];
     let actual: Vec<(&str, &str, &str)> = TRANSITION_PRESETS
         .iter()
@@ -67,7 +87,28 @@ fn registry_has_the_ordered_stage_one_presets() {
 }
 
 #[test]
+fn grid_flip_tile_size_is_an_integer_vector() {
+    let size = preset("grid-flip")
+        .params
+        .iter()
+        .find(|param| param.name == "size")
+        .expect("grid-flip has a size parameter");
+    assert_eq!(size.kind, ParamKind::Ivec2);
+    assert_eq!(size.kind.components(), 2);
+    assert_eq!(size.default, &[4.0, 4.0]);
+    assert!(
+        size.default.iter().all(|value| value.fract() == 0.0),
+        "ivec2 defaults must be whole numbers"
+    );
+}
+
+#[test]
 fn every_transition_shader_validates() {
+    assert_eq!(
+        TRANSITION_PRESETS.len(),
+        52,
+        "all stage one presets are validated"
+    );
     for preset in TRANSITION_PRESETS {
         let source = assemble_shader(preset.source);
         let module = naga::front::wgsl::parse_str(&source)
@@ -102,6 +143,17 @@ struct EndpointException {
 /// - fade-color and fade-grayscale are exact: their inner smoothstep phases reach 1 exactly.
 /// - cube, doorway (at progress 1), swap, mosaic and burn reach their exact images: their floor,
 ///   reflection and threshold terms all vanish at the endpoints.
+/// - the B5 motion-blur presets (whip-pan, whip-spin, whip-tilt) collapse to a single tap at both
+///   endpoints (their shutter and blur lengths are 0), so every tap reads the same frame.
+/// - bounce, zoom-in-out, simple-flip, window-blinds, wind, page-curl and hexagonalize are exact:
+///   their outward steps, easing zeros and the page curl's outside-the-cylinder branch land on the
+///   outgoing/incoming frame without filtering at progress 0 and 1.
+/// - glitch-memories, film-burn, light-streaks and tv-off are exact at both endpoints: the first
+///   three scale their noise and glow terms by smoothstep(0, 0.05, progress), (1 - progress) and
+///   sin(progress * PI), which are 0 there, and tv-off's radius, fade and white terms are 0 at
+///   t = 0, which its own soft edge places outside the picture.
+/// - heart-wipe and star-wipe are exact: the heart's scale is 0 at progress 0 and its edge is past
+///   the frame at progress 1, and the star's border is only entered at progress > 0.
 const ENDPOINT_EXCEPTIONS: &[EndpointException] = &[
     EndpointException {
         id: "doorway",
@@ -122,6 +174,56 @@ const ENDPOINT_EXCEPTIONS: &[EndpointException] = &[
         tolerance: Some(1e-4),
         undefined: &[[0.1, 0.5], [0.3, 0.5], [0.5, 0.5], [0.7, 0.5], [0.9, 0.5]],
     },
+    EndpointException {
+        id: "rotate-scale-fade",
+        progress: 0.0,
+        reason: "the original normalises (uv - center), which is 0/0 at the centre itself; the test \
+                 grid samples the centre, where the original's own maths has no value",
+        worst_error: 0.0,
+        tolerance: Some(1e-4),
+        undefined: &[[0.5, 0.5]],
+    },
+    EndpointException {
+        id: "rotate-scale-fade",
+        progress: 1.0,
+        reason: "the original normalises (uv - center), which is 0/0 at the centre itself; the test \
+                 grid samples the centre, where the original's own maths has no value",
+        worst_error: 0.0,
+        tolerance: Some(1e-4),
+        undefined: &[[0.5, 0.5]],
+    },
+    EndpointException {
+        id: "grid-flip",
+        progress: 0.0,
+        reason: "the default 4x4 tile seams fall exactly on the u = 0.5 and v = 0.5 test lines, where \
+                 the original's two neighbouring tiles each cover half the pixel and the background \
+                 behind them shows through, so the seam samples are 75% tile instead of 100%; real \
+                 pixels straddle the seam",
+        worst_error: 0.225,
+        tolerance: Some(0.23),
+        undefined: &[],
+    },
+    EndpointException {
+        id: "grid-flip",
+        progress: 1.0,
+        reason: "the default 4x4 tile seams fall exactly on the u = 0.5 and v = 0.5 test lines, where \
+                 the original's two neighbouring tiles each cover half the pixel and the background \
+                 behind them shows through, so the seam samples are 75% tile instead of 100%; real \
+                 pixels straddle the seam",
+        worst_error: 0.225,
+        tolerance: Some(0.23),
+        undefined: &[],
+    },
+    EndpointException {
+        id: "clock-wipe",
+        progress: 0.0,
+        reason: "with the default 90 degree start angle the wipe's leading edge lies exactly on the \
+                 u = 0.5 test line above the centre, and the original's step() is inclusive there, so \
+                 those two samples show the incoming frame instead of the outgoing one",
+        worst_error: 0.65,
+        tolerance: Some(0.66),
+        undefined: &[],
+    },
 ];
 
 /// Every ported formula must land on the outgoing frame at progress 0 and the incoming frame at
@@ -129,6 +231,11 @@ const ENDPOINT_EXCEPTIONS: &[EndpointException] = &[
 /// measured error; nothing else is allowed to drift.
 #[test]
 fn every_transition_matches_the_endpoint_frames() {
+    assert_eq!(
+        TRANSITION_PRESETS.len(),
+        52,
+        "all stage one presets are compared"
+    );
     for preset in TRANSITION_PRESETS {
         for progress in [0.0_f32, 1.0] {
             let exception = ENDPOINT_EXCEPTIONS
@@ -469,6 +576,14 @@ fn gpu_limit(preset_id: &str) -> GpuLimit {
         "cross-zoom" | "swirl" => GpuLimit::Tolerance(8.0 / 255.0),
         "random-squares" | "mosaic" | "burn" => {
             GpuLimit::EndpointsOnly("the hashed tile/noise field differs between CPU and GPU sin()")
+        }
+        // whip-pan, whip-spin and whip-tilt jitter every blur tap, grid-flip hashes each tile's
+        // flip order, film-burn hashes its grain and streaks, and light-streaks hashes its tap
+        // offset: a one-ulp difference in sin() moves those taps/tiles somewhere else entirely.
+        "whip-pan" | "whip-spin" | "whip-tilt" | "grid-flip" | "film-burn" | "light-streaks" => {
+            GpuLimit::EndpointsOnly(
+                "the hashed jitter, order or grain differs between CPU and GPU sin()",
+            )
         }
         _ => GpuLimit::Tolerance(3.0 / 255.0),
     }

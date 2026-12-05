@@ -25,3 +25,4 @@ downloaded by the user's browser from Hugging Face and is not distributed with t
 This product does not include eSpeak NG.
 
 Transition shaders in rust/crates/effects/src/shaders/transitions are ported from GL Transitions (https://github.com/gl-transitions/gl-transitions), MIT licence, see LICENSES/gl-transitions-MIT.txt.
+The Page curl transition (rust/crates/effects/src/shaders/transitions/page-curl.wgsl, ported from InvertedPageCurl.glsl) is Copyright (c) 2010 Hewlett-Packard Development Company, L.P., licensed under the BSD 3-Clause licence, see LICENSES/gl-transitions-BSD-3-Clause-InvertedPageCurl.txt.
