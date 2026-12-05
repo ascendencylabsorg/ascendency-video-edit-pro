@@ -52,7 +52,7 @@ const timesOf = ({ plans, path }: { plans: MotionPlan[]; path: MotionPath }) =>
 	planOf({ plans, path }).keys.map((key) => key.time);
 
 describe("combo presets", () => {
-	test("lists eight unique presets in the order the picker shows them", () => {
+	test("lists sixteen unique presets in the order the picker shows them", () => {
 		expect(COMBO_PRESETS.map((preset) => preset.id)).toEqual([
 			"zoom-in-out",
 			"drop-settle",
@@ -62,6 +62,14 @@ describe("combo presets", () => {
 			"pulse-once",
 			"tilt-in-out",
 			"slide-through",
+			"fade-in-out",
+			"zoom-through",
+			"slide-up-through",
+			"pop-in-out",
+			"squeeze-in-out",
+			"drift",
+			"heartbeat",
+			"diagonal-through",
 		]);
 		expect(COMBO_PRESETS.map((preset) => preset.label)).toEqual([
 			"Zoom in-out",
@@ -72,8 +80,16 @@ describe("combo presets", () => {
 			"Pulse once",
 			"Tilt in-out",
 			"Slide through",
+			"Fade in-out",
+			"Zoom through",
+			"Slide up through",
+			"Pop in-out",
+			"Squeeze in-out",
+			"Drift",
+			"Heartbeat",
+			"Diagonal through",
 		]);
-		expect(new Set(COMBO_PRESETS.map((preset) => preset.id)).size).toBe(8);
+		expect(new Set(COMBO_PRESETS.map((preset) => preset.id)).size).toBe(16);
 	});
 
 	test("offers the clip and track scopes in display order", () => {
