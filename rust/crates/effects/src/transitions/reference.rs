@@ -1603,6 +1603,221 @@ pub fn evaluate(
             };
             tv_screen(uv, t, is_from, screen_color, glow, ratio, from, to)
         }
+        "camera-shake" => {
+            let strength = f1(param("strength"));
+            let jolts = f1(param("jolts"));
+            let blur = f1(param("blur"));
+            let split = f1(param("split"));
+            let open = cs_envelope(progress);
+            let shutter = 0.8 * blur / jolts * open;
+            let lag = 0.2 * split / jolts * open;
+            let mut sum_r = [0.0_f32; 2];
+            let mut sum_g = [0.0_f32; 2];
+            let mut sum_b = [0.0_f32; 2];
+            let mut weight_sum = 0.0_f32;
+            for i in 0..10 {
+                let offset = (i as f32 + 0.5) / 10.0 - 0.5;
+                let t = progress + offset * shutter;
+                let weight = 1.0 - 1.4 * offset.abs();
+                // the cut happens during the exposure: the channels of a tap show the same image
+                let incoming = t >= 0.5;
+                let r = cs_shot(uv, t + lag, incoming, strength, jolts, ratio, from, to);
+                let c = cs_shot(uv, t, incoming, strength, jolts, ratio, from, to);
+                let b = cs_shot(uv, t - lag, incoming, strength, jolts, ratio, from, to);
+                sum_r[0] += weight * r[0];
+                sum_r[1] += weight * r[3];
+                sum_g[0] += weight * c[1];
+                sum_g[1] += weight * c[3];
+                sum_b[0] += weight * b[2];
+                sum_b[1] += weight * b[3];
+                weight_sum += weight;
+            }
+            let alpha = (sum_r[1] + sum_g[1] + sum_b[1]) / (3.0 * weight_sum);
+            if alpha <= 0.0 {
+                return Some([0.0; 4]);
+            }
+            [
+                sum_r[0] / sum_r[1].max(1e-5),
+                sum_g[0] / sum_g[1].max(1e-5),
+                sum_b[0] / sum_b[1].max(1e-5),
+                alpha,
+            ]
+        }
+        "defocus-blur" => {
+            let blur_size = f1(param("blurSize"));
+            let half = 0.5;
+            let d = if progress < half {
+                mix1(0.0, blur_size, progress / half)
+            } else {
+                mix1(blur_size, 0.0, (progress - half) / half)
+            };
+            let offsets = [
+                [-0.326, -0.406],
+                [-0.840, -0.074],
+                [-0.696, 0.457],
+                [-0.203, 0.621],
+                [0.962, -0.195],
+                [0.473, -0.480],
+                [0.519, 0.767],
+                [0.185, -0.893],
+                [0.507, 0.064],
+                [0.896, 0.412],
+                [-0.322, -0.933],
+                [-0.792, -0.598],
+            ];
+            let mut c0 = sample(from, uv);
+            let mut c1 = sample(to, uv);
+            for offset in offsets {
+                let tap = [offset[0] * d + uv[0], offset[1] * d + uv[1]];
+                c0 = add4(c0, sample(from, tap));
+                c1 = add4(c1, sample(to, tap));
+            }
+            for channel in 0..4 {
+                c0[channel] /= 13.0;
+                c1[channel] /= 13.0;
+            }
+            mix4(c0, c1, progress)
+        }
+        "flash-fade" => {
+            let color = &param("color")[..3];
+            let mut brightened_from = sample(from, uv);
+            let mut brightened_to = sample(to, uv);
+            for channel in 0..3 {
+                brightened_from[channel] += progress * color[channel];
+                brightened_to[channel] += (1.0 - progress) * color[channel];
+            }
+            mix4(brightened_from, brightened_to, progress)
+        }
+        "glitch-displace" => {
+            let color1 = sample(from, uv);
+            let color2 = sample(to, uv);
+            let disp = gd_displace(color1, uv, 0.33, 0.7, 1.0 - gd_ease1(progress));
+            let disp2 = gd_displace(color2, uv, 0.33, 0.5, gd_ease2(progress));
+            let d_color1 = sample(to, disp);
+            let d_color2 = sample(from, disp2);
+            let val = gd_ease1(progress);
+            // the original's own luminance weights, not the grayscale helper's Rec.709 ones
+            let grey = 0.299 * d_color2[0].min(d_color1[0])
+                + 0.587 * d_color2[1].min(d_color1[1])
+                + 0.114 * d_color2[2].min(d_color1[2]);
+            let greyed = with_rgb([grey * 2.0, grey * 2.0, grey * 2.0], d_color2[3]);
+            let c1 = mix4(color1, greyed, smoothstep(0.0, 0.5, progress));
+            let c2 = mix4(color2, d_color1, smoothstep(1.0, 0.5, progress));
+            mix4(c1, c2, val)
+        }
+        "overexposure" => {
+            let strength = f1(param("strength"));
+            let from_c = sample(from, uv);
+            let to_c = sample(to, uv);
+            let from_m = 1.0 - progress + (PI * progress).sin() * strength;
+            let to_m = progress + (PI * progress).sin() * strength;
+            [
+                from_c[0] * from_c[3] * from_m + to_c[0] * to_c[3] * to_m,
+                from_c[1] * from_c[3] * from_m + to_c[1] * to_c[3] * to_m,
+                from_c[2] * from_c[3] * from_m + to_c[2] * to_c[3] * to_m,
+                mix1(from_c[3], to_c[3], progress),
+            ]
+        }
+        "shockwave" => {
+            let tile_size = f1(param("tileSize"));
+            let scatter = f1(param("scatter"));
+            let diagonal = f1(param("diagonal"));
+            let prism = f1(param("prism"));
+            let glow = f1(param("glow"));
+            let size = tile_size.max(0.008);
+            let grid = [(ratio / size).floor().max(1.0), (1.0 / size).floor().max(1.0)];
+            let cell = [(uv[0] * grid[0]).floor(), (uv[1] * grid[1]).floor()];
+            let cell_uv = [fract(uv[0] * grid[0]), fract(uv[1] * grid[1])];
+            let center = [(cell[0] + 0.5) / grid[0], (cell[1] + 0.5) / grid[1]];
+            let sweep = mix1(
+                center[0],
+                0.64 * center[0] + 0.36 * (1.0 - center[1]),
+                diagonal.clamp(0.0, 1.0),
+            );
+            let noise = sw_hash(cell);
+            let start = 0.62 * sweep + 0.07 * noise;
+            let t = ((progress - start) / 0.29).clamp(0.0, 1.0);
+            let movement = t * scatter.clamp(0.0, 1.5);
+            let wobble = sw_hash([cell[0] + 19.3, cell[1] + 7.7]) * 2.0 - 1.0;
+            let drift = [0.65 * wobble * movement, -0.95 * movement];
+            let moving = [cell_uv[0] - drift[0], cell_uv[1] - drift[1]];
+            let inside = step(0.012, moving[0])
+                * step(moving[0], 0.988)
+                * step(0.012, moving[1])
+                * step(moving[1], 0.988);
+            let tile_shape = mix1(1.0, inside, smoothstep(0.0, 0.13, t));
+            let old_visibility = 1.0 - smoothstep(0.48, 0.87, t);
+            let old_mask = tile_shape * old_visibility;
+            let old_uv = [
+                (uv[0] - drift[0] / grid[0]).clamp(0.0, 1.0),
+                (uv[1] - drift[1] / grid[1]).clamp(0.0, 1.0),
+            ];
+            let mut old_color = sample(from, old_uv);
+            let flare = (3.14159265 * t).sin();
+            let shift = [0.006 * prism * flare, -0.002 * prism * flare];
+            let offset_color = sample(
+                from,
+                [
+                    (old_uv[0] + shift[0]).clamp(0.0, 1.0),
+                    (old_uv[1] + shift[1]).clamp(0.0, 1.0),
+                ],
+            );
+            old_color[0] = offset_color[0];
+            let mut result = mix4(sample(to, uv), old_color, old_mask);
+            let edge_distance = moving[0]
+                .min(1.0 - moving[0])
+                .min(moving[1])
+                .min(1.0 - moving[1]);
+            let edge = (1.0 - smoothstep(0.0, 0.10, edge_distance)) * inside;
+            let cyan = [0.12, 0.95, 1.0];
+            let pink = [1.0, 0.20, 0.65];
+            let rim = sw_hash([cell[0] + 5.4, cell[1] + 28.6]);
+            for channel in 0..3 {
+                let rim_color = mix1(cyan[channel], pink[channel], rim);
+                result[channel] =
+                    (result[channel] + rim_color * edge * flare * glow * old_mask * 0.60)
+                        .clamp(0.0, 1.0);
+            }
+            result
+        }
+        "motion-blur-slide" => {
+            let easing_time = mb_key_spline(progress, 0.68, 0.01, 0.17, 0.98);
+            let blur = (mb_normpdf(easing_time) - (-5.0_f32).exp()).max(0.0)
+                / (1.0 - (-5.0_f32).exp());
+            let rotation = 180.0 / 180.0 * 3.14159;
+            let first_angle = if easing_time <= 0.5 {
+                rotation * easing_time
+            } else {
+                -rotation + rotation * easing_time
+            };
+            let mut current = uv;
+            current[1] *= 1.0 / ratio;
+            current = mb_rotate_uv(current, first_angle, [1.0, 0.0]);
+            current[1] *= ratio;
+
+            // frame timeInterval by fps=30
+            let time_interval = 0.0167 * 2.0;
+            let next_angle = if easing_time <= 0.5 {
+                rotation * (easing_time + time_interval)
+            } else {
+                -rotation + rotation * (easing_time + time_interval)
+            };
+            let mut next = uv;
+            next[1] *= 1.0 / ratio;
+            next = mb_rotate_uv(next, next_angle, [1.0, 0.0]);
+            next[1] *= ratio;
+
+            let speed = [
+                (next[0] - current[0]) / time_interval * blur * 0.5,
+                (next[1] - current[1]) / time_interval * blur * 0.5,
+            ];
+            mb_blur(current, speed, easing_time > 0.5, from, to)
+        }
+        "barn-door" => {
+            let regress = 1.0 - progress;
+            let s = 2.0 - ((uv[0] - 0.5) / (regress - 1.0)).abs() - 2.0 * regress;
+            mix4(sample(from, uv), sample(to, uv), smoothstep(0.0, 0.5, s))
+        }
         _ => return None,
     })
 }
@@ -2544,4 +2759,249 @@ fn tv_screen(
     let h = 1.0 - (-2.0 * glow * white * (-(dist.max(0.0)) / (0.02 + 0.04 * shrink)).exp()).exp();
     let col = mix4(screen_color, halo, h * (1.0 - fade));
     mix4(col, light, inside * (1.0 - fade))
+}
+
+// ---- Stage 1 order B6 helpers -------------------------------------------------------------
+
+/// CameraShake's `hash12`: the same formula as `gf_hash12`, kept under its own name.
+fn cs_hash12(v: [f32; 2]) -> f32 {
+    let mut v3 = [
+        fract(v[0] * 0.1031),
+        fract(v[1] * 0.1031),
+        fract(v[0] * 0.1031),
+    ];
+    let spread = v3[0] * (v3[1] + 33.33) + v3[1] * (v3[2] + 33.33) + v3[2] * (v3[0] + 33.33);
+    for value in v3.iter_mut() {
+        *value += spread;
+    }
+    fract((v3[0] + v3[1]) * v3[2])
+}
+
+/// GLSL `mirror(v) = 1 - abs(1 - mod(v, 2))`, per component.
+fn cs_mirror(v: [f32; 2]) -> [f32; 2] {
+    let m = [
+        v[0] - 2.0 * (v[0] / 2.0).floor(),
+        v[1] - 2.0 * (v[1] / 2.0).floor(),
+    ];
+    [1.0 - (1.0 - m[0]).abs(), 1.0 - (1.0 - m[1]).abs()]
+}
+
+/// the camera position at jolt key k: offset (x, y) and roll, each in -1..1
+fn cs_jolt(k: f32) -> [f32; 3] {
+    let a = 2.4 * k + 1.2 * cs_hash12([k, 11.0]);
+    let m = 0.55 + 0.45 * cs_hash12([k, 23.0]);
+    [m * a.cos(), m * a.sin(), 2.0 * cs_hash12([k, 37.0]) - 1.0]
+}
+
+fn cs_envelope(t: f32) -> f32 {
+    let h = (1.6 * (1.0 - (2.0 * t - 1.0).abs())).clamp(0.0, 1.0);
+    h * h * (3.0 - 2.0 * h)
+}
+
+/// the image seen by the camera at time t (in progress units), premultiplied
+#[allow(clippy::too_many_arguments)]
+fn cs_shot(
+    uv: [f32; 2],
+    t: f32,
+    incoming: bool,
+    strength: f32,
+    jolts: f32,
+    ratio: f32,
+    from: &Sample<'_>,
+    to: &Sample<'_>,
+) -> [f32; 4] {
+    let env = cs_envelope(t);
+    // a key every 1/jolts, one of them exactly at the cut
+    let s = (t - 0.5) * jolts;
+    let k = s.floor();
+    let g = 1.0 - (s - k);
+    let e = 1.0 - g * g * g;
+    let from_jolt = cs_jolt(k);
+    let to_jolt = cs_jolt(k + 1.0);
+    let j = [
+        mix1(from_jolt[0], to_jolt[0], e) * env,
+        mix1(from_jolt[1], to_jolt[1], e) * env,
+        mix1(from_jolt[2], to_jolt[2], e) * env,
+    ];
+    let omax = 0.14 * strength * env;
+    let rmax = 0.07 * strength * env;
+    let off = [j[0] * omax, j[1] * omax];
+    let roll = j[2] * rmax;
+    // zoom in just enough that the frame edges never show, for any offset and roll up to these
+    let zoom = (rmax.cos() + rmax.sin() * ratio.max(1.0 / ratio)) / (1.0 - 2.0 * omax);
+    let qx = (uv[0] - 0.5) * ratio;
+    let qy = uv[1] - 0.5;
+    // GLSL mat2(cos, sin, -sin, cos) is column-major: (c*x - s*y, s*x + c*y)
+    let (c, s) = (roll.cos(), roll.sin());
+    let r = [(c * qx - s * qy) / zoom, (s * qx + c * qy) / zoom];
+    let p = cs_mirror([r[0] / ratio + 0.5 + off[0], r[1] + 0.5 + off[1]]);
+    let color = if incoming {
+        sample(to, p)
+    } else {
+        sample(from, p)
+    };
+    [
+        color[0] * color[3],
+        color[1] * color[3],
+        color[2] * color[3],
+        color[3],
+    ]
+}
+
+fn gd_random(co: [f32; 2]) -> f32 {
+    let dt = co[0] * 12.9898 + co[1] * 78.233;
+    // GLSL mod(dt, 3.14)
+    let sn = dt - 3.14 * (dt / 3.14).floor();
+    fract(sn.sin() * 43758.5453)
+}
+
+fn gd_voronoi(x: [f32; 2]) -> f32 {
+    let p = [x[0].floor(), x[1].floor()];
+    let f = [fract(x[0]), fract(x[1])];
+    let mut res = 8.0_f32;
+    for j in -1..=1 {
+        for i in -1..=1 {
+            let b = [i as f32, j as f32];
+            let rnd = gd_random([p[0] + b[0], p[1] + b[1]]);
+            let r = [b[0] - f[0] + rnd, b[1] - f[1] + rnd];
+            res = res.min(r[0] * r[0] + r[1] * r[1]);
+        }
+    }
+    res.sqrt()
+}
+
+fn gd_displace(
+    tex: [f32; 4],
+    tex_coord: [f32; 2],
+    dot_depth: f32,
+    texture_depth: f32,
+    strength: f32,
+) -> [f32; 2] {
+    // the original computes these three and never uses them
+    let _b = gd_voronoi([0.003 * tex_coord[0] + 2.0, 0.003 * tex_coord[1] + 2.0]);
+    let _g = gd_voronoi([0.2 * tex_coord[0], 0.2 * tex_coord[1]]);
+    let _r = gd_voronoi([tex_coord[0] - 1.0, tex_coord[1] - 1.0]);
+    let mut dis = [0.0_f32; 4];
+    for channel in 0..4 {
+        dis[channel] = tex[channel] * dot_depth + 1.0 - tex[channel] * texture_depth;
+    }
+
+    dis[0] = dis[0] - 1.0 + texture_depth * dot_depth;
+    dis[1] = dis[1] - 1.0 + texture_depth * dot_depth;
+    dis[0] *= strength;
+    dis[1] *= strength;
+    [tex_coord[0] + dis[0] - 0.0, tex_coord[1] + dis[1]]
+}
+
+fn gd_ease1(t: f32) -> f32 {
+    if t == 0.0 || t == 1.0 {
+        return t;
+    }
+    if t < 0.5 {
+        return 0.5 * 2.0_f32.powf((20.0 * t) - 10.0);
+    }
+    -0.5 * 2.0_f32.powf(10.0 - (t * 20.0)) + 1.0
+}
+
+fn gd_ease2(t: f32) -> f32 {
+    if t == 1.0 {
+        return t;
+    }
+    1.0 - 2.0_f32.powf(-10.0 * t)
+}
+
+fn sw_hash(p: [f32; 2]) -> f32 {
+    fract((p[0] * 127.1 + p[1] * 311.7).sin() * 43758.5453123)
+}
+
+fn mb_rand(co: [f32; 2]) -> f32 {
+    fract((co[0] * 12.9898 + co[1] * 78.233).sin() * 43758.5453)
+}
+
+/// Premultiplied sums, so that transparent samples do not darken the blur.
+fn mb_blur(
+    st: [f32; 2],
+    speed: [f32; 2],
+    incoming: bool,
+    from: &Sample<'_>,
+    to: &Sample<'_>,
+) -> [f32; 4] {
+    let tex_coord = st;
+    let mut color = [0.0_f32; 3];
+    let mut alpha = 0.0_f32;
+    let mut total = 0.0_f32;
+    let offset = mb_rand(st);
+    for i in 0..=20 {
+        let percent = (i as f32 + offset) / 20.0;
+        let weight = 4.0 * (percent - percent * percent);
+        let new_uv = [
+            fract(tex_coord[0] + speed[0] * percent),
+            fract(tex_coord[1] + speed[1] * percent),
+        ];
+        let c = if incoming {
+            sample(to, new_uv)
+        } else {
+            sample(from, new_uv)
+        };
+        for (channel, value) in color.iter_mut().enumerate() {
+            *value += c[channel] * c[3] * weight;
+        }
+        alpha += c[3] * weight;
+        total += weight;
+    }
+    let divisor = alpha.max(1e-5);
+    [color[0] / divisor, color[1] / divisor, color[2] / divisor, alpha / total]
+}
+
+fn mb_a(a1: f32, a2: f32) -> f32 {
+    1.0 - 3.0 * a2 + 3.0 * a1
+}
+
+fn mb_b(a1: f32, a2: f32) -> f32 {
+    3.0 * a2 - 6.0 * a1
+}
+
+fn mb_c(a1: f32) -> f32 {
+    3.0 * a1
+}
+
+fn mb_slope(t: f32, a1: f32, a2: f32) -> f32 {
+    3.0 * mb_a(a1, a2) * t * t + 2.0 * mb_b(a1, a2) * t + mb_c(a1)
+}
+
+fn mb_calc_bezier(t: f32, a1: f32, a2: f32) -> f32 {
+    ((mb_a(a1, a2) * t + mb_b(a1, a2)) * t + mb_c(a1)) * t
+}
+
+fn mb_t_for_x(x: f32, m1: f32, m2: f32) -> f32 {
+    let mut guess = x;
+    for _ in 0..4 {
+        let slope = mb_slope(guess, m1, m2);
+        if slope == 0.0 {
+            return guess;
+        }
+        let current_x = mb_calc_bezier(guess, m1, m2) - x;
+        guess -= current_x / slope;
+    }
+    guess
+}
+
+fn mb_key_spline(x: f32, m1: f32, y1: f32, m2: f32, y2: f32) -> f32 {
+    if m1 == y1 && m2 == y2 {
+        return x;
+    }
+    // x to t, t to y
+    mb_calc_bezier(mb_t_for_x(x, m1, m2), y1, y2)
+}
+
+fn mb_normpdf(x: f32) -> f32 {
+    let d = x - 0.5;
+    (-20.0 * d * d).exp()
+}
+
+/// GLSL mat2(c, -s, s, c) is column-major: (c*x - s*y, s*x + c*y).
+fn mb_rotate_uv(uv: [f32; 2], angle: f32, anchor: [f32; 2]) -> [f32; 2] {
+    let p = [uv[0] - anchor[0], uv[1] - anchor[1]];
+    let (s, c) = (angle.sin(), angle.cos());
+    [c * p[0] + s * p[1] + anchor[0], -s * p[0] + c * p[1] + anchor[1]]
 }

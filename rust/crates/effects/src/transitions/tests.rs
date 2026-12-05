@@ -78,6 +78,14 @@ fn registry_has_the_ordered_stage_one_presets() {
         ("film-burn", "Film burn", "stylised"),
         ("light-streaks", "Light streaks", "stylised"),
         ("tv-off", "TV off", "stylised"),
+        ("camera-shake", "Shake", "stylised"),
+        ("defocus-blur", "Blur", "basic"),
+        ("flash-fade", "Flash", "basic"),
+        ("glitch-displace", "Glitch blocks", "stylised"),
+        ("overexposure", "Overexposure", "basic"),
+        ("shockwave", "Shockwave", "stylised"),
+        ("motion-blur-slide", "Motion blur", "slide"),
+        ("barn-door", "Barn door", "wipe"),
     ];
     let actual: Vec<(&str, &str, &str)> = TRANSITION_PRESETS
         .iter()
@@ -106,7 +114,7 @@ fn grid_flip_tile_size_is_an_integer_vector() {
 fn every_transition_shader_validates() {
     assert_eq!(
         TRANSITION_PRESETS.len(),
-        52,
+        60,
         "all stage one presets are validated"
     );
     for preset in TRANSITION_PRESETS {
@@ -154,6 +162,12 @@ struct EndpointException {
 ///   t = 0, which its own soft edge places outside the picture.
 /// - heart-wipe and star-wipe are exact: the heart's scale is 0 at progress 0 and its edge is past
 ///   the frame at progress 1, and the star's border is only entered at progress > 0.
+/// - the B6 hash presets need no entry: camera-shake multiplies its jolt offset and roll by
+///   envelope(progress), glitch-displace weights its displaced samples by smoothstep and ease1
+///   phases that are 0 or 1 at the endpoints, shockwave's old mask and rim glow are 0 there, and
+///   motion-blur-slide's blur length is exp(-5) - exp(-5) = 0, so each port lands on the frame
+///   (measured worst errors: 6.0e-8, 0, 0 and 2.4e-7). Their hashes only move the mid-transition
+///   frames, which is why they are endpoint-only in the native GPU test.
 const ENDPOINT_EXCEPTIONS: &[EndpointException] = &[
     EndpointException {
         id: "doorway",
@@ -224,6 +238,15 @@ const ENDPOINT_EXCEPTIONS: &[EndpointException] = &[
         tolerance: Some(0.66),
         undefined: &[],
     },
+    EndpointException {
+        id: "barn-door",
+        progress: 0.0,
+        reason: "the original divides (uv.x - 0.5) by (regress - 1), which is 0 at progress 0, so the \
+                 centre column is 0/0 = NaN; every other pixel is exactly the outgoing frame",
+        worst_error: 0.0,
+        tolerance: Some(1e-4),
+        undefined: &[[0.5, 0.1], [0.5, 0.3], [0.5, 0.5], [0.5, 0.7], [0.5, 0.9]],
+    },
 ];
 
 /// Every ported formula must land on the outgoing frame at progress 0 and the incoming frame at
@@ -233,7 +256,7 @@ const ENDPOINT_EXCEPTIONS: &[EndpointException] = &[
 fn every_transition_matches_the_endpoint_frames() {
     assert_eq!(
         TRANSITION_PRESETS.len(),
-        52,
+        60,
         "all stage one presets are compared"
     );
     for preset in TRANSITION_PRESETS {
@@ -574,7 +597,12 @@ fn gpu_limit(preset_id: &str) -> GpuLimit {
     match preset_id {
         // cross-zoom averages 41 bilinear taps per pixel and swirl 12, so their rounding is looser.
         "cross-zoom" | "swirl" => GpuLimit::Tolerance(8.0 / 255.0),
-        "random-squares" | "mosaic" | "burn" => {
+        // glitch-displace hashes each voronoi cell, shockwave hashes each tile's start, drift and
+        // rim colour, camera-shake hashes every jolt key (the same hash12 the whip presets use) and
+        // motion-blur-slide hashes its tap offset: a one-ulp difference in sin() moves those
+        // tiles/taps somewhere else entirely.
+        "random-squares" | "mosaic" | "burn" | "camera-shake" | "glitch-displace" | "shockwave"
+        | "motion-blur-slide" => {
             GpuLimit::EndpointsOnly("the hashed tile/noise field differs between CPU and GPU sin()")
         }
         // whip-pan, whip-spin and whip-tilt jitter every blur tap, grid-flip hashes each tile's
@@ -676,4 +704,49 @@ fn native_gpu_transitions_match_reference() {
     }
     println!("GPU: {compared} channel comparisons; max error {max_error}");
     println!("GPU: compared at the endpoints only: {endpoints_only:?}");
+}
+
+/// B6's mid-transition maths, checked against hand-computed values. The endpoint test cannot see
+/// these: at progress 0 and 1 every hash term and ease phase is multiplied away.
+#[test]
+fn b6_mid_frame_formulas_match_the_originals() {
+    let uv = [0.3, 0.7];
+    // flash-fade at progress 0.5: brighten each frame by half the flash colour, then crossfade.
+    let color = [0.9, 0.4, 0.2];
+    let from = from_field(uv);
+    let to = to_field(uv);
+    let expected: [f32; 4] = std::array::from_fn(|i| {
+        let brighten = if i < 3 { 0.5 * color[i] } else { 0.0 };
+        0.5 * (from[i] + brighten) + 0.5 * (to[i] + brighten)
+    });
+    assert_eq!(reference_at("flash-fade", uv, 0.5), expected);
+
+    // overexposure at progress 0.5: both frames are scaled by 0.5 + sin(pi/2) * 0.6 = 1.1 and added.
+    let from = from_field(uv);
+    let to = to_field(uv);
+    let actual = reference_at("overexposure", uv, 0.5);
+    let expected = [
+        from[0] * from[3] * 1.1 + to[0] * to[3] * 1.1,
+        from[1] * from[3] * 1.1 + to[1] * to[3] * 1.1,
+        from[2] * from[3] * 1.1 + to[2] * to[3] * 1.1,
+        0.5 * from[3] + 0.5 * to[3],
+    ];
+    for channel in 0..4 {
+        assert!((actual[channel] - expected[channel]).abs() <= 1e-6);
+    }
+
+    // barn-door at progress 0.5, uv (0.1, 0.9): s = 2 - |(-0.4)/(-0.5)| - 1 = 0.2, so the edge
+    // has opened 0.352 of the way: smoothstep(0, 0.5, 0.2) = 0.4^2 * (3 - 0.8) = 0.352.
+    let from = from_field([0.1, 0.9]);
+    let to = to_field([0.1, 0.9]);
+    let actual = reference_at("barn-door", [0.1, 0.9], 0.5);
+    let expected: [f32; 4] = std::array::from_fn(|i| from[i] + 0.352 * (to[i] - from[i]));
+    for channel in 0..4 {
+        assert!(
+            (actual[channel] - expected[channel]).abs() <= 1e-6,
+            "barn-door channel {channel}: {} != {}",
+            actual[channel],
+            expected[channel]
+        );
+    }
 }

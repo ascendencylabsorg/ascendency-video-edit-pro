@@ -153,7 +153,7 @@ fn read_optional_params(object: &Object) -> Result<Vec<TransitionParamInput>, Js
 
 #[cfg(test)]
 mod tests {
-    const EXPECTED_IDS: [&str; 52] = [
+    const EXPECTED_IDS: [&str; 60] = [
         "fade",
         "fade-color",
         "fade-grayscale",
@@ -206,6 +206,14 @@ mod tests {
         "film-burn",
         "light-streaks",
         "tv-off",
+        "camera-shake",
+        "defocus-blur",
+        "flash-fade",
+        "glitch-displace",
+        "overexposure",
+        "shockwave",
+        "motion-blur-slide",
+        "barn-door",
     ];
 
     #[test]
