@@ -129,7 +129,7 @@ fn layer_descriptor_still_deserialises() {
 
 #[test]
 fn scene_effect_descriptor_still_deserialises() {
-    // Struct-variant fields on `FrameItemDescriptor` keep their snake_case JSON names.
+    // Older snake_case JSON still deserialises through the alias.
     let item = r#"{
         "type": "sceneEffect",
         "effect_pass_groups": [[{
@@ -143,6 +143,25 @@ fn scene_effect_descriptor_still_deserialises() {
     };
     assert_eq!(effect_pass_groups.len(), 1);
     assert_eq!(effect_pass_groups[0][0].shader, "gaussian-blur");
+}
+
+#[test]
+fn scene_effect_descriptor_reads_the_web_apps_camel_case() {
+    // apps/web/src/services/renderer/compositor/types.ts sends `effectPassGroups`.
+    let item = r#"{
+        "type": "sceneEffect",
+        "effectPassGroups": [[{
+            "shader": "gaussian-blur",
+            "uniforms": {"u_sigma": 3.25, "u_step": 1.5, "u_direction": [0.0, 1.0]}
+        }]]
+    }"#;
+    let frame = serde_json::from_str::<FrameDescriptor>(&frame_json(item)).unwrap();
+    let FrameItemDescriptor::SceneEffect { effect_pass_groups } = &frame.items[0] else {
+        panic!("expected a scene effect item");
+    };
+    assert_eq!(effect_pass_groups[0][0].shader, "gaussian-blur");
+    let round_trip = serde_json::to_string(&frame.items[0]).unwrap();
+    assert!(round_trip.contains("\"effectPassGroups\""), "{round_trip}");
 }
 
 // No async runtime is needed for the native adapter acquisition.
