@@ -15,6 +15,7 @@ import {
 import { resolveTextAppearanceAtTime } from "@/text/appearance";
 import { resolveColorAtTime, resolveOpacityAtTime } from "@/animation/values";
 import { resolveTransformAtTime } from "@/rendering/animation-values";
+import { resolveCropAtTime } from "./crop-at-time";
 import { videoCache } from "@/services/video-cache/service";
 import { findActiveTransition, sourceTimeAt } from "@/transitions/render-plan";
 import type { CanvasRenderer } from "./canvas-renderer";
@@ -179,6 +180,11 @@ function resolveVisualState({
 		animations: params.animations,
 		localTime,
 	});
+	const crop = resolveCropAtTime({
+		baseCrop: transform.crop,
+		animations: params.animations,
+		localTime,
+	});
 	const opacity = resolveOpacityAtTime({
 		baseOpacity: params.opacity,
 		animations: params.animations,
@@ -197,7 +203,7 @@ function resolveVisualState({
 
 	return {
 		localTime,
-		transform,
+		transform: { ...transform, crop },
 		opacity,
 		effectPasses: resolveEffectPassGroups({
 			effects: params.effects,
