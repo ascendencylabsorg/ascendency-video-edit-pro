@@ -13,6 +13,7 @@ import {
 	SectionTitle,
 } from "@/components/section";
 import { cn } from "@/utils/ui";
+import { downloadBlob } from "@/utils/browser";
 import { decodeAudioToFloat32 } from "@/media/audio";
 import { DEFAULT_TRANSCRIPTION_SAMPLE_RATE } from "@/transcription/audio";
 import { transcriptionService } from "@/services/transcription/service";
@@ -25,7 +26,7 @@ import { planTranscriptCut } from "../word-cuts";
 import { findFillerIndices } from "../fillers";
 import { findPhraseMatches, flattenMatches } from "../search";
 import { wordTimelineTicks } from "../seek";
-import { transcriptToText } from "../text-export";
+import { transcriptToText, transcriptFileName } from "../text-export";
 import { toggleRange, toggleWord, wordsFromResult } from "../words";
 
 interface CachedTranscript {
@@ -179,6 +180,23 @@ function TranscriptTabBody({
 			toast.error("Could not copy the transcript.");
 			console.error(error);
 		}
+	};
+
+	const downloadTranscript = () => {
+		const text = transcriptToText({
+			words: words ?? [],
+			deleted,
+			withTimes: true,
+		});
+		if (!text) {
+			toast.info("Nothing to download.");
+			return;
+		}
+		downloadBlob({
+			blob: new Blob([text], { type: "text/plain;charset=utf-8" }),
+			filename: transcriptFileName({ clipName: element.name }),
+		});
+		toast.success("Transcript downloaded");
 	};
 
 	const selectWord = ({
@@ -355,6 +373,14 @@ function TranscriptTabBody({
 									onClick={() => copyTranscript({ withTimes: true })}
 								>
 									Copy with times
+								</Button>
+								<Button
+									variant="ghost"
+									size="sm"
+									disabled={busy}
+									onClick={downloadTranscript}
+								>
+									Download .txt
 								</Button>
 							</div>
 						</>

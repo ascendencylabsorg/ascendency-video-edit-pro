@@ -6,6 +6,8 @@
  * anything — the existing Cut button still does that.
  */
 
+import { safeFileBase } from "@/interchange/timeline-file";
+
 /** A silent gap this long always starts a new paragraph. */
 export const PARAGRAPH_GAP_SECONDS = 1.5;
 
@@ -92,4 +94,10 @@ export function transcriptToText({
 				: body;
 		})
 		.join(separator);
+}
+
+/** The download name for a clip's transcript, e.g. "talk transcript.txt". */
+export function transcriptFileName({ clipName }: { clipName: string }): string {
+	const base = safeFileBase(clipName.replace(/\.[^./]+$/, ""));
+	return `${base} transcript.txt`;
 }

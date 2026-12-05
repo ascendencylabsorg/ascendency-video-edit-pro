@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { transcriptToText } from "..";
+import { safeFileBase } from "@/interchange/timeline-file";
+import { transcriptFileName, transcriptToText } from "..";
 
 const spoken = [
 	{ text: " Hello", start: 0, end: 0.4 },
@@ -61,5 +62,23 @@ describe("transcriptToText", () => {
 			}),
 		).toBe("");
 		expect(transcriptToText({ words: [], withTimes: true })).toBe("");
+	});
+});
+
+describe("transcriptFileName", () => {
+	test("replaces the clip extension with a transcript suffix", () => {
+		expect(transcriptFileName({ clipName: "talk.mp4" })).toBe(
+			"talk transcript.txt",
+		);
+	});
+
+	test("falls back to the timeline base for an unnamed clip", () => {
+		expect(transcriptFileName({ clipName: "" })).toBe("timeline transcript.txt");
+	});
+
+	test("sanitizes the clip base before adding the suffix", () => {
+		expect(transcriptFileName({ clipName: "a/b:c.wav" })).toBe(
+			`${safeFileBase("a/b:c")} transcript.txt`,
+		);
 	});
 });
