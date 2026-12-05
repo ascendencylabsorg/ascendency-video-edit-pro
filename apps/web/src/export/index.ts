@@ -11,6 +11,7 @@ export * from "./project-pack";
 export * from "./range";
 export * from "./gif";
 export * from "./gif-encoder";
+export * from "./split-view";
 
 export const EXPORT_QUALITY_VALUES = [
 	"low",
@@ -33,6 +34,7 @@ export interface ExportOptions {
 	reduceHiss?: boolean;
 	evenOutVolume?: boolean;
 	range?: ExportRange;
+	splitView?: boolean;
 }
 
 export interface ExportResult {

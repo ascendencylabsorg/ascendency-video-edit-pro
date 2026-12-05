@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Progress } from "@/components/ui/progress";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/utils/ui";
 import {
 	getExportMimeType,
@@ -28,6 +29,7 @@ import {
 	buildProjectPack,
 	renderGif,
 	selectionExportRange,
+	splitViewFileName,
 	type CoverSource,
 	type ExportRange,
 } from "@/export";
@@ -164,6 +166,7 @@ function ExportPopover({
 	const [shouldEvenOutVolume, setShouldEvenOutVolume] = useState<boolean>(
 		DEFAULT_EXPORT_OPTIONS.evenOutVolume ?? false,
 	);
+	const [shouldSplitView, setShouldSplitView] = useState<boolean>(false);
 	const [coverSource, setCoverSource] = useState<CoverSource>("none");
 	const [rangeChoice, setRangeChoice] = useState<"whole" | "selected">("whole");
 	const selectedElements = useEditor((e) => e.selection.getSelectedElements());
@@ -504,6 +507,7 @@ function ExportPopover({
 				reduceHiss: shouldIncludeAudio && shouldReduceHiss,
 				evenOutVolume: shouldIncludeAudio && shouldEvenOutVolume,
 				range: selectedExportRange(),
+				splitView: shouldSplitView,
 			},
 		});
 
@@ -513,12 +517,15 @@ function ExportPopover({
 		}
 
 		if (result.success && result.buffer) {
+			const downloadName = `${exportFileBase({
+				typed: fileName,
+				projectName: activeProject.metadata.name,
+			})}${getExportFileExtension({ format })}`;
 			downloadBuffer({
 				buffer: result.buffer,
-				filename: `${exportFileBase({
-					typed: fileName,
-					projectName: activeProject.metadata.name,
-				})}${getExportFileExtension({ format })}`,
+				filename: shouldSplitView
+					? splitViewFileName({ name: downloadName })
+					: downloadName,
 				mimeType: getExportMimeType({ format }),
 			});
 
@@ -833,6 +840,16 @@ function ExportPopover({
 										</Button>
 									</div>
 								</SectionField>
+								<div className="flex items-center justify-between px-3">
+									<Label htmlFor="split-view">
+										Split view (before | after)
+									</Label>
+									<Switch
+										id="split-view"
+										checked={shouldSplitView}
+										onCheckedChange={setShouldSplitView}
+									/>
+								</div>
 								<div className="flex flex-col gap-1.5 px-3">
 									<Label>Cover</Label>
 									<RadioGroup

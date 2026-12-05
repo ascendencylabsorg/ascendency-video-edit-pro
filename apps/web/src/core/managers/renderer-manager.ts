@@ -195,6 +195,7 @@ export class RendererManager {
 			reduceHiss,
 			evenOutVolume,
 			range,
+			splitView,
 		} = options;
 
 		try {
@@ -253,6 +254,19 @@ export class RendererManager {
 				background: activeProject.settings.background,
 			});
 
+			// Split view pairs the finished scene with the input one, the same
+			// scene the preview's Compare button shows.
+			const compareScene = splitView
+				? buildScene({
+						tracks,
+						mediaAssets,
+						duration,
+						canvasSize,
+						background: activeProject.settings.background,
+						bypassEffects: true,
+					})
+				: null;
+
 			const outputSize = exportSizeFor({
 				canvasSize,
 				resolution: requestedResolution ?? "project",
@@ -289,7 +303,10 @@ export class RendererManager {
 			const cancelInterval = setInterval(checkCancel, 100);
 
 			try {
-				const buffer = await exporter.export({ rootNode: scene });
+				const buffer = await exporter.export({
+					rootNode: scene,
+					compareNode: compareScene ?? undefined,
+				});
 				clearInterval(cancelInterval);
 
 				if (cancelled) {
