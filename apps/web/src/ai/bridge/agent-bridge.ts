@@ -5,11 +5,13 @@ import { LOOKS, lookKey } from "@/colour/looks";
 import { editPlanSchema, type EditPlan } from "@/editing/operations";
 import { resolveTextStyle } from "@/editing/text-presets";
 import { loadFonts } from "@/fonts/google-fonts";
+import { loadTransitionPresets } from "@/transitions/load-presets";
 import { buildProjectContext } from "../context";
 import { bookmarksForAgent } from "./bookmarks";
 import { clipsForAgent } from "./clips";
 import { playheadForAgent } from "./playhead";
 import { selectionForAgent } from "./selection";
+import { transitionPresetsForAgent } from "./transition-presets";
 import { transitionsForAgent } from "./transitions";
 import {
 	connectionFailureMessage,
@@ -230,6 +232,8 @@ export class AgentBridge {
 			return transitionsForAgent({
 				elements: this.editor.scenes.getActiveScene().tracks.main.elements,
 			});
+		if (tool === "list_transition_presets")
+			return transitionPresetsForAgent({ presets: loadTransitionPresets() });
 		// Face avoidance measures the rendered phrase. Load validated caption fonts before
 		// the synchronous gateway stages it, so measurements cannot use a temporary face.
 		const parsed = editPlanSchema.safeParse(args.plan);
