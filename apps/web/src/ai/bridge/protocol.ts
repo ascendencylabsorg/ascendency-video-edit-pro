@@ -20,6 +20,7 @@ export const AGENT_TOOLS = [
 	"list_bookmarks",
 	"get_playhead",
 	"list_clips",
+	"get_selection",
 ] as const;
 export type AgentTool = (typeof AGENT_TOOLS)[number];
 
@@ -85,6 +86,8 @@ export const TOOL_DESCRIPTIONS: Record<AgentTool, string> = {
 		"Read where the playhead is: seconds from the start of the timeline, and durationSeconds of the whole timeline. Read-only; changes nothing.",
 	list_clips:
 		"List the clips on the main track, in timeline order: id, type, startSeconds and durationSeconds. Read-only; changes nothing.",
+	get_selection:
+		"Read which clips the user has selected: count, and each clip's trackId and elementId in selection order. Read-only; changes nothing.",
 };
 
 /** Validates every message the editor receives from the companion: a system boundary, so nothing is trusted. */
