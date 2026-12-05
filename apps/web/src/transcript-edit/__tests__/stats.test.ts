@@ -14,7 +14,10 @@ const labelFor = ({
 }: {
 	wordList: readonly { start: number; end: number }[];
 	deleted: Set<number>;
-}) => transcriptStatsLabel({ stats: transcriptStats({ words: wordList, deleted }) });
+}) =>
+	transcriptStatsLabel({
+		stats: transcriptStats({ words: wordList, deleted }),
+	});
 
 describe("transcriptStats", () => {
 	test("counts kept words and the seconds marked for cutting", () => {
@@ -52,9 +55,9 @@ describe("transcriptStats", () => {
 
 describe("transcriptStatsLabel", () => {
 	test("describes the cut in words kept and seconds removed", () => {
-		expect(
-			labelFor({ wordList: words, deleted: new Set([1, 3]) }),
-		).toBe("2 of 4 words kept · 1.8 s to cut");
+		expect(labelFor({ wordList: words, deleted: new Set([1, 3]) })).toBe(
+			"2 of 4 words kept · 1.8 s to cut",
+		);
 	});
 
 	test("describes a transcript with nothing marked for cutting", () => {
@@ -68,10 +71,27 @@ describe("transcriptStatsLabel", () => {
 	});
 
 	test("ignores out-of-range deleted indices", () => {
-		expect(labelFor({ wordList: words, deleted: new Set([9]) })).toBe("4 words");
+		expect(labelFor({ wordList: words, deleted: new Set([9]) })).toBe(
+			"4 words",
+		);
 	});
 
 	test("handles an empty transcript", () => {
 		expect(labelFor({ wordList: [], deleted: new Set() })).toBe("0 words");
+	});
+});
+
+describe("transcriptStatsLabel with a zero-length cut", () => {
+	test("still reports the kept count when the cut words last 0 s", () => {
+		const stats = transcriptStats({
+			words: [
+				{ start: 1, end: 1 },
+				{ start: 1, end: 2 },
+			],
+			deleted: new Set([0]),
+		});
+		expect(transcriptStatsLabel({ stats })).toBe(
+			"1 of 2 words kept · 0.0 s to cut",
+		);
 	});
 });

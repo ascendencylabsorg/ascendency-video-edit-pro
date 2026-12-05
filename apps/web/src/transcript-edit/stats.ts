@@ -44,7 +44,7 @@ export function transcriptStatsLabel({
 	const { totalWords, keptWords, cutSeconds } = stats;
 	const plural = totalWords === 1 ? "" : "s";
 
-	if (cutSeconds === 0) {
+	if (keptWords === totalWords) {
 		return `${totalWords} word${plural}`;
 	}
 
