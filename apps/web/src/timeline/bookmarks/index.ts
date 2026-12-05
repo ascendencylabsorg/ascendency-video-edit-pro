@@ -30,6 +30,7 @@ export {
 	shotTimesOnTimeline,
 } from "./shot-bookmarks";
 export { MIN_BEAT_SEGMENT_TICKS, planBeatCuts } from "./beat-cuts";
+export { bookmarkSourceSeconds } from "./bookmark-cuts";
 export {
 	bookmarkNotesPreviewOverlay,
 	getBookmarkPreviewOverlaySource,
