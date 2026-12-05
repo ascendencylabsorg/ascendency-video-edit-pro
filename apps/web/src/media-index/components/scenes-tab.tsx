@@ -261,7 +261,11 @@ export function ScenesTab({
 		toast.success(`Cleared ${n} bookmark${n === 1 ? "" : "s"}`);
 	};
 
-	const jumpToBookmark = ({ direction }: { direction: "previous" | "next" }) => {
+	const jumpToBookmark = ({
+		direction,
+	}: {
+		direction: "previous" | "next";
+	}) => {
 		const times = editor.scenes
 			.getActiveScene()
 			.bookmarks.map((bookmark) => bookmark.time);

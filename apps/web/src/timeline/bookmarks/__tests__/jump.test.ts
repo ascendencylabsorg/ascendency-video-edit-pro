@@ -62,7 +62,11 @@ describe("bookmarkJumpTarget", () => {
 
 	test("no bookmarks means nothing to jump to either way", () => {
 		expect(
-			bookmarkJumpTarget({ times: [], currentTicks: 100_000, direction: "next" }),
+			bookmarkJumpTarget({
+				times: [],
+				currentTicks: 100_000,
+				direction: "next",
+			}),
 		).toBeNull();
 		expect(
 			bookmarkJumpTarget({
