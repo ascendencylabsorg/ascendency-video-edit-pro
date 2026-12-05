@@ -4,4 +4,5 @@ export {
 	WORD_CUT_DEFAULTS,
 	type WordCutOptions,
 } from "./word-cuts";
+export * from "./fillers";
 export * from "./words";
