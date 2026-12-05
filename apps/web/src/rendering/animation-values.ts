@@ -45,5 +45,7 @@ export function resolveTransformAtTime({
 			localTime: safeLocalTime,
 			fallbackValue: baseTransform.rotate,
 		}),
+		flipX: baseTransform.flipX,
+		flipY: baseTransform.flipY,
 	};
 }

@@ -28,6 +28,7 @@ import type {
 	TextureUploadDescriptor,
 } from "./types";
 import { DEFAULT_GRAPHIC_SOURCE_SIZE } from "@/graphics";
+import { combineFlip } from "@/rendering";
 
 export async function buildFrameDescriptor({
 	node,
@@ -438,8 +439,14 @@ function computeVisualTransform({
 		width: absWidth,
 		height: absHeight,
 		rotationDegrees: resolved.transform.rotate,
-		flipX: scaledWidth < 0,
-		flipY: scaledHeight < 0,
+		flipX: combineFlip({
+			negativeScale: scaledWidth < 0,
+			flipped: resolved.transform.flipX === true,
+		}),
+		flipY: combineFlip({
+			negativeScale: scaledHeight < 0,
+			flipped: resolved.transform.flipY === true,
+		}),
 	};
 }
 

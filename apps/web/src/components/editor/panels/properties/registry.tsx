@@ -26,7 +26,10 @@ import {
 	Film02Icon,
 } from "@hugeicons/core-free-icons";
 import { ElementParamsTab } from "./components/element-params-tab";
-import { ClipEffectsTab, StandaloneEffectTab } from "@/effects/components/effects-tab";
+import {
+	ClipEffectsTab,
+	StandaloneEffectTab,
+} from "@/effects/components/effects-tab";
 import { MasksTab } from "@/masks/components/masks-tab";
 import { SpeedTab } from "@/speed/components/speed-tab";
 import { TransitionTab } from "@/transitions/components/transition-tab";
@@ -47,6 +50,8 @@ const TRANSFORM_PARAM_KEYS = [
 	"transform.scaleX",
 	"transform.scaleY",
 	"transform.rotate",
+	"transform.flipX",
+	"transform.flipY",
 ] as const;
 
 const BLENDING_PARAM_KEYS = ["opacity", "blendMode"] as const;
@@ -259,9 +264,7 @@ function buildScenesTab({
 		id: "scenes",
 		label: "Scenes",
 		icon: <HugeiconsIcon icon={Film02Icon} size={16} />,
-		content: ({ trackId }) => (
-			<ScenesTab element={element} trackId={trackId} />
-		),
+		content: ({ trackId }) => <ScenesTab element={element} trackId={trackId} />,
 	};
 }
 
@@ -290,7 +293,9 @@ function buildGraphicTab({
 		id: "graphic",
 		label: "Graphic",
 		icon: <OcShapesIcon size={16} />,
-		content: ({ trackId }) => <GraphicTab element={element} trackId={trackId} />,
+		content: ({ trackId }) => (
+			<GraphicTab element={element} trackId={trackId} />
+		),
 	};
 }
 
