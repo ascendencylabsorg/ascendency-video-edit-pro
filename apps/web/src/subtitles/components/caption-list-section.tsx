@@ -1,5 +1,10 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import {
+	BatchCommand,
+	InsertElementCommand,
+	UpdateElementsCommand,
+} from "@/commands";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -9,6 +14,8 @@ import {
 	SectionTitle,
 } from "@/components/section";
 import { useEditor } from "@/editor/use-editor";
+import type { TextElement } from "@/timeline";
+import { cloneAnimations } from "@/animation";
 import type { MediaTime } from "@/wasm";
 import {
 	type CaptionContentPatch,
@@ -23,6 +30,7 @@ import {
 	unwrapLines,
 	wrapToMaxChars,
 } from "../line-break";
+import { planCaptionSplit } from "../split";
 import { toTimelineUpdates } from "./find-replace-section";
 
 function toMediaTime({ ticks }: { ticks: number }): MediaTime {
@@ -30,12 +38,19 @@ function toMediaTime({ ticks }: { ticks: number }): MediaTime {
 	return ticks as MediaTime;
 }
 
+function readContent({ element }: { element: TextElement }): string {
+	return String(element.params.content ?? "");
+}
+
 function CaptionRow({
 	row,
+	canSplit,
 	onCommit,
 	onSeek,
+	onSplit,
 }: {
 	row: CaptionListRow;
+	canSplit: boolean;
 	onCommit: ({
 		row,
 		nextContent,
@@ -44,6 +59,7 @@ function CaptionRow({
 		nextContent: string;
 	}) => void;
 	onSeek: ({ row }: { row: CaptionListRow }) => void;
+	onSplit: ({ row }: { row: CaptionListRow }) => void;
 }) {
 	const [draft, setDraft] = useState(row.content);
 	const [seededContent, setSeededContent] = useState(row.content);
@@ -101,6 +117,17 @@ function CaptionRow({
 			>
 				Line break
 			</Button>
+			<Button
+				type="button"
+				variant="outline"
+				size="sm"
+				className="h-8 shrink-0 px-2 text-xs"
+				aria-label={`Split caption at ${row.timeLabel}`}
+				disabled={!canSplit}
+				onClick={() => onSplit({ row })}
+			>
+				Split
+			</Button>
 		</div>
 	);
 }
@@ -116,6 +143,24 @@ export function CaptionListSection() {
 	];
 
 	const rows = captionListRows({ clips: collectTextClips({ tracks }) });
+	const currentTicks = useEditor((e) => e.playback.getCurrentTime());
+
+	const findTextElement = ({
+		row,
+	}: {
+		row: CaptionListRow;
+	}): TextElement | null => {
+		for (const track of tracks) {
+			if (track.id !== row.trackId) {
+				continue;
+			}
+			const element = track.elements.find(
+				(candidate) => candidate.id === row.elementId,
+			);
+			return element?.type === "text" ? element : null;
+		}
+		return null;
+	};
 
 	const parsedMaxChars = Number.parseInt(maxCharsText, 10);
 	const maxChars = Number.isFinite(parsedMaxChars) ? parsedMaxChars : 32;
@@ -191,6 +236,67 @@ export function CaptionListSection() {
 		editor.playback.seek({ time: toMediaTime({ ticks: row.startTime }) });
 	};
 
+	const splitPlan = ({ row }: { row: CaptionListRow }) => {
+		const element = findTextElement({ row });
+		if (!element) {
+			return null;
+		}
+
+		return planCaptionSplit({
+			row: {
+				start: element.startTime,
+				duration: element.duration,
+				text: readContent({ element }),
+			},
+			splitTicks: currentTicks,
+		});
+	};
+
+	const split = ({ row }: { row: CaptionListRow }) => {
+		const element = findTextElement({ row });
+		if (!element) {
+			return;
+		}
+
+		const plan = splitPlan({ row });
+		if (!plan) {
+			return;
+		}
+
+		const copy: Omit<TextElement, "id"> = {
+			...element,
+			startTime: toMediaTime({ ticks: plan.second.start }),
+			duration: toMediaTime({ ticks: plan.second.duration }),
+			params: { ...element.params, content: plan.second.text },
+			animations: cloneAnimations({
+				animations: element.animations,
+				shouldRegenerateKeyframeIds: true,
+			}),
+		};
+
+		// One undo step: shorten the caption, then add its second half on the same track.
+		const command = new BatchCommand([
+			new UpdateElementsCommand({
+				updates: [
+					{
+						trackId: row.trackId,
+						elementId: row.elementId,
+						patch: {
+							duration: toMediaTime({ ticks: plan.first.duration }),
+							params: { ...element.params, content: plan.first.text },
+						},
+					},
+				],
+			}),
+			new InsertElementCommand({
+				placement: { mode: "explicit", trackId: row.trackId },
+				element: copy,
+			}),
+		]);
+		editor.command.execute({ command });
+		toast.success("Caption split");
+	};
+
 	return (
 		<Section showTopBorder showBottomBorder={false}>
 			<SectionHeader>
@@ -244,8 +350,10 @@ export function CaptionListSection() {
 								<CaptionRow
 									key={`${row.trackId}-${row.elementId}`}
 									row={row}
+									canSplit={splitPlan({ row }) !== null}
 									onCommit={commit}
 									onSeek={seek}
+									onSplit={split}
 								/>
 							))}
 						</div>
