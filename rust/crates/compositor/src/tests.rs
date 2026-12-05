@@ -411,7 +411,10 @@ fn crop_frame(crop: [f32; 4]) -> FrameDescriptor {
 fn native_gpu_layer_crop() {
     let context = block_on(GpuContext::new()).expect("native GPU adapter required");
     let mut compositor = Compositor::new(&context);
-    compositor.upsert_texture("half-half".to_string(), half_red_half_blue_texture(&context));
+    compositor.upsert_texture(
+        "half-half".to_string(),
+        half_red_half_blue_texture(&context),
+    );
 
     let bgra = context.texture_format() == wgpu::TextureFormat::Bgra8Unorm;
     for (crop, expected) in [
