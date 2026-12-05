@@ -21,7 +21,9 @@ import {
 	SHOT_BOOKMARK_NOTE,
 	shotTimesOnTimeline,
 } from "@/timeline/bookmarks";
+import { shotRows, type ShotRow } from "@/media-index/shot-list";
 import { hasMediaId } from "@/timeline/element-utils";
+import { mediaTime } from "@/wasm";
 import type { VideoElement } from "@/timeline";
 
 export function ScenesTab({
@@ -34,6 +36,7 @@ export function ScenesTab({
 	const editor = useEditor();
 	const [busy, setBusy] = useState(false);
 	const [progress, setProgress] = useState(0);
+	const [shots, setShots] = useState<ShotRow[]>([]);
 
 	/** Source seconds where the shot changes, or null once an error was shown. */
 	const findCuts = async (): Promise<number[] | null> => {
@@ -84,6 +87,19 @@ export function ScenesTab({
 				return;
 			}
 
+			const cutTicks = shotTimesOnTimeline({
+				cutSeconds: cuts,
+				element,
+				fps: editor.project.getActive().settings.fps,
+			});
+			setShots(
+				shotRows({
+					cutTicks,
+					clipStart: element.startTime,
+					clipEnd: element.startTime + element.duration,
+				}),
+			);
+
 			const command = new SplitAtCutsCommand({
 				trackId,
 				elementId: element.id,
@@ -113,6 +129,13 @@ export function ScenesTab({
 				element,
 				fps: editor.project.getActive().settings.fps,
 			});
+			setShots(
+				shotRows({
+					cutTicks: times,
+					clipStart: element.startTime,
+					clipEnd: element.startTime + element.duration,
+				}),
+			);
 			editor.command.execute({
 				command: new AddBeatBookmarksCommand({
 					times,
@@ -159,6 +182,25 @@ export function ScenesTab({
 							Mark shot changes
 						</Button>
 					</div>
+					{shots.length > 0 && (
+						<div className="flex flex-col gap-1">
+							{shots.map((row) => (
+								<Button
+									key={row.index}
+									variant="ghost"
+									size="sm"
+									className="h-7 justify-start text-xs"
+									onClick={() =>
+										editor.playback.seek({
+											time: mediaTime({ ticks: row.start }),
+										})
+									}
+								>
+									{row.label}
+								</Button>
+							))}
+						</div>
+					)}
 				</SectionFields>
 			</SectionContent>
 		</Section>
