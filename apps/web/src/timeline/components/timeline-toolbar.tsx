@@ -29,6 +29,12 @@ import {
 import { hasMediaId } from "@/timeline";
 import { cn } from "@/utils/ui";
 import { useTimelineStore } from "@/timeline/timeline-store";
+import {
+	TOOLBAR_ITEM_ORDER,
+	TOOLBAR_SEPARATOR_BEFORE,
+	type ToolbarItemId,
+	visibleToolbarItems,
+} from "@/timeline/toolbar-items";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
 	Bookmark02Icon,
@@ -129,6 +135,21 @@ function ToolbarLeftSection() {
 		isSourceAudioSeparated({
 			element: selectedElement.element,
 		});
+	const visibleItemIds = visibleToolbarItems({
+		selection: {
+			count: selectedElements.length,
+			type: selectedElement?.element.type,
+		},
+	});
+	const visibleItemIdSet = new Set<ToolbarItemId>(visibleItemIds);
+	const separatorIndex = TOOLBAR_ITEM_ORDER.indexOf(TOOLBAR_SEPARATOR_BEFORE);
+	const showSeparator =
+		TOOLBAR_ITEM_ORDER.slice(0, separatorIndex).some((itemId) =>
+			visibleItemIdSet.has(itemId),
+		) &&
+		TOOLBAR_ITEM_ORDER.slice(separatorIndex).some((itemId) =>
+			visibleItemIdSet.has(itemId),
+		);
 
 	const handleAction = ({
 		action,
@@ -144,112 +165,136 @@ function ToolbarLeftSection() {
 	return (
 		<div className="flex items-center gap-1">
 			<TooltipProvider delayDuration={500}>
-				<ToolbarButton
-					icon={<HugeiconsIcon icon={ScissorIcon} />}
-					tooltip="Split element"
-					action="split"
-					onClick={({ event }) => handleAction({ action: "split", event })}
-				/>
-
-				<ToolbarButton
-					icon={<HugeiconsIcon icon={AlignLeftIcon} />}
-					tooltip="Split left"
-					action="split-left"
-					onClick={({ event }) => handleAction({ action: "split-left", event })}
-				/>
-
-				<ToolbarButton
-					icon={<HugeiconsIcon icon={AlignRightIcon} />}
-					tooltip="Split right"
-					action="split-right"
-					onClick={({ event }) =>
-						handleAction({ action: "split-right", event })
-					}
-				/>
-
-				<ToolbarButton
-					icon={
-						<HugeiconsIcon
-							icon={isSelectedSourceAudioSeparated ? Unlink02Icon : Link02Icon}
-						/>
-					}
-					tooltip={sourceAudioLabel}
-					disabled={!canToggleSelectedSourceAudio}
-					onClick={({ event }) =>
-						handleAction({ action: "toggle-source-audio", event })
-					}
-				/>
-
-				<ToolbarButton
-					icon={<HugeiconsIcon icon={Copy01Icon} />}
-					tooltip="Duplicate element"
-					action="duplicate-selected"
-					onClick={({ event }) =>
-						handleAction({ action: "duplicate-selected", event })
-					}
-				/>
-
-				<ToolbarButton
-					icon={<HugeiconsIcon icon={SnowIcon} />}
-					tooltip="Freeze frame"
-					action="freeze-frame"
-					onClick={({ event }) =>
-						handleAction({ action: "freeze-frame", event })
-					}
-				/>
-
-				<ToolbarButton
-					icon={<HugeiconsIcon icon={Delete02Icon} />}
-					tooltip="Delete element"
-					action="delete-selected"
-					onClick={({ event }) =>
-						handleAction({ action: "delete-selected", event })
-					}
-				/>
-
-				<div className="bg-border mx-1 h-6 w-px" />
-
-				<Tooltip>
+				{visibleItemIdSet.has("split") && (
 					<ToolbarButton
-						icon={<HugeiconsIcon icon={Bookmark02Icon} />}
-						isActive={isCurrentlyBookmarked}
-						tooltip={isCurrentlyBookmarked ? "Remove bookmark" : "Add bookmark"}
-						action="toggle-bookmark"
+						icon={<HugeiconsIcon icon={ScissorIcon} />}
+						tooltip="Split element"
+						action="split"
+						onClick={({ event }) => handleAction({ action: "split", event })}
+					/>
+				)}
+
+				{visibleItemIdSet.has("split-left") && (
+					<ToolbarButton
+						icon={<HugeiconsIcon icon={AlignLeftIcon} />}
+						tooltip="Split left"
+						action="split-left"
 						onClick={({ event }) =>
-							handleAction({ action: "toggle-bookmark", event })
+							handleAction({ action: "split-left", event })
 						}
 					/>
-				</Tooltip>
+				)}
 
-				<GraphEditorPopover
-					open={graphEditor.open}
-					onOpenChange={graphEditor.onOpenChange}
-					value={
-						graphEditor.state.status === "ready"
-							? graphEditor.state.cubicBezier
-							: null
-					}
-					message={graphEditor.state.message}
-					componentOptions={graphEditor.state.componentOptions}
-					activeComponentKey={graphEditor.state.activeComponentKey}
-					onActiveComponentKeyChange={graphEditor.onActiveComponentKeyChange}
-					onPreviewValue={graphEditor.onPreviewValue}
-					onCommitValue={graphEditor.onCommitValue}
-					onCancelPreview={graphEditor.onCancelPreview}
-				>
+				{visibleItemIdSet.has("split-right") && (
 					<ToolbarButton
-						icon={<HugeiconsIcon icon={Chart03Icon} />}
-						tooltip={graphEditor.tooltip}
-						disabled={!graphEditor.canOpen}
-						buttonWrapper={(button) =>
-							graphEditor.canOpen ? (
-								<PopoverTrigger asChild>{button}</PopoverTrigger>
-							) : (
-								button
-							)
+						icon={<HugeiconsIcon icon={AlignRightIcon} />}
+						tooltip="Split right"
+						action="split-right"
+						onClick={({ event }) =>
+							handleAction({ action: "split-right", event })
 						}
 					/>
-				</GraphEditorPopover>
+				)}
+
+				{visibleItemIdSet.has("toggle-source-audio") && (
+					<ToolbarButton
+						icon={
+							<HugeiconsIcon
+								icon={
+									isSelectedSourceAudioSeparated ? Unlink02Icon : Link02Icon
+								}
+							/>
+						}
+						tooltip={sourceAudioLabel}
+						disabled={!canToggleSelectedSourceAudio}
+						onClick={({ event }) =>
+							handleAction({ action: "toggle-source-audio", event })
+						}
+					/>
+				)}
+
+				{visibleItemIdSet.has("duplicate-selected") && (
+					<ToolbarButton
+						icon={<HugeiconsIcon icon={Copy01Icon} />}
+						tooltip="Duplicate element"
+						action="duplicate-selected"
+						onClick={({ event }) =>
+							handleAction({ action: "duplicate-selected", event })
+						}
+					/>
+				)}
+
+				{visibleItemIdSet.has("freeze-frame") && (
+					<ToolbarButton
+						icon={<HugeiconsIcon icon={SnowIcon} />}
+						tooltip="Freeze frame"
+						action="freeze-frame"
+						onClick={({ event }) =>
+							handleAction({ action: "freeze-frame", event })
+						}
+					/>
+				)}
+
+				{visibleItemIdSet.has("delete-selected") && (
+					<ToolbarButton
+						icon={<HugeiconsIcon icon={Delete02Icon} />}
+						tooltip="Delete element"
+						action="delete-selected"
+						onClick={({ event }) =>
+							handleAction({ action: "delete-selected", event })
+						}
+					/>
+				)}
+
+				{showSeparator && <div className="bg-border mx-1 h-6 w-px" />}
+
+				{visibleItemIdSet.has("toggle-bookmark") && (
+					<Tooltip>
+						<ToolbarButton
+							icon={<HugeiconsIcon icon={Bookmark02Icon} />}
+							isActive={isCurrentlyBookmarked}
+							tooltip={
+								isCurrentlyBookmarked ? "Remove bookmark" : "Add bookmark"
+							}
+							action="toggle-bookmark"
+							onClick={({ event }) =>
+								handleAction({ action: "toggle-bookmark", event })
+							}
+						/>
+					</Tooltip>
+				)}
+
+				{visibleItemIdSet.has("graph-editor") && (
+					<GraphEditorPopover
+						open={graphEditor.open}
+						onOpenChange={graphEditor.onOpenChange}
+						value={
+							graphEditor.state.status === "ready"
+								? graphEditor.state.cubicBezier
+								: null
+						}
+						message={graphEditor.state.message}
+						componentOptions={graphEditor.state.componentOptions}
+						activeComponentKey={graphEditor.state.activeComponentKey}
+						onActiveComponentKeyChange={graphEditor.onActiveComponentKeyChange}
+						onPreviewValue={graphEditor.onPreviewValue}
+						onCommitValue={graphEditor.onCommitValue}
+						onCancelPreview={graphEditor.onCancelPreview}
+					>
+						<ToolbarButton
+							icon={<HugeiconsIcon icon={Chart03Icon} />}
+							tooltip={graphEditor.tooltip}
+							disabled={!graphEditor.canOpen}
+							buttonWrapper={(button) =>
+								graphEditor.canOpen ? (
+									<PopoverTrigger asChild>{button}</PopoverTrigger>
+								) : (
+									button
+								)
+							}
+						/>
+					</GraphEditorPopover>
+				)}
 			</TooltipProvider>
 		</div>
 	);
