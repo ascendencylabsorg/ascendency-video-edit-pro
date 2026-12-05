@@ -72,8 +72,12 @@ describe("parseLrc", () => {
 
 	test("reads every fraction form as a decimal fraction", () => {
 		expect(parseLrc({ input: "[00:01.5]A" }).captions[0]?.startTime).toBe(1.5);
-		expect(parseLrc({ input: "[00:01.05]A" }).captions[0]?.startTime).toBe(1.05);
-		expect(parseLrc({ input: "[00:01:500]A" }).captions[0]?.startTime).toBe(1.5);
+		expect(parseLrc({ input: "[00:01.05]A" }).captions[0]?.startTime).toBe(
+			1.05,
+		);
+		expect(parseLrc({ input: "[00:01:500]A" }).captions[0]?.startTime).toBe(
+			1.5,
+		);
 		expect(parseLrc({ input: "[1:02]A" }).captions[0]?.startTime).toBe(62);
 	});
 

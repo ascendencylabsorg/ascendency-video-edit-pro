@@ -92,11 +92,10 @@ export function parseLrc({ input }: { input: string }): ParseSubtitleResult {
 	};
 }
 
-function collectLeadingTimeTags({
-	line,
-}: {
-	line: string;
-}): { times: number[]; rest: string } {
+function collectLeadingTimeTags({ line }: { line: string }): {
+	times: number[];
+	rest: string;
+} {
 	const times: number[] = [];
 	let cursor = 0;
 
