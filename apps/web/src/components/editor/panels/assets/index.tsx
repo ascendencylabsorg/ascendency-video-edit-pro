@@ -14,6 +14,7 @@ import { TextView } from "@/text/components/assets-view";
 import { EffectsView } from "@/effects/components/assets-view";
 import { TransitionsView } from "@/transitions/components/assets-view";
 import { ReadAloudView } from "@/speech/components/read-aloud-view";
+import { AdjustmentView } from "@/adjustment";
 import { DirectorView } from "@/ai/components/director-view";
 
 export function AssetsPanel() {
@@ -28,11 +29,7 @@ export function AssetsPanel() {
 		transitions: <TransitionsView />,
 		captions: <Captions />,
 		voice: <ReadAloudView />,
-		adjustment: (
-			<div className="text-muted-foreground p-4">
-				Adjustment view coming soon...
-			</div>
-		),
+		adjustment: <AdjustmentView />,
 		settings: <SettingsView />,
 	};
 
