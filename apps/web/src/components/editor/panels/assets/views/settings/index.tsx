@@ -28,6 +28,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Tick02Icon } from "@hugeicons/core-free-icons";
 import { cn } from "@/utils/ui";
 import { dimensionToAspectRatio } from "@/utils/geometry";
+import { CANVAS_PRESET_LABELS } from "@/canvas/sizes";
 import { formatNumberForDisplay } from "@/utils/math";
 import { OcSquarePlusIcon } from "@/components/icons";
 import type { TCanvasSize } from "@/project/types";
@@ -37,13 +38,6 @@ type SettingsView = "project-info" | "background";
 function isSettingsView(value: string): value is SettingsView {
 	return value === "project-info" || value === "background";
 }
-
-const PRESET_LABELS: Record<string, string> = {
-	"1:1": "1:1",
-	"16:9": "16:9",
-	"9:16": "9:16",
-	"4:3": "4:3",
-};
 
 function areCanvasSizesEqual({
 	left,
@@ -110,7 +104,7 @@ export function SettingsView() {
 		const ratio = dimensionToAspectRatio(preset);
 		return {
 			id: index.toString(),
-			label: PRESET_LABELS[ratio] ?? ratio,
+			label: CANVAS_PRESET_LABELS[ratio] ?? ratio,
 			ratio,
 			canvasSize: preset,
 		};
