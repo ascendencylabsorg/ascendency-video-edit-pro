@@ -5,6 +5,7 @@ export { SplitElementsCommand } from "./split-elements";
 export { CutOnBeatsCommand } from "./cut-on-beats";
 export { UpdateElementsCommand } from "./update-elements";
 export { NormalizeLoudnessCommand } from "./normalize-loudness";
+export { ApplyDuckingCommand } from "./apply-ducking";
 export { ToggleSourceAudioSeparationCommand } from "./toggle-source-audio-separation";
 export { MoveElementCommand } from "./move-elements";
 
