@@ -186,8 +186,9 @@ const visualElementParams: ElementParamDefinition[] = [
 		type: "number",
 		default: DEFAULTS.element.opacity,
 		min: 0,
-		max: 1,
-		step: 0.01,
+		max: 100,
+		step: 1,
+		displayMultiplier: 100,
 	},
 	{
 		key: "blendMode",
