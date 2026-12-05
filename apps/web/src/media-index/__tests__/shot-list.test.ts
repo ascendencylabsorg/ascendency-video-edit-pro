@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { shotListText, shotRows } from "../shot-list";
+import { shotListFileName, shotListText, shotRows } from "../shot-list";
 
 describe("shotRows", () => {
 	test("splits the clip at a cut into two labelled rows", () => {
@@ -83,5 +83,15 @@ describe("shotListText", () => {
 
 	test("is empty when there are no shots", () => {
 		expect(shotListText({ rows: [] })).toBe("");
+	});
+});
+
+describe("shotListFileName", () => {
+	test("appends -shots.txt to the project name", () => {
+		expect(shotListFileName({ base: "Interview" })).toBe("Interview-shots.txt");
+	});
+
+	test("falls back to shots.txt when there is no base", () => {
+		expect(shotListFileName({ base: "" })).toBe("shots.txt");
 	});
 });

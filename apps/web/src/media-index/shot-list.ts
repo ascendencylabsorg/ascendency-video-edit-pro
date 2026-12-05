@@ -57,3 +57,8 @@ export function shotRows({
 export function shotListText({ rows }: { rows: ShotRow[] }): string {
 	return rows.map((row) => row.label).join("\n");
 }
+
+/** Download name for the shot list, e.g. "Interview-shots.txt". */
+export function shotListFileName({ base }: { base: string }): string {
+	return base === "" ? "shots.txt" : `${base}-shots.txt`;
+}

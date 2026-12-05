@@ -26,7 +26,14 @@ import {
 	clipStartTicks,
 	shotTimesOnTimeline,
 } from "@/timeline/bookmarks";
-import { shotListText, shotRows, type ShotRow } from "@/media-index/shot-list";
+import {
+	shotListText,
+	shotListFileName,
+	shotRows,
+	type ShotRow,
+} from "@/media-index/shot-list";
+import { downloadBuffer } from "@/export";
+import { safeFileBase } from "@/interchange/timeline-file";
 import { hasMediaId } from "@/timeline/element-utils";
 import { planCloseGaps, planCloseGapsAllTracks } from "@/timeline/close-gaps";
 import { mediaTime } from "@/wasm";
@@ -352,23 +359,50 @@ export function ScenesTab({
 									</Button>
 								))}
 							</div>
-							<Button
-								variant="ghost"
-								size="sm"
-								className="h-7 justify-start text-xs"
-								onClick={async () => {
-									try {
-										await navigator.clipboard.writeText(
-											shotListText({ rows: shots }),
-										);
-										toast.success(`Copied ${shots.length} shots`);
-									} catch {
-										toast.error("Could not copy the shot list.");
-									}
-								}}
-							>
-								Copy shot list
-							</Button>
+							<div className="flex gap-1">
+								<Button
+									variant="ghost"
+									size="sm"
+									className="h-7 justify-start text-xs"
+									onClick={async () => {
+										try {
+											await navigator.clipboard.writeText(
+												shotListText({ rows: shots }),
+											);
+											toast.success(`Copied ${shots.length} shots`);
+										} catch {
+											toast.error("Could not copy the shot list.");
+										}
+									}}
+								>
+									Copy shot list
+								</Button>
+								<Button
+									variant="ghost"
+									size="sm"
+									className="h-7 justify-start text-xs"
+									onClick={() => {
+										try {
+											downloadBuffer({
+												buffer: new TextEncoder().encode(
+													shotListText({ rows: shots }) + "\n",
+												).buffer as ArrayBuffer,
+												filename: shotListFileName({
+													base: safeFileBase(
+														editor.project.getActive().metadata.name,
+													),
+												}),
+												mimeType: "text/plain",
+											});
+											toast.success(`Saved ${shots.length} shots`);
+										} catch {
+											toast.error("Could not save the shot list.");
+										}
+									}}
+								>
+									Download shot list
+								</Button>
+							</div>
 						</>
 					)}
 				</SectionFields>
