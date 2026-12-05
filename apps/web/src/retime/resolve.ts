@@ -78,3 +78,40 @@ export function getTimelineDurationForSourceSpan({
 
 	return curveClipTimeAtSource({ curve, sourceTime: sourceSpan });
 }
+
+/**
+ * Retime curves store their source span in media ticks, the timeline's unit.
+ * Audio code works in seconds, so it must map through these wrappers: a constant
+ * rate is unit-free, but a curve is not.
+ */
+export const RETIME_TICKS_PER_SECOND = 120_000;
+
+export function getSourceSecondsAtClipSeconds({
+	clipSeconds,
+	retime,
+}: {
+	clipSeconds: number;
+	retime?: RetimeConfig;
+}): number {
+	return (
+		getSourceTimeAtClipTime({
+			clipTime: clipSeconds * RETIME_TICKS_PER_SECOND,
+			retime,
+		}) / RETIME_TICKS_PER_SECOND
+	);
+}
+
+export function getClipSecondsAtSourceSeconds({
+	sourceSeconds,
+	retime,
+}: {
+	sourceSeconds: number;
+	retime?: RetimeConfig;
+}): number {
+	return (
+		getClipTimeAtSourceTime({
+			sourceTime: sourceSeconds * RETIME_TICKS_PER_SECOND,
+			retime,
+		}) / RETIME_TICKS_PER_SECOND
+	);
+}

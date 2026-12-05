@@ -1,6 +1,6 @@
 "use client";
 
-import { getSourceTimeAtClipTime } from "@/retime";
+import { getSourceSecondsAtClipSeconds } from "@/retime";
 import type { RetimeConfig } from "@/timeline";
 
 const RMS_ANALYSIS_WINDOW_SECONDS = 0.02;
@@ -121,14 +121,14 @@ export function buildWaveformSampleBuckets({
 		);
 		const sourceBucketStartSec =
 			sourceStartSec +
-			getSourceTimeAtClipTime({
-				clipTime: clipStartSec,
+			getSourceSecondsAtClipSeconds({
+				clipSeconds: clipStartSec,
 				retime,
 			});
 		const sourceBucketEndSec =
 			sourceStartSec +
-			getSourceTimeAtClipTime({
-				clipTime: clipEndSec,
+			getSourceSecondsAtClipSeconds({
+				clipSeconds: clipEndSec,
 				retime,
 			});
 
@@ -206,7 +206,7 @@ export function computeRmsBuckets({
 		const windowLength = Math.max(1, Math.min(bucketLength, maxWindowLength));
 		let maxMeanSquare = 0;
 
-		for (let winStart = bucketStart; winStart < bucketEnd; ) {
+		for (let winStart = bucketStart; winStart < bucketEnd;) {
 			const winEnd = Math.min(winStart + windowLength, bucketEnd);
 			const n = winEnd - winStart;
 			if (n > 0) {
