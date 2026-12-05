@@ -1,7 +1,29 @@
 import type { AudioClipSource } from "@/media/audio";
+import { denoisedCopy, shouldReduceClipNoise } from "@/media/clip-noise";
 import { renderRetimedBuffer } from "@/retime";
 import { buildAudioGainAutomation, hasAnimatedVolume } from "@/timeline/audio-state";
 import { ALL_FORMATS, AudioBufferSink, BlobSource, Input } from "mediabunny";
+
+/**
+ * Key for the prepared-clip buffer cache. Includes `reduceNoise` so toggling the
+ * switch never reuses a buffer denoised under the old setting.
+ */
+export function preparedClipCacheKey({
+	clip,
+}: {
+	clip: AudioClipSource;
+}): string {
+	return JSON.stringify({
+		id: clip.id,
+		sourceKey: clip.sourceKey,
+		startTime: clip.startTime,
+		duration: clip.duration,
+		trimStart: clip.trimStart,
+		trimEnd: clip.trimEnd,
+		retime: clip.retime ?? null,
+		reduceNoise: shouldReduceClipNoise({ params: clip.timelineElement.params }),
+	});
+}
 
 /** Decoded media and retimed-buffer ownership, separate from the playback scheduler. */
 export class AudioPlaybackSources {
@@ -28,15 +50,7 @@ export class AudioPlaybackSources {
 	}: {
 		clip: AudioClipSource;
 	}): string {
-		return JSON.stringify({
-			id: clip.id,
-			sourceKey: clip.sourceKey,
-			startTime: clip.startTime,
-			duration: clip.duration,
-			trimStart: clip.trimStart,
-			trimEnd: clip.trimEnd,
-			retime: clip.retime ?? null,
-		});
+		return preparedClipCacheKey({ clip });
 	}
 
 	async getPreparedClipBuffer({
@@ -61,9 +75,15 @@ export class AudioPlaybackSources {
 				return null;
 			}
 
+			const sourceBuffer = shouldReduceClipNoise({
+				params: clip.timelineElement.params,
+			})
+				? denoisedCopy({ context: audioContext, buffer: decodedBuffer })
+				: decodedBuffer;
+
 			return await renderRetimedBuffer({
 				audioContext,
-				sourceBuffer: decodedBuffer,
+				sourceBuffer,
 				trimStart: clip.trimStart,
 				clipDuration: clip.duration,
 				retime: clip.retime,

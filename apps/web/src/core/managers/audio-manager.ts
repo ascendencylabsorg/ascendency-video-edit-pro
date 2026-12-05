@@ -5,6 +5,7 @@ import { retimeHasUsableCurve } from "@/retime/curve";
 import type { AudioClipSource } from "@/media/audio";
 import { createAudioContext, collectAudioClips } from "@/media/audio";
 import { hasAnimatedVolume } from "@/timeline/audio-state";
+import { shouldReduceClipNoise } from "@/media/clip-noise";
 import { createAudioMasteringChain } from "@/media/audio-mastering";
 import {
 	getClipSecondsAtSourceSeconds,
@@ -15,6 +16,29 @@ import {
 	AudioPlaybackSources,
 	scheduleClipGainAutomation,
 } from "./audio-playback-sources";
+
+/**
+ * Clips that cannot be streamed chunk by chunk play from one whole prepared
+ * buffer instead: retimed curves, animated volume, pitch-preserving retime, and
+ * per-clip noise reduction (which must be baked in before playback).
+ */
+export function needsPreparedClipBuffer({
+	clip,
+	hasCurveRetime,
+}: {
+	clip: AudioClipSource;
+	hasCurveRetime: boolean;
+}): boolean {
+	return (
+		hasCurveRetime ||
+		hasAnimatedVolume({ element: clip.timelineElement }) ||
+		shouldMaintainPitch({
+			rate: clip.retime?.rate ?? 1,
+			maintainPitch: clip.retime?.maintainPitch,
+		}) ||
+		shouldReduceClipNoise({ params: clip.timelineElement.params })
+	);
+}
 
 export class AudioManager {
 	private audioContext: AudioContext | null = null;
@@ -454,14 +478,10 @@ export class AudioManager {
 	}: {
 		clip: AudioClipSource;
 	}): boolean {
-		return (
-			this.hasCurveRetime({ clip }) ||
-			hasAnimatedVolume({ element: clip.timelineElement }) ||
-			shouldMaintainPitch({
-				rate: clip.retime?.rate ?? 1,
-				maintainPitch: clip.retime?.maintainPitch,
-			})
-		);
+		return needsPreparedClipBuffer({
+			clip,
+			hasCurveRetime: this.hasCurveRetime({ clip }),
+		});
 	}
 
 	private hasCurveRetime({ clip }: { clip: AudioClipSource }): boolean {
