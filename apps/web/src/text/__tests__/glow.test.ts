@@ -21,7 +21,13 @@ const text = {
 };
 
 const noStroke = { enabled: false, color: "#101010", width: 0.11 };
-const noShadow = { enabled: false, color: "#00000099", blur: 0.12, offsetX: 0, offsetY: 0.04 };
+const noShadow = {
+	enabled: false,
+	color: "#00000099",
+	blur: 0.12,
+	offsetX: 0,
+	offsetY: 0.04,
+};
 const glowOn = { enabled: true, color: "#FFFFFFCC", size: 0.3 };
 
 interface FillCall {
@@ -37,7 +43,13 @@ function createContext(): TextCanvasContext {
 	return context;
 }
 
-function recordFills({ ctx, calls }: { ctx: TextCanvasContext; calls: FillCall[] }): void {
+function recordFills({
+	ctx,
+	calls,
+}: {
+	ctx: TextCanvasContext;
+	calls: FillCall[];
+}): void {
 	ctx.fillText = (value: string) => {
 		calls.push({
 			text: value,
@@ -78,15 +90,25 @@ describe("text glow appearance", () => {
 	test("valid glow params are read and size is clamped to bounds", () => {
 		expect(
 			readTextAppearance({
-				params: { "glow.enabled": true, "glow.color": "#123456", "glow.size": 0.5 },
+				params: {
+					"glow.enabled": true,
+					"glow.color": "#123456",
+					"glow.size": 0.5,
+				},
 			}).glow,
 		).toEqual({ enabled: true, color: "#123456", size: 0.5 });
-		expect(readTextAppearance({ params: { "glow.size": 2 } }).glow?.size).toBe(1);
-		expect(readTextAppearance({ params: { "glow.size": -1 } }).glow?.size).toBe(0);
+		expect(readTextAppearance({ params: { "glow.size": 2 } }).glow?.size).toBe(
+			1,
+		);
+		expect(readTextAppearance({ params: { "glow.size": -1 } }).glow?.size).toBe(
+			0,
+		);
 	});
 
 	test("invalid glow colour falls back to the default", () => {
-		expect(readTextAppearance({ params: { "glow.color": "red" } }).glow?.color).toBe("#FFFFFFCC");
+		expect(
+			readTextAppearance({ params: { "glow.color": "red" } }).glow?.color,
+		).toBe("#FFFFFFCC");
 	});
 });
 
@@ -105,14 +127,18 @@ describe("text glow drawing", () => {
 			expect(call.shadowOffsetX).toBe(0);
 			expect(call.shadowOffsetY).toBe(0);
 		}
-		for (const call of calls.slice(glowFillCount)) expect(call.shadowBlur).toBe(0);
+		for (const call of calls.slice(glowFillCount))
+			expect(call.shadowBlur).toBe(0);
 		expect(ctx.shadowBlur).toBe(0);
 		expect(ctx.shadowOffsetX).toBe(0);
 		expect(ctx.shadowOffsetY).toBe(0);
 	});
 
 	test("disabled or zero-size glow draws no shadowed fills", () => {
-		for (const glow of [{ ...glowOn, enabled: false }, { ...glowOn, size: 0 }]) {
+		for (const glow of [
+			{ ...glowOn, enabled: false },
+			{ ...glowOn, size: 0 },
+		]) {
 			const { calls, lineCount, ctx } = drawAndRecord({
 				appearance: { stroke: noStroke, shadow: noShadow, glow },
 			});
@@ -124,7 +150,9 @@ describe("text glow drawing", () => {
 
 	test("an appearance without a glow key draws exactly as before", () => {
 		const baseline = drawAndRecord({});
-		const legacy = drawAndRecord({ appearance: { stroke: noStroke, shadow: noShadow } });
+		const legacy = drawAndRecord({
+			appearance: { stroke: noStroke, shadow: noShadow },
+		});
 		expect(legacy.calls).toEqual(baseline.calls);
 		expect(legacy.calls).toHaveLength(baseline.lineCount);
 		expect(legacy.ctx.shadowBlur).toBe(0);
@@ -147,15 +175,26 @@ describe("text glow bounds", () => {
 			ctx,
 		});
 		const glowing = measureTextElement({
-			element: { ...base, params: paramsWith({ params: { "glow.enabled": true, "glow.size": 0.3 } }) },
+			element: {
+				...base,
+				params: paramsWith({
+					params: { "glow.enabled": true, "glow.size": 0.3 },
+				}),
+			},
 			canvasHeight: 900,
 			localTime: 0,
 			ctx,
 		});
 		const glowPad = 0.3 * glowing.scaledFontSize * 2;
-		expect(glowing.visualRect.width - plain.visualRect.width).toBeCloseTo(2 * glowPad);
-		expect(glowing.visualRect.height - plain.visualRect.height).toBeCloseTo(2 * glowPad);
-		expect(glowing.visualRect.left).toBeCloseTo(plain.visualRect.left - glowPad);
+		expect(glowing.visualRect.width - plain.visualRect.width).toBeCloseTo(
+			2 * glowPad,
+		);
+		expect(glowing.visualRect.height - plain.visualRect.height).toBeCloseTo(
+			2 * glowPad,
+		);
+		expect(glowing.visualRect.left).toBeCloseTo(
+			plain.visualRect.left - glowPad,
+		);
 	});
 
 	test("a larger shadow pad is not reduced by a smaller glow", () => {
@@ -171,7 +210,9 @@ describe("text glow bounds", () => {
 		const shadowAndGlow = measureTextElement({
 			element: {
 				...base,
-				params: paramsWith({ params: { ...shadowOnly, "glow.enabled": true, "glow.size": 0.1 } }),
+				params: paramsWith({
+					params: { ...shadowOnly, "glow.enabled": true, "glow.size": 0.1 },
+				}),
 			},
 			canvasHeight: 900,
 			localTime: 0,
