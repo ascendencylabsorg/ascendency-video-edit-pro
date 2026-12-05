@@ -289,6 +289,11 @@ const toolSchemas: Record<AgentTool, object> = {
 		properties: {},
 		additionalProperties: false,
 	},
+	get_timeline_summary: {
+		type: "object",
+		properties: {},
+		additionalProperties: false,
+	},
 };
 
 const write = (message: object) =>
