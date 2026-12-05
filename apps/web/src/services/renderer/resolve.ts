@@ -218,14 +218,20 @@ function resolveVisualState({
 	);
 	// Masks reach the frame descriptor through the node params, so their animated
 	// numbers are resolved here, at the same local time the effect params use.
-	if (params.masks && params.masks.length > 0) {
-		params.masks = params.masks.map((mask) =>
+	// A mask without keyframes comes back as the same object, which leaves the
+	// node's own array untouched.
+	const masks = params.masks;
+	if (masks && masks.length > 0) {
+		const resolvedMasks = masks.map((mask) =>
 			resolveMaskParamsAtTime({
 				mask,
 				animations: params.animations,
 				localTime,
 			}),
 		);
+		if (resolvedMasks.some((mask, index) => mask !== masks[index])) {
+			params.masks = resolvedMasks;
+		}
 	}
 
 	return {
