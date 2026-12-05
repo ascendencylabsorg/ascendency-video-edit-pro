@@ -9,6 +9,7 @@ import { normalizeLoudness } from "@/media/loudness";
 import { reduceHissInChannels } from "@/export/reduce-hiss";
 import { evenOutChannels } from "@/export/even-out";
 import { exportSizeFor } from "@/export/resolution";
+import { sliceChannels, type ExportRange } from "@/export/range";
 import { formatTimecode } from "opencut-wasm";
 import { frameRateToFloat } from "@/fps/utils";
 import { downloadBlob } from "@/utils/browser";
@@ -16,6 +17,37 @@ import { downloadBlob } from "@/utils/browser";
 type SnapshotResult =
 	| { success: true; blob: Blob; filename: string }
 	| { success: false; error: string };
+
+/** Same channels and rate as the timeline mix, limited to the export range. */
+function trimAudioBuffer({
+	audioBuffer,
+	range,
+}: {
+	audioBuffer: AudioBuffer;
+	range: ExportRange;
+}): AudioBuffer | null {
+	const channels = Array.from(
+		{ length: audioBuffer.numberOfChannels },
+		(_, channel) => audioBuffer.getChannelData(channel),
+	);
+	const sliced = sliceChannels({
+		channels,
+		sampleRate: audioBuffer.sampleRate,
+		range,
+	});
+	const length = sliced[0]?.length ?? 0;
+	if (length === 0) return null;
+
+	const trimmed = new AudioBuffer({
+		length,
+		numberOfChannels: audioBuffer.numberOfChannels,
+		sampleRate: audioBuffer.sampleRate,
+	});
+	for (let channel = 0; channel < sliced.length; channel++) {
+		trimmed.getChannelData(channel).set(sliced[channel] as Float32Array);
+	}
+	return trimmed;
+}
 
 export class RendererManager {
 	private renderTree: RootNode | null = null;
@@ -162,6 +194,7 @@ export class RendererManager {
 			includeAudio,
 			reduceHiss,
 			evenOutVolume,
+			range,
 		} = options;
 
 		try {
@@ -173,10 +206,12 @@ export class RendererManager {
 				return { success: false, error: "No active project" };
 			}
 
-			const duration = this.editor.timeline.getTotalDuration();
-			if (duration === 0) {
+			const totalDuration = this.editor.timeline.getTotalDuration();
+			if (totalDuration === 0) {
 				return { success: false, error: "Project is empty" };
 			}
+
+			const duration = range ? range.end - range.start : totalDuration;
 
 			const exportFps = fps ?? activeProject.settings.fps;
 			const canvasSize = activeProject.settings.canvasSize;
@@ -187,8 +222,11 @@ export class RendererManager {
 				audioBuffer = await createTimelineAudioBuffer({
 					tracks,
 					mediaAssets,
-					duration,
+					duration: totalDuration,
 				});
+				if (audioBuffer && range) {
+					audioBuffer = trimAudioBuffer({ audioBuffer, range });
+				}
 				if (audioBuffer) {
 					const channels = Array.from(
 						{ length: audioBuffer.numberOfChannels },
@@ -230,6 +268,7 @@ export class RendererManager {
 				quality,
 				shouldIncludeAudio: !!includeAudio,
 				audioBuffer: audioBuffer || undefined,
+				range,
 			});
 
 			exporter.on("progress", (progress) => {
