@@ -10,6 +10,7 @@ import { bookmarksForAgent } from "./bookmarks";
 import { clipsForAgent } from "./clips";
 import { playheadForAgent } from "./playhead";
 import { selectionForAgent } from "./selection";
+import { transitionsForAgent } from "./transitions";
 import {
 	connectionFailureMessage,
 	localNetworkPermission,
@@ -224,6 +225,10 @@ export class AgentBridge {
 		if (tool === "get_selection")
 			return selectionForAgent({
 				refs: this.editor.selection.getSelectedElements(),
+			});
+		if (tool === "list_transitions")
+			return transitionsForAgent({
+				elements: this.editor.scenes.getActiveScene().tracks.main.elements,
 			});
 		// Face avoidance measures the rendered phrase. Load validated caption fonts before
 		// the synchronous gateway stages it, so measurements cannot use a temporary face.
