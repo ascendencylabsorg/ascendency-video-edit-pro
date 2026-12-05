@@ -103,11 +103,17 @@ describe("groupPresets", () => {
 			"slide",
 			"wipe",
 			"zoom",
+			"camera",
+			"light",
+			"glitch",
 			"shape",
 			"3d",
 			"stylised",
 		]);
 		expect(CATEGORY_LABELS["3d"]).toBe("3D");
 		expect(CATEGORY_LABELS.stylised).toBe("Stylised");
+		expect(CATEGORY_LABELS.camera).toBe("Camera");
+		expect(CATEGORY_LABELS.light).toBe("Light");
+		expect(CATEGORY_LABELS.glitch).toBe("Glitch");
 	});
 });

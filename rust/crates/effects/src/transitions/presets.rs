@@ -250,7 +250,7 @@ pub const TRANSITION_PRESETS: &[TransitionPresetInfo] = &[
     },
     TransitionPresetInfo {
         id: "radial-wipe",
-        name: "Clock wipe",
+        name: "Radial wipe",
         category: "wipe",
         source: include_str!("../shaders/transitions/radial-wipe.wgsl"),
         params: &[ParamInfo {
@@ -293,7 +293,7 @@ pub const TRANSITION_PRESETS: &[TransitionPresetInfo] = &[
     TransitionPresetInfo {
         id: "pixelize",
         name: "Pixelate",
-        category: "stylised",
+        category: "glitch",
         source: include_str!("../shaders/transitions/pixelize.wgsl"),
         params: &[
             ParamInfo {
@@ -712,7 +712,7 @@ pub const TRANSITION_PRESETS: &[TransitionPresetInfo] = &[
     TransitionPresetInfo {
         id: "burn",
         name: "Burn through",
-        category: "stylised",
+        category: "light",
         source: include_str!("../shaders/transitions/burn.wgsl"),
         params: &[ParamInfo {
             name: "burnColor",
@@ -804,7 +804,7 @@ pub const TRANSITION_PRESETS: &[TransitionPresetInfo] = &[
     TransitionPresetInfo {
         id: "whip-pan",
         name: "Whip pan",
-        category: "slide",
+        category: "camera",
         source: include_str!("../shaders/transitions/whip-pan.wgsl"),
         params: &[
             ParamInfo {
@@ -828,7 +828,7 @@ pub const TRANSITION_PRESETS: &[TransitionPresetInfo] = &[
     TransitionPresetInfo {
         id: "whip-spin",
         name: "Whip spin",
-        category: "slide",
+        category: "camera",
         source: include_str!("../shaders/transitions/whip-spin.wgsl"),
         params: &[
             ParamInfo {
@@ -868,7 +868,7 @@ pub const TRANSITION_PRESETS: &[TransitionPresetInfo] = &[
     TransitionPresetInfo {
         id: "whip-tilt",
         name: "Whip tilt",
-        category: "slide",
+        category: "camera",
         source: include_str!("../shaders/transitions/whip-tilt.wgsl"),
         params: &[
             ParamInfo {
@@ -1230,14 +1230,14 @@ pub const TRANSITION_PRESETS: &[TransitionPresetInfo] = &[
     TransitionPresetInfo {
         id: "glitch-memories",
         name: "Glitch",
-        category: "stylised",
+        category: "glitch",
         source: include_str!("../shaders/transitions/glitch-memories.wgsl"),
         params: &[],
     },
     TransitionPresetInfo {
         id: "film-burn",
         name: "Film burn",
-        category: "stylised",
+        category: "light",
         source: include_str!("../shaders/transitions/film-burn.wgsl"),
         params: &[ParamInfo {
             name: "Seed",
@@ -1251,7 +1251,7 @@ pub const TRANSITION_PRESETS: &[TransitionPresetInfo] = &[
     TransitionPresetInfo {
         id: "light-streaks",
         name: "Light streaks",
-        category: "stylised",
+        category: "light",
         source: include_str!("../shaders/transitions/light-streaks.wgsl"),
         params: &[
             ParamInfo {
@@ -1307,7 +1307,7 @@ pub const TRANSITION_PRESETS: &[TransitionPresetInfo] = &[
     TransitionPresetInfo {
         id: "tv-off",
         name: "TV off",
-        category: "stylised",
+        category: "glitch",
         source: include_str!("../shaders/transitions/tv-off.wgsl"),
         params: &[
             ParamInfo {
@@ -1331,7 +1331,7 @@ pub const TRANSITION_PRESETS: &[TransitionPresetInfo] = &[
     TransitionPresetInfo {
         id: "camera-shake",
         name: "Shake",
-        category: "stylised",
+        category: "camera",
         source: include_str!("../shaders/transitions/camera-shake.wgsl"),
         params: &[
             ParamInfo {
@@ -1385,7 +1385,7 @@ pub const TRANSITION_PRESETS: &[TransitionPresetInfo] = &[
     TransitionPresetInfo {
         id: "flash-fade",
         name: "Flash",
-        category: "basic",
+        category: "light",
         source: include_str!("../shaders/transitions/flash-fade.wgsl"),
         params: &[ParamInfo {
             name: "color",
@@ -1399,14 +1399,14 @@ pub const TRANSITION_PRESETS: &[TransitionPresetInfo] = &[
     TransitionPresetInfo {
         id: "glitch-displace",
         name: "Glitch blocks",
-        category: "stylised",
+        category: "glitch",
         source: include_str!("../shaders/transitions/glitch-displace.wgsl"),
         params: &[],
     },
     TransitionPresetInfo {
         id: "overexposure",
         name: "Overexposure",
-        category: "basic",
+        category: "light",
         source: include_str!("../shaders/transitions/overexposure.wgsl"),
         params: &[ParamInfo {
             name: "strength",
