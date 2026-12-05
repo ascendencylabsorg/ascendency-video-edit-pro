@@ -3,6 +3,7 @@ import {
 	INTERVAL_BOOKMARK_NOTE,
 	INTERVAL_BOOKMARK_SECONDS,
 	intervalBookmarkTicks,
+	isIntervalBookmark,
 } from "../interval";
 
 const PER_SECOND = 120_000;
@@ -46,5 +47,24 @@ describe("interval bookmark constants", () => {
 	test("names the interval bookmarks", () => {
 		expect(INTERVAL_BOOKMARK_SECONDS).toBe(10);
 		expect(INTERVAL_BOOKMARK_NOTE).toBe("Every 10 s");
+	});
+});
+
+describe("isIntervalBookmark", () => {
+	test("matches the interval bookmark note", () => {
+		expect(isIntervalBookmark({ note: "Every 10 s" })).toBe(true);
+	});
+
+	test("rejects another bookmark note", () => {
+		expect(isIntervalBookmark({ note: "Clip" })).toBe(false);
+	});
+
+	test("rejects a missing note", () => {
+		expect(isIntervalBookmark({})).toBe(false);
+		expect(isIntervalBookmark({ note: undefined })).toBe(false);
+	});
+
+	test("is case sensitive", () => {
+		expect(isIntervalBookmark({ note: "every 10 s" })).toBe(false);
 	});
 });
