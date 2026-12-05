@@ -26,6 +26,7 @@ import { planTranscriptCut } from "../word-cuts";
 import { findFillerIndices } from "../fillers";
 import { findPhraseMatches, flattenMatches } from "../search";
 import { wordTimelineTicks } from "../seek";
+import { transcriptCaptionCues } from "../captions";
 import {
 	transcriptFileName,
 	transcriptSrtFileName,
@@ -34,6 +35,7 @@ import {
 	transcriptVttFileName,
 } from "../text-export";
 import { writeSrt, writeVtt } from "@/subtitles/write";
+import { insertCaptionChunksAsTextTrack } from "@/subtitles/insert";
 import { toggleRange, toggleWord, wordsFromResult } from "../words";
 
 interface CachedTranscript {
@@ -236,6 +238,27 @@ function TranscriptTabBody({
 		toast.success("Subtitles downloaded");
 	};
 
+	const addCaptions = () => {
+		const captions = transcriptCaptionCues({
+			words: words ?? [],
+			deleted,
+			element,
+		});
+		if (captions.length === 0) {
+			toast.info("Nothing to add.");
+			return;
+		}
+		try {
+			insertCaptionChunksAsTextTrack({ editor, captions });
+			toast.success(
+				`Added ${captions.length} caption${captions.length === 1 ? "" : "s"}`,
+			);
+		} catch (error) {
+			toast.error("Could not add the captions.");
+			console.error(error);
+		}
+	};
+
 	const selectWord = ({
 		index,
 		extend,
@@ -434,6 +457,14 @@ function TranscriptTabBody({
 									onClick={downloadSubtitlesVtt}
 								>
 									Download .vtt
+								</Button>
+								<Button
+									variant="ghost"
+									size="sm"
+									disabled={busy}
+									onClick={addCaptions}
+								>
+									Add as captions
 								</Button>
 							</div>
 						</>
