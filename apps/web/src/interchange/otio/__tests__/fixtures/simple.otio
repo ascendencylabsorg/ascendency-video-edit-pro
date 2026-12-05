@@ -1,0 +1,158 @@
+{
+	"OTIO_SCHEMA": "Timeline.1",
+	"name": "Simple Cut",
+	"global_start_time": { "OTIO_SCHEMA": "RationalTime.1", "value": 0, "rate": 24 },
+	"metadata": {},
+	"tracks": {
+		"OTIO_SCHEMA": "Stack.1",
+		"name": "tracks",
+		"source_range": null,
+		"effects": [],
+		"markers": [],
+		"enabled": true,
+		"metadata": {},
+		"children": [
+			{
+				"OTIO_SCHEMA": "Track.1",
+				"name": "V1",
+				"kind": "Video",
+				"source_range": null,
+				"effects": [],
+				"markers": [],
+				"enabled": true,
+				"metadata": {},
+				"children": [
+					{
+						"OTIO_SCHEMA": "Clip.1",
+						"name": "A.mp4",
+						"source_range": {
+							"OTIO_SCHEMA": "TimeRange.1",
+							"start_time": {
+								"OTIO_SCHEMA": "RationalTime.1",
+								"value": 24,
+								"rate": 24
+							},
+							"duration": {
+								"OTIO_SCHEMA": "RationalTime.1",
+								"value": 48,
+								"rate": 24
+							}
+						},
+						"media_references": {
+							"DEFAULT_MEDIA": {
+								"OTIO_SCHEMA": "ExternalReference.1",
+								"name": "A.mp4",
+								"target_url": "file:///Volumes/Media/A.mp4",
+								"available_range": null,
+								"available_image_bounds": null,
+								"metadata": {}
+							}
+						},
+						"active_media_reference_key": "DEFAULT_MEDIA",
+						"effects": [],
+						"markers": [],
+						"enabled": true,
+						"metadata": {}
+					},
+					{
+						"OTIO_SCHEMA": "Gap.1",
+						"name": "",
+						"source_range": {
+							"OTIO_SCHEMA": "TimeRange.1",
+							"start_time": {
+								"OTIO_SCHEMA": "RationalTime.1",
+								"value": 0,
+								"rate": 24
+							},
+							"duration": {
+								"OTIO_SCHEMA": "RationalTime.1",
+								"value": 24,
+								"rate": 24
+							}
+						},
+						"effects": [],
+						"markers": [],
+						"enabled": true,
+						"metadata": {}
+					},
+					{
+						"OTIO_SCHEMA": "Clip.2",
+						"name": "B.mov",
+						"source_range": {
+							"OTIO_SCHEMA": "TimeRange.1",
+							"start_time": {
+								"OTIO_SCHEMA": "RationalTime.1",
+								"value": 0,
+								"rate": 24
+							},
+							"duration": {
+								"OTIO_SCHEMA": "RationalTime.1",
+								"value": 48,
+								"rate": 24
+							}
+						},
+						"media_references": {
+							"DEFAULT_MEDIA": {
+								"OTIO_SCHEMA": "ExternalReference.1",
+								"name": "B.mov",
+								"target_url": "file:///Volumes/Media/B.mov",
+								"available_range": null,
+								"available_image_bounds": null,
+								"metadata": {}
+							}
+						},
+						"active_media_reference_key": "DEFAULT_MEDIA",
+						"effects": [],
+						"markers": [],
+						"enabled": true,
+						"metadata": {}
+					}
+				]
+			},
+			{
+				"OTIO_SCHEMA": "Track.1",
+				"name": "A1",
+				"kind": "Audio",
+				"source_range": null,
+				"effects": [],
+				"markers": [],
+				"enabled": true,
+				"metadata": {},
+				"children": [
+					{
+						"OTIO_SCHEMA": "Clip.2",
+						"name": "music.wav",
+						"source_range": {
+							"OTIO_SCHEMA": "TimeRange.1",
+							"start_time": {
+								"OTIO_SCHEMA": "RationalTime.1",
+								"value": 0,
+								"rate": 24
+							},
+							"duration": {
+								"OTIO_SCHEMA": "RationalTime.1",
+								"value": 96,
+								"rate": 24
+							}
+						},
+						"media_references": {
+							"DEFAULT_MEDIA": {
+								"OTIO_SCHEMA": "ExternalReference.1",
+								"name": "music.wav",
+								"target_url": "file:///Volumes/Media/music.wav",
+								"available_range": null,
+								"available_image_bounds": null,
+								"metadata": {}
+							}
+						},
+						"active_media_reference_key": "DEFAULT_MEDIA",
+						"effects": [],
+						"markers": [],
+						"enabled": true,
+						"metadata": {}
+					}
+				]
+			}
+		]
+	}
+}
