@@ -35,6 +35,25 @@ export function hasMotion({
 }
 
 /**
+ * Ids of the elements on a track that still hold motion, in timeline order.
+ * Pure: reads the list, returns a new array, never reorders the input.
+ */
+export function motionElementIds({
+	elements,
+}: {
+	elements: readonly {
+		id: string;
+		startTime: number;
+		animations?: ElementAnimations;
+	}[];
+}): string[] {
+	return elements
+		.filter((element) => hasMotion({ animations: element.animations }))
+		.sort((left, right) => left.startTime - right.startTime)
+		.map((element) => element.id);
+}
+
+/**
  * Returns a new animations map without the motion paths. The kept channels are
  * passed through by reference, the input is never mutated, and an element that
  * only had motion ends up with no animations at all.

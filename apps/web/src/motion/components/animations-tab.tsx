@@ -14,7 +14,9 @@ import {
 } from "@/components/section";
 import { ApplyMotionCommand } from "@/commands/timeline/element/apply-motion";
 import { ClearMotionCommand } from "@/commands/timeline/element/clear-motion";
-import { hasMotion } from "@/motion/clear";
+import { BatchCommand } from "@/commands";
+import { hasMotion, motionElementIds } from "@/motion/clear";
+import { findTrackInSceneTracks } from "@/timeline/track-element-update";
 import {
 	KEN_BURNS_PRESETS,
 	KEN_BURNS_STRENGTHS,
@@ -143,6 +145,34 @@ export function AnimationsTab({
 				}),
 			});
 			toast.success("Motion removed");
+		} catch (error) {
+			console.error(error);
+			toast.error("Could not remove the motion.");
+		}
+	};
+
+	const clearMotionOnTrack = () => {
+		try {
+			const track = findTrackInSceneTracks({
+				tracks: editor.scenes.getActiveScene().tracks,
+				trackId,
+			});
+			const ids = motionElementIds({ elements: track?.elements ?? [] });
+			if (ids.length === 0) {
+				toast.info("No clips with motion on this track.");
+				return;
+			}
+
+			editor.command.execute({
+				command: new BatchCommand(
+					ids.map(
+						(elementId) => new ClearMotionCommand({ trackId, elementId }),
+					),
+				),
+			});
+			toast.success(
+				`Motion removed from ${ids.length} clip${ids.length === 1 ? "" : "s"}`,
+			);
 		} catch (error) {
 			console.error(error);
 			toast.error("Could not remove the motion.");
@@ -295,6 +325,14 @@ export function AnimationsTab({
 							onClick={clearMotion}
 						>
 							Remove all motion
+						</Button>
+						<Button
+							variant="outline"
+							size="sm"
+							className="justify-start"
+							onClick={clearMotionOnTrack}
+						>
+							Remove motion from every clip on this track
 						</Button>
 						<p className="text-muted-foreground text-xs">
 							Clears In, Out, Loop and Ken Burns moves. Volume and effects stay.
