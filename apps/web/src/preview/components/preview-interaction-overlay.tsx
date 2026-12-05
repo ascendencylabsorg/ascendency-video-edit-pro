@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { usePreviewViewport } from "@/preview/components/preview-viewport";
+import { cursorForTool } from "@/preview/canvas-tool";
 import { usePreviewInteraction } from "@/preview/hooks/use-preview-interaction";
 import type { SnapLine } from "@/preview/preview-snap";
+import { usePreviewStore } from "@/preview/preview-store";
 import { TransformHandles } from "./transform-handles";
 import { MaskHandles } from "./mask-handles";
 import { SnapGuides } from "./snap-guides";
@@ -15,6 +17,8 @@ export function PreviewInteractionOverlay() {
 	const viewport = usePreviewViewport();
 	const selectedElements = useEditor((e) => e.selection.getSelectedElements());
 	const activeTabPerType = usePropertiesStore((s) => s.activeTabPerType);
+	const canvasTool = usePreviewStore((s) => s.canvasTool);
+	const isHandTool = canvasTool === "hand";
 
 	const selectedRef =
 		selectedElements.length === 1 ? selectedElements[0] : null;
@@ -42,6 +46,11 @@ export function PreviewInteractionOverlay() {
 	});
 
 	const handlePointerDown = (event: React.PointerEvent) => {
+		if (isHandTool) {
+			viewport.handlePanPointerDown({ event, allowPrimaryButton: true });
+			return;
+		}
+
 		if (viewport.handlePanPointerDown({ event })) {
 			return;
 		}
@@ -50,6 +59,11 @@ export function PreviewInteractionOverlay() {
 	};
 
 	const handlePointerMove = (event: React.PointerEvent) => {
+		if (isHandTool) {
+			viewport.handlePanPointerMove({ event });
+			return;
+		}
+
 		if (viewport.handlePanPointerMove({ event })) {
 			return;
 		}
@@ -58,12 +72,25 @@ export function PreviewInteractionOverlay() {
 	};
 
 	const handlePointerUp = (event: React.PointerEvent) => {
+		if (isHandTool) {
+			viewport.handlePanPointerUp({ event });
+			return;
+		}
+
 		if (viewport.handlePanPointerUp({ event })) {
 			return;
 		}
 
 		onPointerUp(event);
 	};
+
+	const canvasCursor = isHandTool
+		? cursorForTool({ tool: canvasTool, isPanning: viewport.isPanning })
+		: viewport.isPanning
+			? "grabbing"
+			: viewport.canPan
+				? "default"
+				: undefined;
 
 	return (
 		<div className="absolute inset-0">
@@ -72,31 +99,28 @@ export function PreviewInteractionOverlay() {
 				role="application"
 				aria-label="Preview canvas"
 				style={{
-					cursor: viewport.isPanning
-						? "grabbing"
-						: viewport.canPan
-							? "default"
-							: undefined,
+					cursor: canvasCursor,
 				}}
 				onPointerDown={handlePointerDown}
 				onPointerMove={handlePointerMove}
 				onPointerUp={handlePointerUp}
 				onPointerCancel={handlePointerUp}
-				onDoubleClick={onDoubleClick}
+				onDoubleClick={isHandTool ? undefined : onDoubleClick}
 				onDragStart={(e) => e.preventDefault()}
 			/>
-			{editingText ? (
-				<TextEditOverlay
-					trackId={editingText.trackId}
-					elementId={editingText.elementId}
-					element={editingText.element}
-					onCommit={commitTextEdit}
-				/>
-			) : isMaskMode ? (
-				<MaskHandles onSnapLinesChange={setSnapLines} />
-			) : (
-				<TransformHandles onSnapLinesChange={setSnapLines} />
-			)}
+			{!isHandTool &&
+				(editingText ? (
+					<TextEditOverlay
+						trackId={editingText.trackId}
+						elementId={editingText.elementId}
+						element={editingText.element}
+						onCommit={commitTextEdit}
+					/>
+				) : isMaskMode ? (
+					<MaskHandles onSnapLinesChange={setSnapLines} />
+				) : (
+					<TransformHandles onSnapLinesChange={setSnapLines} />
+				))}
 			<SnapGuides lines={snapLines} />
 		</div>
 	);

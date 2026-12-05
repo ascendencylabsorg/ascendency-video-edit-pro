@@ -38,6 +38,7 @@ import {
 } from "@/timeline/freeze-frame";
 import { grabVideoFrame } from "@/media/freeze-frame-grab";
 import { processMediaAssets } from "@/media/processing";
+import { usePreviewStore } from "@/preview/preview-store";
 
 export function useEditorActions() {
 	const editor = useEditor();
@@ -49,6 +50,7 @@ export function useEditorActions() {
 	const toggleSnapping = useTimelineStore((s) => s.toggleSnapping);
 	const rippleEditingEnabled = useTimelineStore((s) => s.rippleEditingEnabled);
 	const toggleRippleEditing = useTimelineStore((s) => s.toggleRippleEditing);
+	const setCanvasTool = usePreviewStore((s) => s.setCanvasTool);
 	const hasTimelineSelection =
 		selectedElements.length > 0 ||
 		selectedKeyframes.length > 0 ||
@@ -409,6 +411,22 @@ export function useEditorActions() {
 			if (!cancelInteraction()) {
 				invokeAction("deselect-all");
 			}
+		},
+		undefined,
+	);
+
+	useActionHandler(
+		"canvas-tool-move",
+		() => {
+			setCanvasTool({ tool: "move" });
+		},
+		undefined,
+	);
+
+	useActionHandler(
+		"canvas-tool-hand",
+		() => {
+			setCanvasTool({ tool: "hand" });
 		},
 		undefined,
 	);

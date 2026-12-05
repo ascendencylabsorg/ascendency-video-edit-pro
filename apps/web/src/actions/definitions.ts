@@ -110,6 +110,14 @@ export const ACTIONS = {
 		description: "Cancel current interaction",
 		category: "controls",
 	},
+	"canvas-tool-move": {
+		description: "Move tool: select and transform elements",
+		category: "controls",
+	},
+	"canvas-tool-hand": {
+		description: "Hand tool: drag to pan the canvas",
+		category: "controls",
+	},
 	"deselect-all": {
 		description: "Deselect all elements",
 		category: "selection",
@@ -175,6 +183,8 @@ const ACTION_DEFAULT_SHORTCUTS = [
 	["toggle-snapping", ["n"]],
 	["select-all", ["ctrl+a"]],
 	["cancel-interaction", ["escape"]],
+	["canvas-tool-move", ["v"]],
+	["canvas-tool-hand", ["h"]],
 	["duplicate-selected", ["ctrl+d"]],
 	["undo", ["ctrl+z"]],
 	["redo", ["ctrl+shift+z", "ctrl+y"]],
