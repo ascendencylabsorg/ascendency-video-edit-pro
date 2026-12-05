@@ -67,6 +67,7 @@ import { ProjectInfoDialog } from "@/project/components/project-info-dialog";
 import { RenameProjectDialog } from "@/project/components/rename-project-dialog";
 import { cn } from "@/utils/ui";
 import { editorToolHref } from "@/editor/tool-link";
+import { defaultProjectName } from "@/project/default-name";
 const formatProjectDuration = ({
 	duration,
 }: {
@@ -512,7 +513,7 @@ function NewProjectButton({ tool }: { tool: string | null }) {
 
 	const handleCreateProject = async () => {
 		const projectId = await editor.project.createNewProject({
-			name: "New project",
+			name: defaultProjectName({ at: new Date() }),
 		});
 		router.push(editorToolHref({ projectId, tool }));
 	};
@@ -966,7 +967,7 @@ function EmptyState({ tool }: { tool: string | null }) {
 	const handleCreateProject = async () => {
 		try {
 			const projectId = await editor.project.createNewProject({
-				name: "New project",
+				name: defaultProjectName({ at: new Date() }),
 			});
 			router.push(editorToolHref({ projectId, tool }));
 		} catch (error) {
