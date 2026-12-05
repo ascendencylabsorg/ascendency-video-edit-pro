@@ -25,6 +25,7 @@ import type { TranscriptionWord } from "@/transcription/types";
 import { planTranscriptCut } from "../word-cuts";
 import { findFillerIndices } from "../fillers";
 import { findPhraseMatches, flattenMatches } from "../search";
+import { transcriptStats, transcriptStatsLabel } from "../stats";
 import { wordTimelineTicks } from "../seek";
 import { transcriptCaptionCues } from "../captions";
 import {
@@ -323,6 +324,11 @@ function TranscriptTabBody({
 									{matches.length} match{matches.length === 1 ? "" : "es"}
 								</p>
 							)}
+							<p className="text-muted-foreground text-xs">
+								{transcriptStatsLabel({
+									stats: transcriptStats({ words, deleted }),
+								})}
+							</p>
 							<div className="flex flex-wrap gap-x-1 gap-y-1.5 text-sm leading-6">
 								{words.map((word, index) => (
 									<button
