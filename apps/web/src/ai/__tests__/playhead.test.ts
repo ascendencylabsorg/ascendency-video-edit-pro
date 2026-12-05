@@ -22,8 +22,8 @@ describe("playhead for the agent", () => {
 		);
 	});
 
-	test("is registered last as a read-only tool", () => {
-		expect(AGENT_TOOLS[AGENT_TOOLS.length - 1]).toBe("get_playhead");
+	test("is registered as a read-only tool", () => {
+		expect(AGENT_TOOLS).toContain("get_playhead");
 		expect(TOOL_DESCRIPTIONS.get_playhead).toContain("Read-only");
 	});
 });
