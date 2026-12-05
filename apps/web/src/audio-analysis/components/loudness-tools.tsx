@@ -20,7 +20,11 @@ import {
 	playedPeakDb,
 	truePeakDb,
 } from "@/audio-analysis/loudness";
-import { planLoudnessNormalization } from "@/audio-analysis/loudness/normalize";
+import {
+	UNITY_VOLUME_DB,
+	planLoudnessNormalization,
+	resetVolumeChange,
+} from "@/audio-analysis/loudness/normalize";
 import {
 	LOUDNESS_TARGETS,
 	describeChange,
@@ -141,6 +145,20 @@ export function LoudnessTools({
 		}
 	};
 
+	const resetVolume = () => {
+		try {
+			editor.command.execute({
+				command: new NormalizeLoudnessCommand({
+					changes: [resetVolumeChange({ trackId, elementId: element.id })],
+				}),
+			});
+			toast.success("Volume reset to 0 dB");
+		} catch (error) {
+			console.error(error);
+			toast.error("Could not reset the volume.");
+		}
+	};
+
 	return (
 		<Section collapsible sectionKey={`${element.id}:loudness`}>
 			<SectionHeader>
@@ -218,6 +236,14 @@ export function LoudnessTools({
 							onClick={() => void run()}
 						>
 							{busy ? "Measuring…" : "Match loudness"}
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy || volumeDb === UNITY_VOLUME_DB}
+							onClick={resetVolume}
+						>
+							Reset volume
 						</Button>
 					</div>
 				</SectionFields>

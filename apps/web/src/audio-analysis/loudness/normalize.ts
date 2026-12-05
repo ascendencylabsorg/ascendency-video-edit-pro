@@ -3,6 +3,9 @@ import { gainToTarget } from "./integrated";
 
 export const DEFAULT_TARGET_LUFS = -14;
 
+/** 0 dB, i.e. the source at its recorded level. */
+export const UNITY_VOLUME_DB = 0;
+
 const MIN_TARGET_LUFS = -70;
 const MAX_TARGET_LUFS = 0;
 
@@ -71,6 +74,19 @@ export function planLoudnessNormalization({
 	}
 
 	return { changes, warnings };
+}
+
+/**
+ * A single change that returns one clip to its recorded level.
+ */
+export function resetVolumeChange({
+	trackId,
+	elementId,
+}: {
+	trackId: string;
+	elementId: string;
+}): VolumeChange {
+	return { trackId, elementId, volumeDb: UNITY_VOLUME_DB, clamped: false };
 }
 
 function clamp({
