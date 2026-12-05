@@ -14,8 +14,11 @@ import { EditorProvider } from "@/components/providers/editor-provider";
 import { MigrationDialog } from "@/project/components/migration-dialog";
 import { usePanelStore } from "@/editor/panel-store";
 import { usePasteMedia } from "@/media/use-paste-media";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useEditor } from "@/editor/use-editor";
+import { useSearchParams } from "next/navigation";
+import { toolFromSearch } from "@/editor/tool-link";
+import { useAssetsPanelStore } from "@/components/editor/panels/assets/assets-panel-store";
 import { useOnboardingStore } from "@/onboarding/store";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -51,6 +54,24 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
 	);
 }
 
+/**
+ * A tool page deep-links into the editor with `?tool=<name>`; select that tab once, when the workspace opens. Later
+ * tab switches are the user's own and must not be undone.
+ */
+function useToolLinkTab() {
+	const searchParams = useSearchParams();
+	const setActiveTab = useAssetsPanelStore((state) => state.setActiveTab);
+	const hasApplied = useRef(false);
+
+	useEffect(() => {
+		if (hasApplied.current) return;
+		hasApplied.current = true;
+
+		const tab = toolFromSearch({ search: `?${searchParams.toString()}` });
+		if (tab) setActiveTab(tab);
+	}, [searchParams, setActiveTab]);
+}
+
 function DegradedRendererBanner() {
 	const isDegraded = useEditor((e) => e.renderer.isDegraded);
 	const [dismissed, setDismissed] = useState(false);
@@ -74,6 +95,7 @@ function DegradedRendererBanner() {
 
 function EditorLayout() {
 	usePasteMedia();
+	useToolLinkTab();
 	const setEditorReady = useOnboardingStore((state) => state.setEditorReady);
 	// The tour points at these panels, so it may start only once they are on screen.
 	useEffect(() => {
