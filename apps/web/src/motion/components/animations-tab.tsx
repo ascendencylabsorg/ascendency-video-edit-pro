@@ -25,6 +25,7 @@ import {
 	LOOP_SCOPES,
 	LOOP_SPEEDS,
 	MOTION_PRESETS,
+	MOTION_SCOPES,
 	kenBurnsImageIds,
 	loopPeriodTicks,
 	planKenBurns,
@@ -40,6 +41,7 @@ import type {
 	LoopSpeedId,
 	MotionPhase,
 	MotionPresetId,
+	MotionScopeId,
 } from "@/motion";
 import { restingValuesOf } from "@/motion/resting-values";
 import { isVisualElement } from "@/timeline/element-utils";
@@ -58,6 +60,7 @@ export function AnimationsTab({
 	const [kenBurnsStrength, setKenBurnsStrength] =
 		useState<KenBurnsStrengthId>("normal");
 	const [kenBurnsScope, setKenBurnsScope] = useState<KenBurnsScopeId>("clip");
+	const [motionScope, setMotionScope] = useState<MotionScopeId>("clip");
 
 	const apply = ({
 		presetId,
@@ -71,6 +74,45 @@ export function AnimationsTab({
 			presetId;
 		try {
 			const canvas = editor.project.getActive().settings.canvasSize;
+			if (motionScope === "track") {
+				const track = findTrackInSceneTracks({
+					tracks: editor.scenes.getActiveScene().tracks,
+					trackId,
+				});
+				const targets = (track?.elements ?? [])
+					.filter(isVisualElement)
+					.sort((a, b) => a.startTime - b.startTime);
+				const commands: ApplyMotionCommand[] = [];
+				for (const target of targets) {
+					const plans = planMotion({
+						presetId,
+						phase,
+						elementDuration: target.duration,
+						resting: restingValuesOf({ params: target.params }),
+						canvas,
+					});
+					commands.push(
+						new ApplyMotionCommand({
+							trackId,
+							elementId: target.id,
+							plans,
+							phase,
+						}),
+					);
+				}
+
+				if (commands.length === 0) {
+					toast.info("No clips on this track.");
+					return;
+				}
+
+				editor.command.execute({ command: new BatchCommand(commands) });
+				toast.success(
+					`${label} ${phase === "in" ? "in" : "out"} added to ${commands.length} clip${commands.length === 1 ? "" : "s"}`,
+				);
+				return;
+			}
+
 			const plans = planMotion({
 				presetId,
 				phase,
@@ -274,6 +316,20 @@ export function AnimationsTab({
 				</SectionHeader>
 				<SectionContent>
 					<SectionFields>
+						<SectionField label="Apply to">
+							<div className="flex flex-wrap gap-1">
+								{MOTION_SCOPES.map((scope) => (
+									<Button
+										key={scope.id}
+										variant={motionScope === scope.id ? "secondary" : "ghost"}
+										size="sm"
+										onClick={() => setMotionScope(scope.id)}
+									>
+										{scope.label}
+									</Button>
+								))}
+							</div>
+						</SectionField>
 						<div className="grid grid-cols-2 gap-2">
 							{MOTION_PRESETS.map((preset) => (
 								<Button
@@ -299,6 +355,20 @@ export function AnimationsTab({
 				</SectionHeader>
 				<SectionContent>
 					<SectionFields>
+						<SectionField label="Apply to">
+							<div className="flex flex-wrap gap-1">
+								{MOTION_SCOPES.map((scope) => (
+									<Button
+										key={scope.id}
+										variant={motionScope === scope.id ? "secondary" : "ghost"}
+										size="sm"
+										onClick={() => setMotionScope(scope.id)}
+									>
+										{scope.label}
+									</Button>
+								))}
+							</div>
+						</SectionField>
 						<div className="grid grid-cols-2 gap-2">
 							{MOTION_PRESETS.map((preset) => (
 								<Button
