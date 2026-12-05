@@ -114,6 +114,9 @@ function ExportPopover({
 	const [shouldReduceHiss, setShouldReduceHiss] = useState<boolean>(
 		DEFAULT_EXPORT_OPTIONS.reduceHiss ?? false,
 	);
+	const [shouldEvenOutVolume, setShouldEvenOutVolume] = useState<boolean>(
+		DEFAULT_EXPORT_OPTIONS.evenOutVolume ?? false,
+	);
 
 	const handleExport = async () => {
 		if (!activeProject) return;
@@ -125,6 +128,7 @@ function ExportPopover({
 				fps: activeProject.settings.fps,
 				includeAudio: shouldIncludeAudio,
 				reduceHiss: shouldIncludeAudio && shouldReduceHiss,
+				evenOutVolume: shouldIncludeAudio && shouldEvenOutVolume,
 			},
 		});
 
@@ -296,6 +300,19 @@ function ExportPopover({
 													/>
 													<Label htmlFor="reduce-hiss">
 														Reduce background hiss
+													</Label>
+												</div>
+												<div className="flex items-center space-x-2">
+													<Checkbox
+														id="even-out-volume"
+														checked={shouldEvenOutVolume}
+														disabled={!shouldIncludeAudio}
+														onCheckedChange={(checked) =>
+															setShouldEvenOutVolume(!!checked)
+														}
+													/>
+													<Label htmlFor="even-out-volume">
+														Even out loud and quiet parts
 													</Label>
 												</div>
 											</div>
