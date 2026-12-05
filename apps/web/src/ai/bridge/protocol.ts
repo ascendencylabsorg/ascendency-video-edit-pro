@@ -19,6 +19,7 @@ export const AGENT_TOOLS = [
 	"get_edit_history",
 	"list_bookmarks",
 	"get_playhead",
+	"list_clips",
 ] as const;
 export type AgentTool = (typeof AGENT_TOOLS)[number];
 
@@ -82,6 +83,8 @@ export const TOOL_DESCRIPTIONS: Record<AgentTool, string> = {
 		"List the active scene's bookmarks, oldest first: seconds on the timeline, note and color (null when unset). Read-only; changes nothing.",
 	get_playhead:
 		"Read where the playhead is: seconds from the start of the timeline, and durationSeconds of the whole timeline. Read-only; changes nothing.",
+	list_clips:
+		"List the clips on the main track, in timeline order: id, type, startSeconds and durationSeconds. Read-only; changes nothing.",
 };
 
 /** Validates every message the editor receives from the companion: a system boundary, so nothing is trusted. */

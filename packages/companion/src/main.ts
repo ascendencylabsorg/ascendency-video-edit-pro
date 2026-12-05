@@ -269,6 +269,11 @@ const toolSchemas: Record<AgentTool, object> = {
 		properties: {},
 		additionalProperties: false,
 	},
+	list_clips: {
+		type: "object",
+		properties: {},
+		additionalProperties: false,
+	},
 };
 
 const write = (message: object) =>
