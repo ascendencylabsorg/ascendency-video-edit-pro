@@ -29,6 +29,11 @@ import { cn } from "@/utils/ui";
 import { generateUUID } from "@/utils/id";
 import { Separator } from "@/components/ui/separator";
 import { useAssetsPanelStore } from "@/components/editor/panels/assets/assets-panel-store";
+import { toast } from "sonner";
+import { neutralTemperature, parseHexColour } from "@/colour/white-balance";
+
+const NO_EYEDROPPER_TOOLTIP =
+	"Your browser has no eyedropper; use Chrome or Edge.";
 
 export function StandaloneEffectTab({
 	element,
@@ -231,6 +236,57 @@ export function ClipEffectsTab({
 	);
 }
 
+/**
+ * Picks a neutral point off the preview and solves the Temperature slider for it, the way CapCut's eyedropper
+ * balances colour. Samples are not read from the canvas: the browser's own picker returns an sRGB hex.
+ */
+function TemperatureEyedropper({
+	onPick,
+}: {
+	onPick: (picked: { temperature: number }) => void;
+}) {
+	const isSupported = typeof window !== "undefined" && "EyeDropper" in window;
+
+	const handleClick = async () => {
+		if (!EyeDropper) return;
+		try {
+			const { sRGBHex } = await new EyeDropper().open();
+			const rgb = parseHexColour({ hex: sRGBHex });
+			if (!rgb) return;
+			onPick({ temperature: neutralTemperature({ rgb }) });
+		} catch {
+			// user cancelled the picker
+		}
+	};
+
+	if (!isSupported) {
+		return (
+			<span title={NO_EYEDROPPER_TOOLTIP} className="shrink-0 pb-0.5">
+				<Button
+					variant="outline"
+					size="sm"
+					disabled
+					aria-label={NO_EYEDROPPER_TOOLTIP}
+				>
+					Eyedropper
+				</Button>
+			</span>
+		);
+	}
+
+	return (
+		<Button
+			variant="outline"
+			size="sm"
+			className="shrink-0"
+			title="Pick something neutral to balance the temperature"
+			onClick={handleClick}
+		>
+			Eyedropper
+		</Button>
+	);
+}
+
 function EmptyView() {
 	const setActiveTab = useAssetsPanelStore((s) => s.setActiveTab);
 
@@ -276,6 +332,13 @@ function EffectSection({
 	onRemove?: () => void;
 }) {
 	const definition = effectsRegistry.get(effect.type);
+	const hasEyedropper = effect.type === "colour-adjust";
+
+	const handleEyedropperPick = ({ temperature }: { temperature: number }) => {
+		previewParam("temperature")(temperature);
+		onCommit();
+		toast.success(`Temperature set to ${temperature}`);
+	};
 
 	return (
 		<Section
@@ -327,19 +390,32 @@ function EffectSection({
 				className={cn("p-0", onToggle && !effect.enabled && "opacity-50")}
 			>
 				<SectionFields>
-					{definition.params.map((param) => (
-						<div key={param.key} className="flex flex-col gap-3.5">
-							<div className="px-4">
-								<PropertyParamField
-									param={param}
-									value={renderParams[param.key] ?? param.default}
-									onPreview={previewParam(param.key)}
-									onCommit={onCommit}
-								/>
+					{definition.params.map((param) => {
+						const field = (
+							<PropertyParamField
+								param={param}
+								value={renderParams[param.key] ?? param.default}
+								onPreview={previewParam(param.key)}
+								onCommit={onCommit}
+							/>
+						);
+						const hasEyedropperRow =
+							hasEyedropper && param.key === "temperature";
+
+						return (
+							<div key={param.key} className="flex flex-col gap-3.5">
+								{hasEyedropperRow ? (
+									<div className="px-4 flex items-end gap-2">
+										<div className="flex-1 min-w-0">{field}</div>
+										<TemperatureEyedropper onPick={handleEyedropperPick} />
+									</div>
+								) : (
+									<div className="px-4">{field}</div>
+								)}
+								<Separator />
 							</div>
-							<Separator />
-						</div>
-					))}
+						);
+					})}
 				</SectionFields>
 			</SectionContent>
 		</Section>
