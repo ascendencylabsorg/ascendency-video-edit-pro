@@ -4,7 +4,9 @@ import {
 	KEN_BURNS_PAN,
 	KEN_BURNS_PRESETS,
 	KEN_BURNS_SCALE,
+	KEN_BURNS_STRENGTHS,
 	type KenBurnsPresetId,
+	type KenBurnsStrengthId,
 	planKenBurns,
 } from "../ken-burns";
 
@@ -23,11 +25,14 @@ const planFor = ({
 	presetId,
 	elementDuration = CLIP,
 	resting = RESTING,
+	strength,
 }: {
 	presetId: KenBurnsPresetId;
 	elementDuration?: number;
 	resting?: RestingValues;
-}): MotionPlan[] => planKenBurns({ presetId, elementDuration, resting });
+	strength?: KenBurnsStrengthId;
+}): MotionPlan[] =>
+	planKenBurns({ presetId, elementDuration, resting, strength });
 
 const planOf = ({
 	plans,
@@ -193,6 +198,69 @@ describe("planKenBurns", () => {
 		expect(valuesOf({ plans: pan, path: "transform.positionX" })).toEqual([
 			160, 40,
 		]);
+	});
+
+	test("subtle and strong change how far a zoom travels", () => {
+		const subtle = planFor({ presetId: "zoom-in", strength: "subtle" });
+		expect(valuesOf({ plans: subtle, path: "transform.scaleX" })).toEqual([
+			1, 1.08,
+		]);
+		expect(valuesOf({ plans: subtle, path: "transform.scaleY" })).toEqual([
+			1, 1.08,
+		]);
+
+		const strong = planFor({ presetId: "zoom-in", strength: "strong" });
+		expect(valuesOf({ plans: strong, path: "transform.scaleX" })).toEqual([
+			1, 1.3,
+		]);
+		expect(valuesOf({ plans: strong, path: "transform.scaleY" })).toEqual([
+			1, 1.3,
+		]);
+	});
+
+	test("subtle and strong change how far a pan travels", () => {
+		const strong = planFor({ presetId: "pan-left", strength: "strong" });
+		expect(planOf({ plans: strong, path: "transform.positionX" }).keys).toEqual(
+			[
+				{ time: 0, value: 120, easing: "linear" },
+				{ time: CLIP, value: -120, easing: "linear" },
+			],
+		);
+		expect(valuesOf({ plans: strong, path: "transform.scaleX" })).toEqual([
+			1.3, 1.3,
+		]);
+
+		const subtle = planFor({ presetId: "pan-left", strength: "subtle" });
+		expect(valuesOf({ plans: subtle, path: "transform.positionX" })).toEqual([
+			30, -30,
+		]);
+		expect(valuesOf({ plans: subtle, path: "transform.scaleX" })).toEqual([
+			1.08, 1.08,
+		]);
+	});
+
+	test("normal and an omitted strength plan every preset identically", () => {
+		for (const preset of KEN_BURNS_PRESETS) {
+			expect(planFor({ presetId: preset.id, strength: "normal" })).toEqual(
+				planFor({ presetId: preset.id }),
+			);
+		}
+	});
+
+	test("lists the strengths in the order the picker shows them", () => {
+		expect(KEN_BURNS_STRENGTHS.map((option) => option.id)).toEqual([
+			"subtle",
+			"normal",
+			"strong",
+		]);
+		expect(KEN_BURNS_STRENGTHS.map((option) => option.label)).toEqual([
+			"Subtle",
+			"Normal",
+			"Strong",
+		]);
+		expect(
+			KEN_BURNS_STRENGTHS.find((option) => option.id === "normal"),
+		).toEqual({ id: "normal", label: "Normal", scale: 1.15, pan: 60 });
 	});
 
 	test("rejects a clip with no duration", () => {

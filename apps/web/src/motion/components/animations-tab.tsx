@@ -17,6 +17,7 @@ import { ClearMotionCommand } from "@/commands/timeline/element/clear-motion";
 import { hasMotion } from "@/motion/clear";
 import {
 	KEN_BURNS_PRESETS,
+	KEN_BURNS_STRENGTHS,
 	LOOP_PRESETS,
 	LOOP_SPEEDS,
 	MOTION_PRESETS,
@@ -27,6 +28,7 @@ import {
 } from "@/motion";
 import type {
 	KenBurnsPresetId,
+	KenBurnsStrengthId,
 	LoopPresetId,
 	LoopSpeedId,
 	MotionPhase,
@@ -44,6 +46,8 @@ export function AnimationsTab({
 }) {
 	const editor = useEditor();
 	const [loopSpeed, setLoopSpeed] = useState<LoopSpeedId>("normal");
+	const [kenBurnsStrength, setKenBurnsStrength] =
+		useState<KenBurnsStrengthId>("normal");
 
 	const apply = ({
 		presetId,
@@ -111,6 +115,7 @@ export function AnimationsTab({
 		try {
 			const plans = planKenBurns({
 				presetId,
+				strength: kenBurnsStrength,
 				elementDuration: element.duration,
 				resting: restingValuesOf({ params: element.params }),
 			});
@@ -242,6 +247,20 @@ export function AnimationsTab({
 				</SectionHeader>
 				<SectionContent>
 					<SectionFields>
+						<SectionField label="Strength">
+							<div className="flex flex-wrap gap-1">
+								{KEN_BURNS_STRENGTHS.map((s) => (
+									<Button
+										key={s.id}
+										variant={kenBurnsStrength === s.id ? "secondary" : "ghost"}
+										size="sm"
+										onClick={() => setKenBurnsStrength(s.id)}
+									>
+										{s.label}
+									</Button>
+								))}
+							</div>
+						</SectionField>
 						<div className="grid grid-cols-2 gap-2">
 							{KEN_BURNS_PRESETS.map((preset) => (
 								<Button
