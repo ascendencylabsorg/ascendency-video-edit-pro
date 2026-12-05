@@ -12,6 +12,7 @@ import {
 	type ResolvedGraphicNodeState,
 } from "../nodes/graphic-node";
 import { ImageNode } from "../nodes/image-node";
+import { MainTrackNode } from "../nodes/main-track-node";
 import { RootNode } from "../nodes/root-node";
 import { StickerNode } from "../nodes/sticker-node";
 import { renderTextToContext, TextNode } from "../nodes/text-node";
@@ -20,6 +21,7 @@ import type { ResolvedVisualSourceNodeState } from "../nodes/visual-node";
 import type {
 	FrameDescriptor,
 	FrameItemDescriptor,
+	LayerItemDescriptor,
 	LayerMaskDescriptor,
 	QuadTransformDescriptor,
 	TextureCanvasDrawFn,
@@ -81,6 +83,68 @@ async function collectNode({
 		for (let index = 0; index < node.children.length; index++) {
 			await collectNode({
 				node: node.children[index],
+				renderer,
+				path: `${path}:${index}`,
+				items,
+				textures,
+			});
+		}
+		return;
+	}
+
+	if (node instanceof MainTrackNode) {
+		const active = node.resolved;
+		if (!active) {
+			for (let index = 0; index < node.children.length; index++) {
+				await collectNode({
+					node: node.children[index],
+					renderer,
+					path: `${path}:${index}`,
+					items,
+					textures,
+				});
+			}
+			return;
+		}
+
+		const fromNode = node.nodeIds.get(active.fromId);
+		const toNode = node.nodeIds.get(active.toId);
+
+		items.push({
+			type: "transition",
+			presetId: active.presetId,
+			progress: active.progress,
+			params: Object.entries(active.params ?? {}).map(([name, value]) => ({
+				name,
+				value: typeof value === "number" ? [value] : [...value],
+			})),
+			from: fromNode
+				? await collectLayerItems({
+						node: fromNode,
+						renderer,
+						path: `${path}:from`,
+						textures,
+					})
+				: [],
+			to: toNode
+				? await collectLayerItems({
+						node: toNode,
+						renderer,
+						path: `${path}:to`,
+						textures,
+					})
+				: [],
+		});
+
+		// Every other clip already resolves to null here, but collect it anyway
+		// so a node that stays visible for another reason still draws.
+		for (let index = 0; index < node.children.length; index++) {
+			const child = node.children[index];
+			if (!child || child === fromNode || child === toNode) {
+				continue;
+			}
+			await collectNode({
+				node: child,
 				renderer,
 				path: `${path}:${index}`,
 				items,
@@ -202,6 +266,29 @@ async function collectNode({
 			textures,
 		});
 	}
+}
+
+/**
+ * One side of a transition: collect the child normally and keep only the layer
+ * items, since the compositor blends two stacks of layers.
+ */
+async function collectLayerItems({
+	node,
+	renderer,
+	path,
+	textures,
+}: {
+	node: AnyBaseNode;
+	renderer: CanvasRenderer;
+	path: string;
+	textures: Map<string, TextureUploadDescriptor>;
+}): Promise<LayerItemDescriptor[]> {
+	const collected: FrameItemDescriptor[] = [];
+	await collectNode({ node, renderer, path, items: collected, textures });
+
+	return collected.filter(
+		(item): item is LayerItemDescriptor => item.type === "layer",
+	);
 }
 
 async function collectVisualSourceNode({

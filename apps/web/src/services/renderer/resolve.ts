@@ -15,6 +15,7 @@ import {
 import { resolveColorAtTime, resolveOpacityAtTime } from "@/animation/values";
 import { resolveTransformAtTime } from "@/rendering/animation-values";
 import { videoCache } from "@/services/video-cache/service";
+import { findActiveTransition, sourceTimeAt } from "@/transitions/render-plan";
 import type { CanvasRenderer } from "./canvas-renderer";
 import type { AnyBaseNode } from "./nodes/base-node";
 import {
@@ -28,6 +29,7 @@ import {
 } from "./nodes/effect-layer-node";
 import { GraphicNode, type ResolvedGraphicNodeState } from "./nodes/graphic-node";
 import { ImageNode, loadImageSource } from "./nodes/image-node";
+import { MainTrackNode } from "./nodes/main-track-node";
 import { StickerNode, loadStickerSource } from "./nodes/sticker-node";
 import { TextNode, type ResolvedTextNodeState } from "./nodes/text-node";
 import { VideoNode } from "./nodes/video-node";
@@ -84,6 +86,8 @@ async function resolveNode({
 		node.resolved = resolveTextNode({ node, context });
 	} else if (node instanceof BlurBackgroundNode) {
 		node.resolved = await resolveBlurBackgroundNode({ node, context });
+	} else if (node instanceof MainTrackNode) {
+		node.resolved = findActiveTransition(node.params.elements, context.time);
 	} else if (node instanceof EffectLayerNode) {
 		node.resolved = resolveEffectLayerNode({ node, context });
 	}
@@ -91,6 +95,23 @@ async function resolveNode({
 	await Promise.all(
 		node.children.map((child) => resolveNode({ node: child, context })),
 	);
+}
+
+/**
+ * A node renders inside its own span, widened when a transition keeps it on
+ * screen past either edge. Without `activeStart`/`activeEnd` this is exactly
+ * the old `0 <= clipTime < duration` test.
+ */
+function isNodeActive({
+	params,
+	time,
+}: {
+	params: VisualNodeParams;
+	time: number;
+}): boolean {
+	const activeStart = params.activeStart ?? params.timeOffset;
+	const activeEnd = params.activeEnd ?? params.timeOffset + params.duration;
+	return time >= activeStart && time < activeEnd;
 }
 
 function resolveEffectPassGroups({
@@ -138,13 +159,17 @@ function resolveVisualState({
 	sourceWidth: number;
 	sourceHeight: number;
 }): ResolvedVisualNodeState | null {
-	const clipTime = context.time - params.timeOffset;
-	if (clipTime < 0 || clipTime >= params.duration) {
+	if (!isNodeActive({ params, time: context.time })) {
 		return null;
 	}
 
+	// A transition can keep this node on screen past its own span; clamping the
+	// time keeps animations holding their first/last value out there.
 	const localTime = getElementLocalTime({
-		timelineTime: context.time,
+		timelineTime: Math.min(
+			Math.max(context.time, params.timeOffset),
+			params.timeOffset + params.duration - 1,
+		),
 		elementStartTime: params.timeOffset,
 		elementDuration: params.duration,
 	});
@@ -190,17 +215,18 @@ async function resolveVideoNode({
 	node: VideoNode;
 	context: ResolveContext;
 }): Promise<ResolvedVisualSourceNodeState | null> {
-	const clipTime = context.time - node.params.timeOffset;
-	if (clipTime < 0 || clipTime >= node.params.duration) {
+	if (!isNodeActive({ params: node.params, time: context.time })) {
 		return null;
 	}
 
-	const sourceTimeTicks =
-		node.params.trimStart +
-		getSourceTimeAtClipTime({
-			clipTime,
-			retime: node.params.retime,
-		});
+	const clipTime = context.time - node.params.timeOffset;
+	const sourceTimeTicks = sourceTimeAt({
+		clipTime,
+		trimStart: node.params.trimStart,
+		sourceDuration: node.params.sourceDuration,
+		retimeSourceTime: (value) =>
+			getSourceTimeAtClipTime({ clipTime: value, retime: node.params.retime }),
+	});
 	const frame = await videoCache.getFrameAt({
 		mediaId: node.params.mediaId,
 		file: node.params.file,
@@ -254,6 +280,10 @@ async function resolveImageNode({
 	node: ImageNode;
 	context: ResolveContext;
 }): Promise<ResolvedVisualSourceNodeState | null> {
+	if (!isNodeActive({ params: node.params, time: context.time })) {
+		return null;
+	}
+
 	const source = await loadImageSource({
 		url: node.params.url,
 		maxSourceSize: node.params.maxSourceSize,

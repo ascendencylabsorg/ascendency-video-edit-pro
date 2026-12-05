@@ -137,6 +137,37 @@ export function transitionWindows(
 }
 
 /**
+ * Every clip's visible span widened by the transition windows it takes part in:
+ * the start moves back for a `to` side, the end moves forward for a `from` side.
+ */
+export function activityRanges(
+	mainElements: readonly MainClip[],
+): Map<string, { activeStart: number; activeEnd: number }> {
+	const ranges = new Map<string, { activeStart: number; activeEnd: number }>();
+
+	for (const clip of mainElements) {
+		ranges.set(clip.id, {
+			activeStart: clip.startTime,
+			activeEnd: clip.startTime + clip.duration,
+		});
+	}
+
+	for (const { from, to, window } of transitionPairs(mainElements)) {
+		const fromRange = ranges.get(from.id);
+		if (fromRange) {
+			fromRange.activeEnd = Math.max(fromRange.activeEnd, window.end);
+		}
+
+		const toRange = ranges.get(to.id);
+		if (toRange) {
+			toRange.activeStart = Math.min(toRange.activeStart, window.start);
+		}
+	}
+
+	return ranges;
+}
+
+/**
  * Source media time to show at `clipTime`, using handles outside the trimmed
  * range when they exist; without handles the first/last frame is held. A
  * negative `clipTime` plays the media just before the in-point and is never
