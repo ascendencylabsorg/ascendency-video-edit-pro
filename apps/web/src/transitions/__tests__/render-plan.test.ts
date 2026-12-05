@@ -80,7 +80,10 @@ describe("findActiveTransition", () => {
 
 	test("a one-tick gap is not adjacent", () => {
 		const clips = [clip("A", 0, 10, transition(1)), clip("B", 10, 10)];
-		const gapped = [{ ...clips[0], startTime: mt(0) }, { ...clips[1], startTime: mt(10 * S + 1) }];
+		const gapped = [
+			{ ...clips[0], startTime: mt(0) },
+			{ ...clips[1], startTime: mt(10 * S + 1) },
+		];
 
 		expect(transitionWindows(gapped)).toEqual([]);
 		for (const sec of [9.5, 10, 10.5]) {
