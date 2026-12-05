@@ -13,6 +13,11 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { DashboardSpeed02Icon } from "@hugeicons/core-free-icons";
 import { buildConstantRetime } from "@/retime";
 import {
+	clipSeconds,
+	formatDurationSeconds,
+	rateForDuration,
+} from "@/speed/duration";
+import {
 	CUSTOM_CURVE,
 	NO_CURVE,
 	SPEED_CURVE_OPTIONS,
@@ -127,6 +132,32 @@ export function SpeedTab({
 		},
 	});
 
+	const sourceSpan = element.duration * rate;
+	const durationDraft = usePropertyDraft({
+		displayValue: formatDurationSeconds({
+			seconds: clipSeconds({ duration: element.duration }),
+		}),
+		parse: (input) =>
+			rateForDuration({ sourceSpan, targetSeconds: parseFloat(input) }),
+		onPreview: (nextRate) => {
+			pendingRateRef.current = nextRate;
+			editor.timeline.previewElements({
+				updates: [
+					{
+						trackId,
+						elementId: element.id,
+						updates: {
+							retime: buildRetime({ rate: nextRate, maintainPitch }),
+						},
+					},
+				],
+			});
+		},
+		onCommit: () => {
+			commitRetime({ rate: pendingRateRef.current, maintainPitch });
+		},
+	});
+
 	return (
 		<Section collapsible sectionKey={`${element.id}:speed`}>
 			<SectionHeader>
@@ -143,6 +174,7 @@ export function SpeedTab({
 							scrubRanges={[
 								{ from: 0.01, to: 1, pixelsPerUnit: 160 },
 								{ from: 1, to: 5, pixelsPerUnit: 48 },
+								{ from: 5, to: 100, pixelsPerUnit: 4 },
 							]}
 							scrubClamp={{ min: MIN_RETIME_RATE, max: MAX_RETIME_RATE }}
 							onFocus={() => {
@@ -159,6 +191,24 @@ export function SpeedTab({
 							isDefault={rate === DEFAULT_RETIME_RATE}
 						/>
 					</SectionField>
+					{curveChoice === NO_CURVE && (
+						<SectionField label="Duration">
+							<NumberField
+								value={durationDraft.displayValue}
+								suffix="s"
+								onFocus={() => {
+									pendingRateRef.current = rate;
+									durationDraft.onFocus();
+								}}
+								onChange={durationDraft.onChange}
+								onBlur={durationDraft.onBlur}
+								onReset={() =>
+									commitRetime({ rate: DEFAULT_RETIME_RATE, maintainPitch })
+								}
+								isDefault={rate === DEFAULT_RETIME_RATE}
+							/>
+						</SectionField>
+					)}
 					<SectionField label="Speed curve">
 						<Select
 							value={curveChoice}
