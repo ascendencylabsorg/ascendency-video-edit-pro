@@ -18,11 +18,13 @@ import { DEFAULT_TRANSCRIPTION_SAMPLE_RATE } from "@/transcription/audio";
 import { transcriptionService } from "@/services/transcription/service";
 import { RemoveSilencesCommand } from "@/commands/timeline/element/remove-silences";
 import { hasMediaId } from "@/timeline/element-utils";
+import { mediaTime } from "@/wasm";
 import type { AudioElement, VideoElement } from "@/timeline";
 import type { TranscriptionWord } from "@/transcription/types";
 import { planTranscriptCut } from "../word-cuts";
 import { findFillerIndices } from "../fillers";
 import { findPhraseMatches, flattenMatches } from "../search";
+import { wordTimelineTicks } from "../seek";
 import { transcriptToText } from "../text-export";
 import { toggleRange, toggleWord, wordsFromResult } from "../words";
 
@@ -195,6 +197,18 @@ function TranscriptTabBody({
 		remember({ words, deleted: nextDeleted });
 	};
 
+	const jumpToWord = ({ index }: { index: number }) => {
+		const word = words?.[index];
+		if (!word) return;
+
+		const ticks = wordTimelineTicks({ seconds: word.start, element });
+		if (ticks === null) {
+			toast.info("That word is outside the clip.");
+			return;
+		}
+		editor.playback.seek({ time: mediaTime({ ticks }) });
+	};
+
 	return (
 		<Section collapsible sectionKey={`${element.id}:transcript`}>
 			<SectionHeader>
@@ -251,6 +265,7 @@ function TranscriptTabBody({
 												extend: event.shiftKey && lastClicked !== null,
 											})
 										}
+										onDoubleClick={() => jumpToWord({ index })}
 									>
 										{word.text.trim()}
 									</button>
@@ -321,7 +336,8 @@ function TranscriptTabBody({
 								</Button>
 							</div>
 							<p className="text-muted-foreground text-xs">
-								Shift-click to select a run of words.
+								Shift-click to select a run of words. Double-click a word to
+								jump to it.
 							</p>
 							<div className="flex items-center gap-2">
 								<Button
