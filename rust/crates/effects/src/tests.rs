@@ -285,6 +285,79 @@ fn finishing_uniform_validation() {
     ));
 }
 
+#[test]
+fn hsl_bytes() {
+    let pass = EffectPass {
+        shader: "hsl".into(),
+        uniforms: HashMap::from([
+            (
+                "u_hue".into(),
+                UniformValue::Vector(vec![0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]),
+            ),
+            ("u_sat".into(), UniformValue::Vector(vec![-0.5; 8])),
+            ("u_light".into(), UniformValue::Vector(vec![0.25; 8])),
+        ]),
+    };
+    let expected: [f32; 24] = [
+        0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5,
+        0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25,
+    ];
+    assert_eq!(
+        pack_effect_uniforms(&pass, 1920, 1080).unwrap(),
+        bytemuck::bytes_of(&expected)
+    );
+}
+
+#[test]
+fn hsl_uniform_validation() {
+    let valid = || EffectPass {
+        shader: "hsl".into(),
+        uniforms: HashMap::from([
+            ("u_hue".into(), UniformValue::Vector(vec![0.; 8])),
+            ("u_sat".into(), UniformValue::Vector(vec![0.; 8])),
+            ("u_light".into(), UniformValue::Vector(vec![0.; 8])),
+        ]),
+    };
+
+    let mut unknown = valid();
+    unknown
+        .uniforms
+        .insert("u_unknown".into(), UniformValue::Vector(vec![0.; 8]));
+    assert!(matches!(
+        pack_effect_uniforms(&unknown, 1, 1),
+        Err(EffectsError::UnsupportedUniform { .. })
+    ));
+
+    let mut missing = valid();
+    missing.uniforms.remove("u_light");
+    assert!(matches!(
+        pack_effect_uniforms(&missing, 1, 1),
+        Err(EffectsError::MissingUniform { .. })
+    ));
+
+    let mut short = valid();
+    short
+        .uniforms
+        .insert("u_sat".into(), UniformValue::Vector(vec![0.; 4]));
+    assert!(matches!(
+        pack_effect_uniforms(&short, 1, 1),
+        Err(EffectsError::InvalidVectorUniform {
+            expected_length: 8,
+            ..
+        })
+    ));
+
+    let mut non_finite = valid();
+    non_finite.uniforms.insert(
+        "u_hue".into(),
+        UniformValue::Vector(vec![0., 0., 0., f32::NAN, 0., 0., 0., 0.]),
+    );
+    assert!(matches!(
+        pack_effect_uniforms(&non_finite, 1, 1),
+        Err(EffectsError::NonFiniteUniform { .. })
+    ));
+}
+
 // No async runtime is needed for the native adapter acquisition.
 fn block_on<F: std::future::Future>(future: F) -> F::Output {
     struct WakeThread(std::thread::Thread);
@@ -571,4 +644,122 @@ fn native_gpu_finishing() {
         }
     }
     println!("finishing GPU checks passed");
+}
+
+#[test]
+#[ignore = "requires a native GPU; run cargo test -p effects native_gpu_hsl -- --ignored --nocapture"]
+fn native_gpu_hsl() {
+    let context = block_on(GpuContext::new()).expect("native GPU adapter required");
+    println!("GPU adapter: {:?}", context.adapter().get_info());
+    let pipeline = EffectPipeline::new(&context);
+    let side = 4u32;
+    let bgra = context.texture_format() == wgpu::TextureFormat::Bgra8Unorm;
+
+    let make_source = |colour: [u8; 4], label: &'static str| {
+        let mut pixels = Vec::new();
+        for _ in 0..side * side {
+            pixels.extend_from_slice(&if bgra {
+                [colour[2], colour[1], colour[0], colour[3]]
+            } else {
+                colour
+            });
+        }
+        let texture = context.create_render_texture(side, side, label);
+        context.queue().write_texture(
+            texture.as_image_copy(),
+            &pixels,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(side * 4),
+                rows_per_image: Some(side),
+            },
+            texture.size(),
+        );
+        texture
+    };
+
+    let red_source = make_source([255, 0, 0, 255], "hsl-red");
+    let grey_source = make_source([128, 128, 128, 255], "hsl-grey");
+    // Lightness away from 0.5 exercises both branches of hsl_to_rgb's q.
+    let dark_red_source = make_source([128, 0, 0, 255], "hsl-dark-red");
+    let light_red_source = make_source([200, 150, 150, 255], "hsl-light-red");
+
+    let render = |source: &wgpu::Texture, bands: [f32; 24]| {
+        let pass = EffectPass {
+            shader: "hsl".into(),
+            uniforms: HashMap::from([
+                ("u_hue".into(), UniformValue::Vector(bands[0..8].to_vec())),
+                ("u_sat".into(), UniformValue::Vector(bands[8..16].to_vec())),
+                (
+                    "u_light".into(),
+                    UniformValue::Vector(bands[16..24].to_vec()),
+                ),
+            ]),
+        };
+        let output = pipeline
+            .apply(
+                &context,
+                ApplyEffectsOptions {
+                    source,
+                    width: side,
+                    height: side,
+                    passes: &[pass],
+                },
+            )
+            .unwrap();
+        read_rgba(&context, &output, side, side)
+    };
+
+    let assert_unchanged = |pixels: &[[u8; 4]], expected: [u8; 3], label: &str| {
+        for (index, pixel) in pixels.iter().enumerate() {
+            for channel in 0..3 {
+                let error = (pixel[channel] as i32 - expected[channel] as i32).abs();
+                assert!(
+                    error <= 1,
+                    "{label} pixel {index} channel {channel}: {error}"
+                );
+            }
+            assert_eq!(pixel[3], 255, "{label} alpha at {index}");
+        }
+    };
+
+    let identity = render(&red_source, [0.; 24]);
+    assert_unchanged(&identity, [255, 0, 0], "identity red");
+    let identity = render(&grey_source, [0.; 24]);
+    assert_unchanged(&identity, [128, 128, 128], "identity grey");
+    let identity = render(&dark_red_source, [0.; 24]);
+    assert_unchanged(&identity, [128, 0, 0], "identity dark red");
+    let identity = render(&light_red_source, [0.; 24]);
+    assert_unchanged(&identity, [200, 150, 150], "identity light red");
+
+    // Red band saturation -1 desaturates pure red towards its grey.
+    let mut desaturate_red = [0.; 24];
+    desaturate_red[8] = -1.0;
+    let desaturated = render(&red_source, desaturate_red);
+    for (index, pixel) in desaturated.iter().enumerate() {
+        let rg = (pixel[0] as i32 - pixel[1] as i32).abs();
+        let rb = (pixel[0] as i32 - pixel[2] as i32).abs();
+        assert!(
+            rg < 12 && rb < 12,
+            "desaturated red pixel {index}: {pixel:?}"
+        );
+    }
+
+    // Green band must not touch pure red.
+    let mut desaturate_green = [0.; 24];
+    desaturate_green[9] = -1.0;
+    let untouched = render(&red_source, desaturate_green);
+    assert_unchanged(&untouched, [255, 0, 0], "green band on red");
+
+    // Greys are guarded regardless of band or channel.
+    for band in 0..8 {
+        for channel in 0..3 {
+            let mut bands = [0.; 24];
+            bands[channel * 8 + band] = 1.0;
+            let grey = render(&grey_source, bands);
+            assert_unchanged(&grey, [128, 128, 128], "grey guard");
+        }
+    }
+
+    println!("hsl GPU checks passed");
 }
