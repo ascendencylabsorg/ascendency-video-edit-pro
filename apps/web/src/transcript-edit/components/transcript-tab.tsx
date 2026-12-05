@@ -20,6 +20,7 @@ import { hasMediaId } from "@/timeline/element-utils";
 import type { AudioElement, VideoElement } from "@/timeline";
 import type { TranscriptionWord } from "@/transcription/types";
 import { planTranscriptCut } from "../word-cuts";
+import { findFillerIndices } from "../fillers";
 import { toggleRange, toggleWord, wordsFromResult } from "../words";
 
 interface CachedTranscript {
@@ -213,6 +214,26 @@ function TranscriptTabBody({
 								))}
 							</div>
 							<div className="flex items-center gap-2">
+								<Button
+									variant="ghost"
+									size="sm"
+									disabled={busy}
+									onClick={() => {
+										const found = findFillerIndices({ words });
+										if (found.length === 0) {
+											toast.info("No filler words found.");
+											return;
+										}
+										const next = new Set([...deleted, ...found]);
+										setDeleted(next);
+										remember({ words, deleted: next });
+										toast.success(
+											`Selected ${found.length} filler word${found.length === 1 ? "" : "s"}`,
+										);
+									}}
+								>
+									Select filler words
+								</Button>
 								<Button
 									variant="secondary"
 									size="sm"
