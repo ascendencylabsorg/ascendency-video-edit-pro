@@ -3,6 +3,11 @@ import { bookmarkJumpTarget } from "./jump";
 export const CLIP_BOOKMARK_NOTE = "Clip";
 export const CLIP_BOOKMARK_COLOR = "#A78BFA";
 
+/** Whether a bookmark is a clip bookmark. */
+export function isClipBookmark({ note }: { note?: string }): boolean {
+	return note === CLIP_BOOKMARK_NOTE;
+}
+
 /**
  * Timeline ticks where each element on a track starts, deduplicated and
  * ascending.
