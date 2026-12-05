@@ -230,7 +230,13 @@ pub fn evaluate(
                     v[0] * uv[0] + v[1] * uv[1] - (d - 0.5 + progress * (1.0 + smoothness)),
                 );
             mix4(
-                sample(from, [(uv[0] - 0.5) * (1.0 - m) + 0.5, (uv[1] - 0.5) * (1.0 - m) + 0.5]),
+                sample(
+                    from,
+                    [
+                        (uv[0] - 0.5) * (1.0 - m) + 0.5,
+                        (uv[1] - 0.5) * (1.0 - m) + 0.5,
+                    ],
+                ),
                 sample(to, [(uv[0] - 0.5) * m + 0.5, (uv[1] - 0.5) * m + 0.5]),
                 m,
             )
@@ -272,10 +278,7 @@ pub fn evaluate(
             } else {
                 mix1(scale, 1.0, phase)
             };
-            let p = [
-                (uv[0] - 0.5) / new_scale * ratio,
-                (uv[1] - 0.5) / new_scale,
-            ];
+            let p = [(uv[0] - 0.5) / new_scale * ratio, (uv[1] - 0.5) / new_scale];
             let angle = p[1].atan2(p[0]) + angle_offset;
             let dist = len2(p);
             let q = [angle.cos() * dist / ratio + 0.5, angle.sin() * dist + 0.5];
@@ -340,7 +343,15 @@ pub fn evaluate(
             );
             let close = 1.0 - swing;
             let back = room(
-                uv, x, back_l, w - back_l, close, dolly, reflection, depth, to,
+                uv,
+                x,
+                back_l,
+                w - back_l,
+                close,
+                dolly,
+                reflection,
+                depth,
+                to,
             );
             let left = x < hw;
             let lx = if left { x } else { w - x };
@@ -504,13 +515,19 @@ pub fn evaluate(
             let reveal = smoothstep(0.3, 0.7, progress);
 
             let aspect = [ratio, 1.0];
-            let mut d = [(uv[0] - center[0]) * aspect[0], (uv[1] - center[1]) * aspect[1]];
+            let mut d = [
+                (uv[0] - center[0]) * aspect[0],
+                (uv[1] - center[1]) * aspect[1],
+            ];
             let x = (len2(d) / radius.max(1e-3)).clamp(0.0, 1.0);
             let falloff = (1.0 - x) * (1.0 - x);
             let twist = strength * SWIRL_TAU * falloff;
             let angle = twist * amount;
             let spread = (twist * speed * SWIRL_BLUR).clamp(-1.2, 1.2);
-            d = [d[0] * (1.0 - SWIRL_ZOOM * amount * falloff), d[1] * (1.0 - SWIRL_ZOOM * amount * falloff)];
+            d = [
+                d[0] * (1.0 - SWIRL_ZOOM * amount * falloff),
+                d[1] * (1.0 - SWIRL_ZOOM * amount * falloff),
+            ];
 
             let mut col = [0.0_f32; 4];
             let mut total = 0.0_f32;
@@ -542,7 +559,10 @@ pub fn evaluate(
             let dir = [uv[0] - 0.5, uv[1] - 0.5];
             let dist = len2(dir);
             let wave = (progress * dist * amplitude - progress * speed).sin() + 0.5;
-            let offset = [dir[0] * wave / 30.0 * progress, dir[1] * wave / 30.0 * progress];
+            let offset = [
+                dir[0] * wave / 30.0 * progress,
+                dir[1] * wave / 30.0 * progress,
+            ];
             mix4(
                 sample(from, [uv[0] + offset[0], uv[1] + offset[1]]),
                 sample(to, uv),
@@ -648,7 +668,13 @@ pub fn evaluate(
         "cross-warp" => {
             let x = smoothstep(0.0, 1.0, progress * 2.0 + uv[0] - 1.0);
             mix4(
-                sample(from, [(uv[0] - 0.5) * (1.0 - x) + 0.5, (uv[1] - 0.5) * (1.0 - x) + 0.5]),
+                sample(
+                    from,
+                    [
+                        (uv[0] - 0.5) * (1.0 - x) + 0.5,
+                        (uv[1] - 0.5) * (1.0 - x) + 0.5,
+                    ],
+                ),
                 sample(to, [(uv[0] - 0.5) * x + 0.5, (uv[1] - 0.5) * x + 0.5]),
                 x,
             )
@@ -720,12 +746,12 @@ pub fn evaluate(
             let zoom = f1(param("zoom"));
             let color_separation = f1(param("colorSeparation"));
             let inv = 1.0 - progress;
-            let disp = [
-                size * (zoom * uv[0]).cos(),
-                size * (zoom * uv[1]).sin(),
-            ];
+            let disp = [size * (zoom * uv[0]).cos(), size * (zoom * uv[1]).sin()];
             let tex_to = sample(to, [uv[0] + inv * disp[0], uv[1] + inv * disp[1]]);
-            let from_center = sample(from, [uv[0] + progress * disp[0], uv[1] + progress * disp[1]]);
+            let from_center = sample(
+                from,
+                [uv[0] + progress * disp[0], uv[1] + progress * disp[1]],
+            );
             let tex_from = [
                 sample(
                     from,
@@ -951,8 +977,7 @@ fn room(
         c = add4(c, scale4(reflected, f * (1.0 - m[1])));
     }
     let wl = 0.03 + 0.12 * close;
-    let shadow = (1.0 - smoothstep(0.0, wl, x - edge_l))
-        + (1.0 - smoothstep(0.0, wl, edge_r - x));
+    let shadow = (1.0 - smoothstep(0.0, wl, x - edge_l)) + (1.0 - smoothstep(0.0, wl, edge_r - x));
     let light = (1.0 + 0.6 * close * close) * (1.0 - 0.7 * close * shadow.min(1.0));
     [
         (c[0] * light).min(c[3]),
@@ -974,8 +999,16 @@ fn hit_box(eye: [f32; 3], dir: [f32; 3], w: f32, c: f32, s: f32) -> [f32; 4] {
     ];
     let d = [dir[0] * c + dir[2] * s, -dir[0] * s + dir[2] * c];
     let inv = [
-        1.0 / if d[0] < 0.0 { d[0].min(-1e-6) } else { d[0].max(1e-6) },
-        1.0 / if d[1] < 0.0 { d[1].min(-1e-6) } else { d[1].max(1e-6) },
+        1.0 / if d[0] < 0.0 {
+            d[0].min(-1e-6)
+        } else {
+            d[0].max(1e-6)
+        },
+        1.0 / if d[1] < 0.0 {
+            d[1].min(-1e-6)
+        } else {
+            d[1].max(1e-6)
+        },
     ];
     let t0 = [(0.0 - o[0]) * inv[0], (0.0 - o[1]) * inv[1]];
     let t1 = [(w - o[0]) * inv[0], (w - o[1]) * inv[1]];
@@ -1014,7 +1047,10 @@ fn mirrored(v: [f32; 2]) -> [f32; 2] {
         v[0] - 2.0 * (v[0] / 2.0).floor(),
         v[1] - 2.0 * (v[1] / 2.0).floor(),
     ];
-    [mix1(m[0], 2.0 - m[0], step(1.0, m[0])), mix1(m[1], 2.0 - m[1], step(1.0, m[1]))]
+    [
+        mix1(m[0], 2.0 - m[0], step(1.0, m[0])),
+        mix1(m[1], 2.0 - m[1], step(1.0, m[1])),
+    ]
 }
 
 fn cos_interpolation(x: f32) -> f32 {
@@ -1045,14 +1081,22 @@ fn bg_color(
     if in_bounds(pfr) {
         c = add4(
             c,
-            mix4([0.0; 4], sample(from, pfr), reflection * mix1(1.0, 0.0, pfr[1])),
+            mix4(
+                [0.0; 4],
+                sample(from, pfr),
+                reflection * mix1(1.0, 0.0, pfr[1]),
+            ),
         );
     }
     let pto = [pto_in[0] * 1.0, pto_in[1] * -1.2 + -0.02];
     if in_bounds(pto) {
         c = add4(
             c,
-            mix4([0.0; 4], sample(to, pto), reflection * mix1(1.0, 0.0, pto[1])),
+            mix4(
+                [0.0; 4],
+                sample(to, pto),
+                reflection * mix1(1.0, 0.0, pto[1]),
+            ),
         );
     }
     c
@@ -1072,7 +1116,10 @@ fn value_noise(st: [f32; 2]) -> f32 {
     let c = burn_random([i[0], i[1] + 1.0]);
     let d = burn_random([i[0] + 1.0, i[1] + 1.0]);
 
-    let u = [f[0] * f[0] * (3.0 - 2.0 * f[0]), f[1] * f[1] * (3.0 - 2.0 * f[1])];
+    let u = [
+        f[0] * f[0] * (3.0 - 2.0 * f[0]),
+        f[1] * f[1] * (3.0 - 2.0 * f[1]),
+    ];
 
     mix1(a, b, u[0]) + (c - a) * u[1] * (1.0 - u[0]) + (d - b) * u[0] * u[1]
 }
