@@ -31,7 +31,8 @@ mod tests {
                 "curves",
                 "colour-adjust",
                 "denoise",
-                "stylise"
+                "stylise",
+                "chroma-key"
             ])
         );
         assert_eq!(

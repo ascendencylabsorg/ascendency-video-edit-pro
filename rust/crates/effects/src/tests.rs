@@ -1540,3 +1540,161 @@ fn native_gpu_stylise() {
 
     println!("stylise GPU checks passed");
 }
+
+#[test]
+fn chroma_key_bytes() {
+    let pass = EffectPass {
+        shader: "chroma-key".into(),
+        uniforms: HashMap::from([
+            (
+                "u_chroma_key".into(),
+                UniformValue::Vector(vec![0.0, 1.0, 0.0, 0.24]),
+            ),
+            (
+                "u_chroma_edge".into(),
+                UniformValue::Vector(vec![0.06, 0.5, 0.0, 0.0]),
+            ),
+        ]),
+    };
+    let expected: [f32; 8] = [0.0, 1.0, 0.0, 0.24, 0.06, 0.5, 0.0, 0.0];
+    assert_eq!(
+        pack_effect_uniforms(&pass, 1920, 1080).unwrap(),
+        bytemuck::bytes_of(&expected)
+    );
+}
+
+#[test]
+fn chroma_key_uniform_validation() {
+    let valid = || EffectPass {
+        shader: "chroma-key".into(),
+        uniforms: HashMap::from([
+            (
+                "u_chroma_key".into(),
+                UniformValue::Vector(vec![0.0, 1.0, 0.0, 0.24]),
+            ),
+            (
+                "u_chroma_edge".into(),
+                UniformValue::Vector(vec![0.06, 0.5, 0.0, 0.0]),
+            ),
+        ]),
+    };
+
+    let mut unknown = valid();
+    unknown
+        .uniforms
+        .insert("u_unknown".into(), UniformValue::Number(0.));
+    assert!(matches!(
+        pack_effect_uniforms(&unknown, 1, 1),
+        Err(EffectsError::UnsupportedUniform { .. })
+    ));
+
+    for name in ["u_chroma_key", "u_chroma_edge"] {
+        let mut missing = valid();
+        missing.uniforms.remove(name);
+        assert!(matches!(
+            pack_effect_uniforms(&missing, 1, 1),
+            Err(EffectsError::MissingUniform { .. })
+        ));
+
+        for bad in [
+            UniformValue::Number(0.),
+            UniformValue::Vector(vec![0.; 3]),
+            UniformValue::Vector(vec![0.; 5]),
+        ] {
+            let mut invalid = valid();
+            invalid.uniforms.insert(name.into(), bad);
+            assert!(matches!(
+                pack_effect_uniforms(&invalid, 1, 1),
+                Err(EffectsError::InvalidVectorUniform {
+                    expected_length: 4,
+                    ..
+                })
+            ));
+        }
+
+        let mut non_finite = valid();
+        non_finite.uniforms.insert(
+            name.into(),
+            UniformValue::Vector(vec![0., f32::NAN, 0., 0.]),
+        );
+        assert!(matches!(
+            pack_effect_uniforms(&non_finite, 1, 1),
+            Err(EffectsError::NonFiniteUniform { .. })
+        ));
+
+        let mut out_of_range = valid();
+        out_of_range
+            .uniforms
+            .insert(name.into(), UniformValue::Vector(vec![0., 1.5, 0., 0.]));
+        assert!(matches!(
+            pack_effect_uniforms(&out_of_range, 1, 1),
+            Err(EffectsError::InvalidUniformValue { .. })
+        ));
+    }
+}
+
+#[test]
+#[ignore = "requires a native GPU; run cargo test -p effects native_gpu_chroma_key -- --ignored --nocapture"]
+fn native_gpu_chroma_key() {
+    let context = block_on(GpuContext::new()).expect("native GPU adapter required");
+    println!("GPU adapter: {:?}", context.adapter().get_info());
+    let pipeline = EffectPipeline::new(&context);
+    let bgra = context.texture_format() == wgpu::TextureFormat::Bgra8Unorm;
+
+    let pixels: [[u8; 4]; 3] = [[0, 255, 0, 255], [255, 0, 0, 255], [128, 128, 128, 255]];
+    let mut bytes = Vec::new();
+    for pixel in pixels {
+        bytes.extend_from_slice(&if bgra {
+            [pixel[2], pixel[1], pixel[0], pixel[3]]
+        } else {
+            pixel
+        });
+    }
+    let source = context.create_render_texture(3, 1, "chroma-key-input");
+    context.queue().write_texture(
+        source.as_image_copy(),
+        &bytes,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(3 * 4),
+            rows_per_image: Some(1),
+        },
+        source.size(),
+    );
+
+    let pass = EffectPass {
+        shader: "chroma-key".into(),
+        uniforms: HashMap::from([
+            (
+                "u_chroma_key".into(),
+                UniformValue::Vector(vec![0.0, 1.0, 0.0, 0.24]),
+            ),
+            (
+                "u_chroma_edge".into(),
+                UniformValue::Vector(vec![0.06, 0.0, 0.0, 0.0]),
+            ),
+        ]),
+    };
+    let output = pipeline
+        .apply(
+            &context,
+            ApplyEffectsOptions {
+                source: &source,
+                width: 3,
+                height: 1,
+                passes: &[pass],
+            },
+        )
+        .unwrap();
+    let kept = read_rgba(&context, &output, 3, 1);
+
+    assert!(
+        kept[0][3] < 13,
+        "green pixel should be keyed out: {:?}",
+        kept[0]
+    );
+    assert!(kept[1][3] > 242, "red pixel should be kept: {:?}", kept[1]);
+    assert!(kept[2][3] > 242, "grey pixel should be kept: {:?}", kept[2]);
+
+    println!("chroma-key GPU checks passed");
+}
