@@ -1,5 +1,6 @@
 export const TRUE_PEAK_OVERSAMPLE = 4;
 export const TRUE_PEAK_LIMIT_DB = -1;
+export const PEAK_FIX_MIN_VOLUME_DB = -60;
 
 const TAP_START = -6;
 const TAP_COUNT = 12;
@@ -86,4 +87,36 @@ export function truePeakDb({ channels }: { channels: Float32Array[] }): number {
 		}
 	}
 	return Math.max(toDb(peak), samplePeakDb({ channels }));
+}
+
+/** The peak a listener actually hears once the clip's own volume is applied. */
+export function playedPeakDb({
+	sourcePeakDb,
+	volumeDb,
+}: {
+	sourcePeakDb: number;
+	volumeDb: number;
+}): number {
+	if (sourcePeakDb === -Infinity) return -Infinity;
+	return sourcePeakDb + volumeDb;
+}
+
+/**
+ * The clip volume that brings the played peak down to the delivery ceiling,
+ * or null when it already fits (or the source is silent). Never asks for a
+ * volume below PEAK_FIX_MIN_VOLUME_DB; the result is rounded to 0.1 dB.
+ */
+export function peakFixVolumeDb({
+	sourcePeakDb,
+	volumeDb,
+	limitDb = TRUE_PEAK_LIMIT_DB,
+}: {
+	sourcePeakDb: number;
+	volumeDb: number;
+	limitDb?: number;
+}): number | null {
+	if (sourcePeakDb === -Infinity) return null;
+	if (playedPeakDb({ sourcePeakDb, volumeDb }) <= limitDb) return null;
+	const raw = Math.max(PEAK_FIX_MIN_VOLUME_DB, limitDb - sourcePeakDb);
+	return Math.round(raw * 10) / 10;
 }

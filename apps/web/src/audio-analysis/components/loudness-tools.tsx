@@ -13,8 +13,11 @@ import {
 	SectionTitle,
 } from "@/components/section";
 import {
+	PEAK_FIX_MIN_VOLUME_DB,
 	TRUE_PEAK_LIMIT_DB,
 	integratedLoudness,
+	peakFixVolumeDb,
+	playedPeakDb,
 	truePeakDb,
 } from "@/audio-analysis/loudness";
 import { planLoudnessNormalization } from "@/audio-analysis/loudness/normalize";
@@ -73,6 +76,12 @@ export function LoudnessTools({
 	const [measured, setMeasured] = useState<MeasuredLoudness | null>(
 		() => measuredLoudnessCache.get(element.id) ?? null,
 	);
+	// The measurement is of the source file; the clip's own volume rides on top.
+	const volumeDb = typeof element.params.volume === "number" ? element.params.volume : 0;
+	const playedPeak =
+		measured === null
+			? null
+			: playedPeakDb({ sourcePeakDb: measured.truePeakDb, volumeDb });
 
 	const run = async () => {
 		setBusy(true);
@@ -138,19 +147,50 @@ export function LoudnessTools({
 			</SectionHeader>
 			<SectionContent>
 				<SectionFields>
-					{measured !== null && (
+					{measured !== null && playedPeak !== null && (
 						<>
 							<p className="text-muted-foreground text-xs">
 								{formatLufs({ lufs: measured.lufs })}
 							</p>
-							{measured.truePeakDb > TRUE_PEAK_LIMIT_DB ? (
-								<p className="text-destructive text-xs">
-									Peak {measured.truePeakDb.toFixed(1)} dBTP. Above -1 dBTP can
-									distort after upload.
-								</p>
+							{playedPeak > TRUE_PEAK_LIMIT_DB ? (
+								<>
+									<p className="text-destructive text-xs">
+										Peak {playedPeak.toFixed(1)} dBTP. Above -1 dBTP can
+										distort after upload.
+									</p>
+									<Button
+										variant="secondary"
+										size="sm"
+										className="self-start"
+										onClick={() => {
+											const next = peakFixVolumeDb({
+												sourcePeakDb: measured.truePeakDb,
+												volumeDb,
+											});
+											if (next === null) return;
+											editor.command.execute({
+												command: new NormalizeLoudnessCommand({
+													changes: [
+														{
+															trackId,
+															elementId: element.id,
+															volumeDb: next,
+															clamped: next === PEAK_FIX_MIN_VOLUME_DB,
+														},
+													],
+												}),
+											});
+											toast.success(
+												`Volume set to ${next.toFixed(1)} dB. Peak is now -1.0 dBTP.`,
+											);
+										}}
+									>
+										Lower to -1 dBTP
+									</Button>
+								</>
 							) : (
 								<p className="text-muted-foreground text-xs">
-									Peak {measured.truePeakDb.toFixed(1)} dBTP
+									Peak {playedPeak.toFixed(1)} dBTP
 								</p>
 							)}
 						</>
