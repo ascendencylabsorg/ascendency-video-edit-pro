@@ -119,16 +119,18 @@ describe("parseXml entities", () => {
 	});
 
 	test("rejects a bare ampersand and an empty reference", () => {
-		expect(expectError(`<a name="a & b"/>`)).toBe("This file is not valid XML.");
+		expect(expectError(`<a name="a & b"/>`)).toBe(
+			"This file is not valid XML.",
+		);
 		expect(expectError(`<a name="&#;"/>`)).toBe("This file is not valid XML.");
 	});
 });
 
 describe("parseXml DTD rejection", () => {
 	test("rejects an internal subset", () => {
-		expect(
-			expectError(`<!DOCTYPE fcpxml [<!ENTITY x 'y'>]><fcpxml/>`),
-		).toBe("This file uses XML features we do not accept.");
+		expect(expectError(`<!DOCTYPE fcpxml [<!ENTITY x 'y'>]><fcpxml/>`)).toBe(
+			"This file uses XML features we do not accept.",
+		);
 	});
 
 	test("never expands an entity even when one is declared", () => {
@@ -138,4 +140,14 @@ describe("parseXml DTD rejection", () => {
 
 		expect(result.ok).toBe(false);
 	});
+});
+
+test("attribute maps have no prototype, so inherited names read as undefined", () => {
+	const result = parseXml('<a __proto__="x" id="1"/>');
+	expect(result.ok).toBe(true);
+	if (!result.ok) return;
+	expect(result.root.attributes.constructor).toBeUndefined();
+	expect(result.root.attributes.toString).toBeUndefined();
+	expect(result.root.attributes.id).toBe("1");
+	expect(Object.getPrototypeOf(result.root.attributes)).toBeNull();
 });

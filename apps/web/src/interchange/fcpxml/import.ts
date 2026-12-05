@@ -1,5 +1,8 @@
 /* eslint-disable opencut/prefer-object-params -- builders mirror the FCPXML element shape. */
-import type { ImportMediaAsset, ImportOtioResult } from "@/interchange/otio/import";
+import type {
+	ImportMediaAsset,
+	ImportOtioResult,
+} from "@/interchange/otio/import";
 import { buildElementFromMedia } from "@/timeline/element-utils";
 import type {
 	AudioTrack,
@@ -23,8 +26,7 @@ export interface ImportFcpxmlInput {
 }
 
 export type ImportFcpxmlResult =
-	| { ok: true; result: ImportOtioResult }
-	| { ok: false; error: string };
+	{ ok: true; result: ImportOtioResult } | { ok: false; error: string };
 
 const TIME = /^(-?\d+)(?:\/(\d+))?s$/;
 const VERSION = /^(\d+)\.(\d+)$/;
@@ -137,7 +139,9 @@ interface FcpxmlAsset {
 	duration?: number;
 }
 
-function readAssets(resources: XmlElement | undefined): Map<string, FcpxmlAsset> {
+function readAssets(
+	resources: XmlElement | undefined,
+): Map<string, FcpxmlAsset> {
 	const assets = new Map<string, FcpxmlAsset>();
 	if (resources === undefined) return assets;
 
@@ -216,10 +220,7 @@ function lookupAsset(
 	return undefined;
 }
 
-function laneElements(
-	context: WalkContext,
-	lane: number,
-): TimelineElement[] {
+function laneElements(context: WalkContext, lane: number): TimelineElement[] {
 	const existing = context.lanes.get(lane);
 	if (existing !== undefined) return existing;
 	const created: TimelineElement[] = [];
@@ -403,7 +404,9 @@ function walkSpine(spine: XmlElement, context: WalkContext): void {
 		if (kind === "gap") {
 			const timing = readTiming(child, cursor);
 			if (timing === undefined) {
-				context.warnings.push(unreadableWarning(name.length > 0 ? name : "gap"));
+				context.warnings.push(
+					unreadableWarning(name.length > 0 ? name : "gap"),
+				);
 				continue;
 			}
 			readMarkers({
@@ -446,9 +449,7 @@ function walkSpine(spine: XmlElement, context: WalkContext): void {
 
 		if (SKIPPED_KINDS.has(kind)) {
 			const offset = parseFcpxmlTime(child.attributes.offset) ?? cursor;
-			context.warnings.push(
-				unsupportedWarning({ kind, name, time: offset }),
-			);
+			context.warnings.push(unsupportedWarning({ kind, name, time: offset }));
 			const duration = parseFcpxmlTime(child.attributes.duration);
 			if (duration !== undefined) cursor = offset + duration;
 			previous = undefined;
@@ -604,7 +605,10 @@ export function importFcpxml({
 
 	const root = parsed.root;
 	if (root.name !== "fcpxml" || !supportedVersion(root.attributes.version)) {
-		return { ok: false, error: "Only Final Cut Pro XML 1.8 to 1.11 can be imported." };
+		return {
+			ok: false,
+			error: "Only Final Cut Pro XML 1.8 to 1.11 can be imported.",
+		};
 	}
 
 	const located = findTimeline(root);

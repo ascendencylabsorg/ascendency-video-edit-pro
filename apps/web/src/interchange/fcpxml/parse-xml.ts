@@ -13,8 +13,7 @@ export interface XmlElement {
 }
 
 export type ParseXmlResult =
-	| { ok: true; root: XmlElement }
-	| { ok: false; error: string };
+	{ ok: true; root: XmlElement } | { ok: false; error: string };
 
 const MAX_TEXT_LENGTH = 50_000_000;
 const MAX_DEPTH = 64;
@@ -122,7 +121,8 @@ function readOpenTag(text: string, from: number): OpenTag | undefined {
 		return undefined;
 	}
 
-	const attributes: Record<string, string> = {};
+	// No prototype: a lookup like attributes.constructor must be undefined.
+	const attributes: Record<string, string> = Object.create(null);
 	while (index < text.length) {
 		while (index < text.length && isSpace(text[index] as string)) index++;
 		if (index >= text.length) return undefined;

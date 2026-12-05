@@ -242,8 +242,14 @@ describe("importFcpxml round trip", () => {
 
 		const main = imported.tracks.main.elements;
 		expect(main.map((element) => element.type)).toEqual(["video", "video"]);
-		expect(main.map((element) => element.startTime)).toEqual([mt(0), mt(2 * S)]);
-		expect(main.map((element) => element.duration)).toEqual([mt(2 * S), mt(3 * S)]);
+		expect(main.map((element) => element.startTime)).toEqual([
+			mt(0),
+			mt(2 * S),
+		]);
+		expect(main.map((element) => element.duration)).toEqual([
+			mt(2 * S),
+			mt(3 * S),
+		]);
 		expect(main.map((element) => element.trimStart)).toEqual([mt(S), mt(0)]);
 		expect(main.map((element) => element.hidden)).toEqual([false, false]);
 		expect(main[0]?.transitionOut).toMatchObject({
@@ -274,7 +280,11 @@ describe("importFcpxml round trip", () => {
 	});
 
 	test("keeps the gap between non-adjacent clips and warns about nothing", () => {
-		const { scene: imported, warnings, unmatched } = roundTrip({
+		const {
+			scene: imported,
+			warnings,
+			unmatched,
+		} = roundTrip({
 			main: [video("A", 0, 2), video("B", 3, 2)],
 		});
 
@@ -379,9 +389,9 @@ describe("importFcpxml unsupported content", () => {
 
 	test("skips a title with the exact warning", () => {
 		const text = SEQUENCE(
-			[
-				'<title name="Lower Third" offset="2s" duration="1s" lane="1"/>',
-			].join("\n"),
+			['<title name="Lower Third" offset="2s" duration="1s" lane="1"/>'].join(
+				"\n",
+			),
 		);
 		const { warnings, scene: imported } = importText(text);
 
