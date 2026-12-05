@@ -4,6 +4,7 @@ export { DuplicateElementsCommand } from "./duplicate-elements";
 export { SplitElementsCommand } from "./split-elements";
 export { CutOnBeatsCommand } from "./cut-on-beats";
 export { RemoveSilencesCommand } from "./remove-silences";
+export { SplitAtCutsCommand } from "./split-at-cuts";
 export { UpdateElementsCommand } from "./update-elements";
 export { NormalizeLoudnessCommand } from "./normalize-loudness";
 export { ApplyDuckingCommand } from "./apply-ducking";
