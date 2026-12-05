@@ -32,12 +32,16 @@ const MCP_PROTOCOL_VERSION = "2025-06-18";
 const PROPOSAL_TIMEOUT_MS = 10 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 30 * 1000;
 /** A pairing code is valid for ten minutes and for five wrong guesses, whichever comes first. */
-const PAIRING_CODE_LIFETIME_MS = boundedLifetime({ value: process.env.ASCENDENCY_PAIRING_LIFETIME_MS });
+const PAIRING_CODE_LIFETIME_MS = boundedLifetime({
+	value: process.env.ASCENDENCY_PAIRING_LIFETIME_MS,
+});
 
 /** Tests may shorten the lifetime; anything missing or outside 1 s–10 min means the 10-minute default. */
 function boundedLifetime({ value }: { value: string | undefined }): number {
 	const parsed = Number(value);
-	return Number.isFinite(parsed) && parsed >= 1000 && parsed <= 10 * 60 * 1000 ? parsed : 10 * 60 * 1000;
+	return Number.isFinite(parsed) && parsed >= 1000 && parsed <= 10 * 60 * 1000
+		? parsed
+		: 10 * 60 * 1000;
 }
 const MAX_FAILED_PAIRINGS = 5;
 
@@ -52,24 +56,38 @@ let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 function issuePairingCode(reason: string): void {
 	if (reason === "The pairing code expired" && pairingCode) {
 		expiredCodes.add(pairingCode);
-		if (expiredCodes.size > 5) expiredCodes.delete(expiredCodes.values().next().value ?? "");
+		if (expiredCodes.size > 5)
+			expiredCodes.delete(expiredCodes.values().next().value ?? "");
 	}
 	pairingCode = String(randomInt(0, 1_000_000)).padStart(6, "0");
 	pairingCodeIssuedAt = Date.now();
 	failedPairings = 0;
 	// Renew on time, so the code shown is always usable; checking only on use made the first late attempt fail.
 	if (expiryTimer) clearTimeout(expiryTimer);
-	expiryTimer = setTimeout(() => issuePairingCode("The pairing code expired"), PAIRING_CODE_LIFETIME_MS);
+	expiryTimer = setTimeout(
+		() => issuePairingCode("The pairing code expired"),
+		PAIRING_CODE_LIFETIME_MS,
+	);
 	expiryTimer.unref?.();
-	process.stderr.write(`[ascendency-companion] ${reason}. Pairing code: ${pairingCode}  (Editor > Director > Connect an agent)\n`);
+	process.stderr.write(
+		`[ascendency-companion] ${reason}. Pairing code: ${pairingCode}  (Editor > Director > Connect an agent)\n`,
+	);
 }
 let agentName = "agent";
 
-type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> };
+type Pending = {
+	resolve: (value: unknown) => void;
+	reject: (error: Error) => void;
+	timer: ReturnType<typeof setTimeout>;
+};
 const pending = new Map<string, Pending>();
-let editor: { send: (message: CompanionToBrowser) => void; close: () => void } | null = null;
+let editor: {
+	send: (message: CompanionToBrowser) => void;
+	close: () => void;
+} | null = null;
 
-const log = (message: string) => process.stderr.write(`[ascendency-companion] ${message}\n`);
+const log = (message: string) =>
+	process.stderr.write(`[ascendency-companion] ${message}\n`);
 
 function failAllPending(reason: string) {
 	for (const [id, entry] of pending) {
@@ -79,18 +97,31 @@ function failAllPending(reason: string) {
 	}
 }
 
-function callEditor({ tool, args }: { tool: AgentTool; args: Record<string, unknown> }): Promise<unknown> {
+function callEditor({
+	tool,
+	args,
+}: {
+	tool: AgentTool;
+	args: Record<string, unknown>;
+}): Promise<unknown> {
 	if (!editor) {
 		return Promise.reject(
-			new Error(`No editor is connected. Open the editor, go to Director, choose "Connect an agent" and enter the code ${pairingCode}.`),
+			new Error(
+				`No editor is connected. Open the editor, go to Director, choose "Connect an agent" and enter the code ${pairingCode}.`,
+			),
 		);
 	}
 	const id = randomUUID();
-	const timeout = tool === "propose_edit_plan" ? PROPOSAL_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
+	const timeout =
+		tool === "propose_edit_plan" ? PROPOSAL_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
 	return new Promise((resolve, reject) => {
 		const timer = setTimeout(() => {
 			pending.delete(id);
-			reject(new Error(`The editor did not answer ${tool} within ${timeout / 1000} s`));
+			reject(
+				new Error(
+					`The editor did not answer ${tool} within ${timeout / 1000} s`,
+				),
+			);
 		}, timeout);
 		pending.set(id, { resolve, reject, timer });
 		editor?.send({ type: "request", id, tool, args });
@@ -102,7 +133,8 @@ Bun.serve<{ paired: boolean }>({
 	port,
 	fetch(request, server) {
 		const url = new URL(request.url);
-		if (url.pathname !== BRIDGE_PATH) return new Response("Not found", { status: 404 });
+		if (url.pathname !== BRIDGE_PATH)
+			return new Response("Not found", { status: 404 });
 		const origin = request.headers.get("origin");
 		if (!isAllowedOrigin(origin)) {
 			log(`refused a connection from origin ${origin ?? "(none)"}`);
@@ -126,11 +158,18 @@ Bun.serve<{ paired: boolean }>({
 				return;
 			}
 			const message = parsed.data;
-			const send = (reply: CompanionToBrowser) => socket.send(JSON.stringify(reply));
+			const send = (reply: CompanionToBrowser) =>
+				socket.send(JSON.stringify(reply));
 			if (!socket.data.paired) {
-				if (Date.now() - pairingCodeIssuedAt > PAIRING_CODE_LIFETIME_MS) issuePairingCode("The pairing code expired");
-				if (message.type !== "hello" || message.protocol !== BRIDGE_PROTOCOL_VERSION || message.pairingCode !== pairingCode) {
-					const expired = message.type === "hello" && expiredCodes.has(message.pairingCode);
+				if (Date.now() - pairingCodeIssuedAt > PAIRING_CODE_LIFETIME_MS)
+					issuePairingCode("The pairing code expired");
+				if (
+					message.type !== "hello" ||
+					message.protocol !== BRIDGE_PROTOCOL_VERSION ||
+					message.pairingCode !== pairingCode
+				) {
+					const expired =
+						message.type === "hello" && expiredCodes.has(message.pairingCode);
 					failedPairings += 1;
 					send({
 						type: "rejected",
@@ -139,12 +178,19 @@ Bun.serve<{ paired: boolean }>({
 							: "That pairing code is not right. Ask your agent for the current code and enter it.",
 					});
 					socket.close(4001, "Pairing failed");
-					if (failedPairings >= MAX_FAILED_PAIRINGS) issuePairingCode(`${MAX_FAILED_PAIRINGS} wrong pairing codes; the code was replaced`);
+					if (failedPairings >= MAX_FAILED_PAIRINGS)
+						issuePairingCode(
+							`${MAX_FAILED_PAIRINGS} wrong pairing codes; the code was replaced`,
+						);
 					return;
 				}
 				editor?.close();
 				socket.data.paired = true;
-				editor = { send, close: () => socket.close(4000, "Replaced by a newer editor connection") };
+				editor = {
+					send,
+					close: () =>
+						socket.close(4000, "Replaced by a newer editor connection"),
+				};
 				send({ type: "welcome", agentName, sessionId: randomUUID() });
 				issuePairingCode("Editor connected; the code it used is spent");
 				return;
@@ -171,42 +217,83 @@ Bun.serve<{ paired: boolean }>({
 	},
 });
 
-log(`listening on ws://127.0.0.1:${port}${BRIDGE_PATH} (accepted origins: ${ALLOWED_ORIGINS.join(", ")})`);
+log(
+	`listening on ws://127.0.0.1:${port}${BRIDGE_PATH} (accepted origins: ${ALLOWED_ORIGINS.join(", ")})`,
+);
 issuePairingCode("Ready");
 
 // ---- MCP over stdio (JSON-RPC 2.0, one message per line) ----
 
 const toolSchemas: Record<AgentTool, object> = {
-	get_project_context: { type: "object", properties: {}, additionalProperties: false },
+	get_project_context: {
+		type: "object",
+		properties: {},
+		additionalProperties: false,
+	},
 	list_looks: { type: "object", properties: {}, additionalProperties: false },
 	validate_edit_plan: {
 		type: "object",
-		properties: { plan: { type: "object", description: "An EditPlan (schemaVersion 1). See get_project_context and list_looks." } },
+		properties: {
+			plan: {
+				type: "object",
+				description:
+					"An EditPlan (schemaVersion 1). See get_project_context and list_looks.",
+			},
+		},
 		required: ["plan"],
 	},
 	propose_edit_plan: {
 		type: "object",
 		properties: {
 			plan: { type: "object", description: "An EditPlan (schemaVersion 1)." },
-			rationale: { type: "array", items: { type: "string" }, description: "Short reasons the person will read beside the preview." },
+			rationale: {
+				type: "array",
+				items: { type: "string" },
+				description: "Short reasons the person will read beside the preview.",
+			},
 		},
 		required: ["plan"],
 	},
-	get_edit_history: { type: "object", properties: {}, additionalProperties: false },
+	get_edit_history: {
+		type: "object",
+		properties: {},
+		additionalProperties: false,
+	},
+	list_bookmarks: {
+		type: "object",
+		properties: {},
+		additionalProperties: false,
+	},
 };
 
-const write = (message: object) => process.stdout.write(`${JSON.stringify(message)}\n`);
+const write = (message: object) =>
+	process.stdout.write(`${JSON.stringify(message)}\n`);
 
 async function handle(raw: unknown) {
 	const parsed = mcpRequestSchema.safeParse(raw);
 	if (!parsed.success) {
-		const id = typeof raw === "object" && raw !== null && "id" in raw && (typeof raw.id === "string" || typeof raw.id === "number") ? raw.id : null;
-		return write({ jsonrpc: "2.0", id, error: { code: -32600, message: "Invalid Request" } });
+		const id =
+			typeof raw === "object" &&
+			raw !== null &&
+			"id" in raw &&
+			(typeof raw.id === "string" || typeof raw.id === "number")
+				? raw.id
+				: null;
+		return write({
+			jsonrpc: "2.0",
+			id,
+			error: { code: -32600, message: "Invalid Request" },
+		});
 	}
 	const { id, method, params } = parsed.data;
 	if (method === "initialize") {
 		const clientInfo = params?.clientInfo;
-		if (typeof clientInfo === "object" && clientInfo !== null && "name" in clientInfo && typeof clientInfo.name === "string") {
+		if (
+			typeof clientInfo === "object" &&
+			clientInfo !== null &&
+			"name" in clientInfo &&
+			typeof clientInfo.name === "string"
+		) {
 			agentName = clientInfo.name.slice(0, 100);
 		}
 		write({
@@ -227,32 +314,69 @@ async function handle(raw: unknown) {
 		return write({
 			jsonrpc: "2.0",
 			id,
-			result: { tools: AGENT_TOOLS.map((name) => ({ name, description: TOOL_DESCRIPTIONS[name], inputSchema: toolSchemas[name] })) },
+			result: {
+				tools: AGENT_TOOLS.map((name) => ({
+					name,
+					description: TOOL_DESCRIPTIONS[name],
+					inputSchema: toolSchemas[name],
+				})),
+			},
 		});
 	}
 	if (method === "tools/call") {
 		const name = params?.name;
 		const rawArgs = params?.arguments ?? {};
-		if (typeof rawArgs !== "object" || rawArgs === null || Array.isArray(rawArgs)) {
-			return write({ jsonrpc: "2.0", id, error: { code: -32602, message: "Tool arguments must be an object" } });
+		if (
+			typeof rawArgs !== "object" ||
+			rawArgs === null ||
+			Array.isArray(rawArgs)
+		) {
+			return write({
+				jsonrpc: "2.0",
+				id,
+				error: { code: -32602, message: "Tool arguments must be an object" },
+			});
 		}
 		const args = Object.fromEntries(Object.entries(rawArgs));
 		if (!isAgentTool(name)) {
-			return write({ jsonrpc: "2.0", id, error: { code: -32602, message: `Unknown tool: ${String(name)}` } });
+			return write({
+				jsonrpc: "2.0",
+				id,
+				error: { code: -32602, message: `Unknown tool: ${String(name)}` },
+			});
 		}
 		try {
 			const result = await callEditor({ tool: name, args });
-			write({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] } });
+			write({
+				jsonrpc: "2.0",
+				id,
+				result: {
+					content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+				},
+			});
 		} catch (error) {
 			write({
 				jsonrpc: "2.0",
 				id,
-				result: { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }] },
+				result: {
+					isError: true,
+					content: [
+						{
+							type: "text",
+							text: error instanceof Error ? error.message : String(error),
+						},
+					],
+				},
 			});
 		}
 		return;
 	}
-	if (id !== undefined) write({ jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } });
+	if (id !== undefined)
+		write({
+			jsonrpc: "2.0",
+			id,
+			error: { code: -32601, message: `Method not found: ${method}` },
+		});
 }
 
 let buffer = "";
@@ -267,7 +391,11 @@ process.stdin.on("data", (chunk: string) => {
 			try {
 				void handle(JSON.parse(line));
 			} catch {
-				write({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } });
+				write({
+					jsonrpc: "2.0",
+					id: null,
+					error: { code: -32700, message: "Parse error" },
+				});
 			}
 		}
 		newline = buffer.indexOf("\n");
