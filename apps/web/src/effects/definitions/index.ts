@@ -3,12 +3,14 @@ import { blurEffectDefinition } from "./blur";
 import { cinematicLookEffectDefinition } from "./cinematic-look";
 import { backgroundEffectDefinition } from "./background";
 import { finishingEffectDefinition } from "./finishing";
+import { hslEffectDefinition } from "./hsl";
 
 const defaultEffects = [
 	blurEffectDefinition,
 	cinematicLookEffectDefinition,
 	backgroundEffectDefinition,
 	finishingEffectDefinition,
+	hslEffectDefinition,
 ];
 
 export function registerDefaultEffects(): void {
