@@ -38,6 +38,33 @@ export const KEN_BURNS_PAN = 60;
 /** How hard the user wants a Ken Burns move to travel. */
 export type KenBurnsStrengthId = "subtle" | "normal" | "strong";
 
+/** Which clips a Ken Burns move lands on. */
+export type KenBurnsScopeId = "clip" | "track";
+
+export const KEN_BURNS_SCOPES: readonly {
+	id: KenBurnsScopeId;
+	label: string;
+}[] = [
+	{ id: "clip", label: "This clip" },
+	{ id: "track", label: "Every image on this track" },
+];
+
+/**
+ * Ids of the image clips on a track, in timeline order.
+ *
+ * Pure: reads the list, returns a new array, never reorders the input.
+ */
+export function kenBurnsImageIds({
+	elements,
+}: {
+	elements: readonly { id: string; type: string; startTime: number }[];
+}): string[] {
+	return elements
+		.filter((element) => element.type === "image")
+		.sort((left, right) => left.startTime - right.startTime)
+		.map((element) => element.id);
+}
+
 export const KEN_BURNS_STRENGTHS: readonly {
 	id: KenBurnsStrengthId;
 	label: string;

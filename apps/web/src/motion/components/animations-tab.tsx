@@ -19,10 +19,12 @@ import { hasMotion, motionElementIds } from "@/motion/clear";
 import { findTrackInSceneTracks } from "@/timeline/track-element-update";
 import {
 	KEN_BURNS_PRESETS,
+	KEN_BURNS_SCOPES,
 	KEN_BURNS_STRENGTHS,
 	LOOP_PRESETS,
 	LOOP_SPEEDS,
 	MOTION_PRESETS,
+	kenBurnsImageIds,
 	loopPeriodTicks,
 	planKenBurns,
 	planLoop,
@@ -30,6 +32,7 @@ import {
 } from "@/motion";
 import type {
 	KenBurnsPresetId,
+	KenBurnsScopeId,
 	KenBurnsStrengthId,
 	LoopPresetId,
 	LoopSpeedId,
@@ -50,6 +53,7 @@ export function AnimationsTab({
 	const [loopSpeed, setLoopSpeed] = useState<LoopSpeedId>("normal");
 	const [kenBurnsStrength, setKenBurnsStrength] =
 		useState<KenBurnsStrengthId>("normal");
+	const [kenBurnsScope, setKenBurnsScope] = useState<KenBurnsScopeId>("clip");
 
 	const apply = ({
 		presetId,
@@ -115,6 +119,47 @@ export function AnimationsTab({
 			KEN_BURNS_PRESETS.find((preset) => preset.id === presetId)?.label ??
 			presetId;
 		try {
+			if (kenBurnsScope === "track") {
+				const track = findTrackInSceneTracks({
+					tracks: editor.scenes.getActiveScene().tracks,
+					trackId,
+				});
+				const ids = kenBurnsImageIds({ elements: track?.elements ?? [] });
+				const commands: ApplyMotionCommand[] = [];
+				for (const elementId of ids) {
+					const target = track?.elements.find(
+						(candidate) => candidate.id === elementId,
+					);
+					if (target?.type !== "image") continue;
+
+					const plans = planKenBurns({
+						presetId,
+						strength: kenBurnsStrength,
+						elementDuration: target.duration,
+						resting: restingValuesOf({ params: target.params }),
+					});
+					commands.push(
+						new ApplyMotionCommand({
+							trackId,
+							elementId: target.id,
+							plans,
+							phase: "in",
+						}),
+					);
+				}
+
+				if (commands.length === 0) {
+					toast.info("No images on this track.");
+					return;
+				}
+
+				editor.command.execute({ command: new BatchCommand(commands) });
+				toast.success(
+					`${label} added to ${commands.length} image${commands.length === 1 ? "" : "s"}`,
+				);
+				return;
+			}
+
 			const plans = planKenBurns({
 				presetId,
 				strength: kenBurnsStrength,
@@ -287,6 +332,20 @@ export function AnimationsTab({
 										onClick={() => setKenBurnsStrength(s.id)}
 									>
 										{s.label}
+									</Button>
+								))}
+							</div>
+						</SectionField>
+						<SectionField label="Apply to">
+							<div className="flex flex-wrap gap-1">
+								{KEN_BURNS_SCOPES.map((scope) => (
+									<Button
+										key={scope.id}
+										variant={kenBurnsScope === scope.id ? "secondary" : "ghost"}
+										size="sm"
+										onClick={() => setKenBurnsScope(scope.id)}
+									>
+										{scope.label}
 									</Button>
 								))}
 							</div>
