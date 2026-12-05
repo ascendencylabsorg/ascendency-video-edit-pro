@@ -18,6 +18,8 @@ import { BatchCommand } from "@/commands";
 import { hasMotion, motionElementIds } from "@/motion/clear";
 import { findTrackInSceneTracks } from "@/timeline/track-element-update";
 import {
+	COMBO_PRESETS,
+	COMBO_SCOPES,
 	KEN_BURNS_PRESETS,
 	KEN_BURNS_SCOPES,
 	KEN_BURNS_STRENGTHS,
@@ -28,11 +30,14 @@ import {
 	MOTION_SCOPES,
 	kenBurnsImageIds,
 	loopPeriodTicks,
+	planCombo,
 	planKenBurns,
 	planLoop,
 	planMotion,
 } from "@/motion";
 import type {
+	ComboPresetId,
+	ComboScopeId,
 	KenBurnsPresetId,
 	KenBurnsScopeId,
 	KenBurnsStrengthId,
@@ -60,6 +65,7 @@ export function AnimationsTab({
 	const [kenBurnsStrength, setKenBurnsStrength] =
 		useState<KenBurnsStrengthId>("normal");
 	const [kenBurnsScope, setKenBurnsScope] = useState<KenBurnsScopeId>("clip");
+	const [comboScope, setComboScope] = useState<ComboScopeId>("clip");
 	const [motionScope, setMotionScope] = useState<MotionScopeId>("clip");
 
 	const apply = ({
@@ -259,6 +265,92 @@ export function AnimationsTab({
 				}),
 			});
 			toast.success(`${label} added`);
+		} catch (error) {
+			console.error(error);
+			toast.error("Could not add this animation.");
+		}
+	};
+
+	const applyCombo = ({ presetId }: { presetId: ComboPresetId }) => {
+		const label =
+			COMBO_PRESETS.find((preset) => preset.id === presetId)?.label ?? presetId;
+		try {
+			const canvasSize = editor.project.getActive().settings.canvasSize;
+
+			// A combo replaces whatever motion the clip already had, as one step.
+			const commandsFor = ({
+				elementId,
+				duration,
+				params,
+			}: {
+				elementId: string;
+				duration: number;
+				params: Record<string, unknown> | undefined;
+			}): (ApplyMotionCommand | ClearMotionCommand)[] | null => {
+				const plans = planCombo({
+					preset: presetId,
+					durationTicks: duration,
+					resting: restingValuesOf({ params }),
+					canvasSize,
+				});
+				if (plans.length === 0) return null;
+
+				return [
+					new ClearMotionCommand({ trackId, elementId }),
+					new ApplyMotionCommand({ trackId, elementId, plans, phase: "in" }),
+				];
+			};
+
+			if (comboScope === "track") {
+				const track = findTrackInSceneTracks({
+					tracks: editor.scenes.getActiveScene().tracks,
+					trackId,
+				});
+				const targets = (track?.elements ?? [])
+					.filter(isVisualElement)
+					.sort((a, b) => a.startTime - b.startTime);
+				const commands: (ApplyMotionCommand | ClearMotionCommand)[] = [];
+				let applied = 0;
+				for (const target of targets) {
+					const targetCommands = commandsFor({
+						elementId: target.id,
+						duration: target.duration,
+						params: target.params,
+					});
+					if (!targetCommands) continue;
+
+					commands.push(...targetCommands);
+					applied++;
+				}
+
+				if (applied === 0) {
+					toast.info(
+						targets.length === 0
+							? "No clips on this track."
+							: "Clip too short for a combo",
+					);
+					return;
+				}
+
+				editor.command.execute({ command: new BatchCommand(commands) });
+				toast.success(
+					`${label} combo added to ${applied} clip${applied === 1 ? "" : "s"}`,
+				);
+				return;
+			}
+
+			const commands = commandsFor({
+				elementId: element.id,
+				duration: element.duration,
+				params: element.params,
+			});
+			if (!commands) {
+				toast.info("Clip too short for a combo");
+				return;
+			}
+
+			editor.command.execute({ command: new BatchCommand(commands) });
+			toast.success(`${label} combo added`);
 		} catch (error) {
 			console.error(error);
 			toast.error("Could not add this animation.");
@@ -496,6 +588,46 @@ export function AnimationsTab({
 					</SectionFields>
 				</SectionContent>
 			</Section>
+			<Section collapsible sectionKey={`${element.id}:animation-combo`}>
+				<SectionHeader>
+					<SectionTitle>Combo</SectionTitle>
+				</SectionHeader>
+				<SectionContent>
+					<SectionFields>
+						<SectionField label="Apply to">
+							<div className="flex flex-wrap gap-1">
+								{COMBO_SCOPES.map((scope) => (
+									<Button
+										key={scope.id}
+										variant={comboScope === scope.id ? "secondary" : "ghost"}
+										size="sm"
+										onClick={() => setComboScope(scope.id)}
+									>
+										{scope.label}
+									</Button>
+								))}
+							</div>
+						</SectionField>
+						<div className="grid grid-cols-2 gap-2">
+							{COMBO_PRESETS.map((preset) => (
+								<Button
+									key={preset.id}
+									variant="outline"
+									size="sm"
+									className="justify-start"
+									onClick={() => applyCombo({ presetId: preset.id })}
+								>
+									{preset.label}
+								</Button>
+							))}
+						</div>
+						<p className="text-muted-foreground text-xs">
+							One move across the whole clip: it enters, settles and leaves
+							again. Replaces other motion on the same clip.
+						</p>
+					</SectionFields>
+				</SectionContent>
+			</Section>
 			<Section collapsible sectionKey={`${element.id}:animation-remove`}>
 				<SectionHeader>
 					<SectionTitle>Remove</SectionTitle>
@@ -520,7 +652,8 @@ export function AnimationsTab({
 							Remove motion from every clip on this track
 						</Button>
 						<p className="text-muted-foreground text-xs">
-							Clears In, Out, Loop and Ken Burns moves. Volume and effects stay.
+							Clears In, Out, Loop, Ken Burns and Combo moves. Volume and
+							effects stay.
 						</p>
 					</SectionFields>
 				</SectionContent>
