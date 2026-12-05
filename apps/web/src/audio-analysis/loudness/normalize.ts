@@ -77,6 +77,25 @@ export function planLoudnessNormalization({
 }
 
 /**
+ * Pairs measured source loudness with the track each clip belongs to, ready for
+ * planLoudnessNormalization.
+ */
+export function trackLoudnessMeasurements({
+	trackId,
+	clips,
+}: {
+	trackId: string;
+	clips: readonly { elementId: string; name: string; lufs: number }[];
+}): LoudnessMeasurement[] {
+	return clips.map((clip) => ({
+		trackId,
+		elementId: clip.elementId,
+		name: clip.name,
+		measuredLufs: clip.lufs,
+	}));
+}
+
+/**
  * A single change that returns one clip to its recorded level.
  */
 export function resetVolumeChange({
