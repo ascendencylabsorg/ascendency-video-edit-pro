@@ -110,9 +110,9 @@ describe("loop speeds", () => {
 		expect(loopPeriodTicks({ presetId: "pulse", speed: "normal" })).toBe(
 			pulseSeconds * 120_000,
 		);
-		expect(
-			loopPeriodTicks({ presetId: "pulse", speed: "normal" }),
-		).toBe(120_000);
+		expect(loopPeriodTicks({ presetId: "pulse", speed: "normal" })).toBe(
+			120_000,
+		);
 	});
 
 	test("slow doubles the period and fast halves it", () => {
@@ -427,9 +427,9 @@ describe("planLoop", () => {
 
 		// 0.6 s doubled is 1.2 s (144_000 ticks); a one-sided wave keys every
 		// 72_000 instead of the normal 36_000.
-		expect(
-			loopPeriodTicks({ presetId: "bounce", speed: "slow" }),
-		).toBe(144_000);
+		expect(loopPeriodTicks({ presetId: "bounce", speed: "slow" })).toBe(
+			144_000,
+		);
 		expect(timesOf({ plans, path: "transform.positionY" })).toEqual([
 			0, 72_000, 144_000, 216_000, 288_000,
 		]);
