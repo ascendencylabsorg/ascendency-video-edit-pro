@@ -17,9 +17,12 @@ import { videoFrameSource } from "@/media-index/sample-frames";
 import { SplitAtCutsCommand } from "@/commands/timeline/element/split-at-cuts";
 import { AddBeatBookmarksCommand } from "@/commands/scene/add-beat-bookmarks";
 import {
+	CLIP_BOOKMARK_COLOR,
+	CLIP_BOOKMARK_NOTE,
 	SHOT_BOOKMARK_COLOR,
 	SHOT_BOOKMARK_NOTE,
 	bookmarkSourceSeconds,
+	clipStartTicks,
 	shotTimesOnTimeline,
 } from "@/timeline/bookmarks";
 import { shotListText, shotRows, type ShotRow } from "@/media-index/shot-list";
@@ -220,6 +223,31 @@ export function ScenesTab({
 		}
 	};
 
+	const bookmarkEveryClip = () => {
+		try {
+			const times = clipStartTicks({
+				elements: editor.scenes.getActiveScene().tracks.main.elements,
+			});
+			if (times.length === 0) {
+				toast.info("No clips on the main track.");
+				return;
+			}
+			editor.command.execute({
+				command: new AddBeatBookmarksCommand({
+					times,
+					note: CLIP_BOOKMARK_NOTE,
+					color: CLIP_BOOKMARK_COLOR,
+				}),
+			});
+			toast.success(
+				`Bookmarked ${times.length} clip${times.length === 1 ? "" : "s"}`,
+			);
+		} catch (error) {
+			toast.error("Could not bookmark the clips.");
+			console.error(error);
+		}
+	};
+
 	return (
 		<Section collapsible sectionKey={`${element.id}:scene-cuts`}>
 			<SectionHeader>
@@ -275,6 +303,14 @@ export function ScenesTab({
 							onClick={closeGapsOnEveryTrack}
 						>
 							Close gaps on every track
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={bookmarkEveryClip}
+						>
+							Bookmark every clip
 						</Button>
 					</div>
 					{shots.length > 0 && (
