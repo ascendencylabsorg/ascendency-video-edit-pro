@@ -7,6 +7,7 @@ export { RemoveSilencesCommand } from "./remove-silences";
 export { UpdateElementsCommand } from "./update-elements";
 export { NormalizeLoudnessCommand } from "./normalize-loudness";
 export { ApplyDuckingCommand } from "./apply-ducking";
+export { ApplyMotionCommand } from "./apply-motion";
 export { ToggleSourceAudioSeparationCommand } from "./toggle-source-audio-separation";
 export { MoveElementCommand } from "./move-elements";
 
