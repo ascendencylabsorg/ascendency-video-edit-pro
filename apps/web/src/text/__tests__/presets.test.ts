@@ -6,7 +6,8 @@ import { TEXT_PRESETS, textPresetRaw } from "../presets";
 
 describe("text presets", () => {
 	test("exposes heading, body and default in order", () => {
-		expect(TEXT_PRESETS.map((preset) => preset.id)).toEqual([
+		// The 8 one-tap style presets (G41) follow these three tiles.
+		expect(TEXT_PRESETS.slice(0, 3).map((preset) => preset.id)).toEqual([
 			"heading",
 			"body",
 			"default",
