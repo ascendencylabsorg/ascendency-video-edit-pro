@@ -34,6 +34,7 @@ import { PREVIEW_ZOOM_PRESETS } from "@/preview/zoom";
 import { usePreviewViewport } from "./preview-viewport";
 import { GridPopover } from "./guide-popover";
 import { usePreviewStore } from "@/preview/preview-store";
+import { WIPE_DEFAULT } from "@/preview/wipe";
 import type { MediaTime } from "@/wasm";
 
 export function PreviewToolbar({
@@ -47,6 +48,7 @@ export function PreviewToolbar({
 			<PlayPauseButton />
 			<div className="justify-self-end flex items-center gap-2.5">
 				<CompareToggle />
+				<SplitToggle />
 				<CanvasToolToggle />
 				<ZoomSelect />
 				<Separator orientation="vertical" className="h-4" />
@@ -129,6 +131,24 @@ function CompareToggle() {
 				<span className="text-muted-foreground text-xs">Original</span>
 			)}
 		</div>
+	);
+}
+
+function SplitToggle() {
+	const wipe = usePreviewStore((state) => state.wipe);
+	const setWipe = usePreviewStore((state) => state.setWipe);
+	const isSplit = wipe !== null;
+
+	return (
+		<Button
+			variant={isSplit ? "secondary" : "ghost"}
+			size="sm"
+			aria-pressed={isSplit}
+			title="Drag the line to compare before and after"
+			onClick={() => setWipe({ value: isSplit ? null : WIPE_DEFAULT })}
+		>
+			Split
+		</Button>
 	);
 }
 

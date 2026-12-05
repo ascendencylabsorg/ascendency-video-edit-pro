@@ -92,6 +92,18 @@ describe("MOTION_PRESETS", () => {
 			"zoom-bounce",
 			"tilt-in",
 			"fade-zoom",
+			"squeeze-tall",
+			"roll-left",
+			"roll-right",
+			"grow",
+			"shrink",
+			"tilt-in-right",
+			"diagonal-in-tr",
+			"diagonal-in-bl",
+			"half-spin",
+			"stretch",
+			"corner-zoom",
+			"slide-zoom",
 		]);
 		expect(MOTION_PRESETS.map((preset) => preset.label)).toEqual([
 			"Fade",
@@ -118,12 +130,24 @@ describe("MOTION_PRESETS", () => {
 			"Zoom bounce",
 			"Tilt in",
 			"Fade zoom",
+			"Squeeze tall",
+			"Roll left",
+			"Roll right",
+			"Grow",
+			"Shrink",
+			"Tilt in (right)",
+			"Diagonal in (top right)",
+			"Diagonal in (bottom left)",
+			"Half spin",
+			"Stretch",
+			"Zoom from corner",
+			"Slide zoom",
 		]);
 	});
 
-	test("offers 24 presets, each with its own id", () => {
-		expect(MOTION_PRESETS).toHaveLength(24);
-		expect(new Set(MOTION_PRESETS.map((preset) => preset.id)).size).toBe(24);
+	test("offers 36 presets, each with its own id", () => {
+		expect(MOTION_PRESETS).toHaveLength(36);
+		expect(new Set(MOTION_PRESETS.map((preset) => preset.id)).size).toBe(36);
 	});
 
 	test("has the default duration and easing curves", () => {

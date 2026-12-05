@@ -1,6 +1,16 @@
 import type { ParamDefinition, ParamValues } from "@/params";
 import type { ElementAnimations } from "@/animation/types";
 import { resolveAnimationPathValueAtTime } from "@/animation/resolve";
+import { LETTER_FX, readLetterFx, type LetterFx } from "./letter-fx";
+
+const LETTER_FX_LABELS: Record<LetterFx, string> = {
+	none: "None",
+	fade: "Fade",
+	rise: "Rise",
+	drop: "Drop",
+	pop: "Pop",
+	wave: "Wave",
+};
 
 export const textAppearanceParams: ParamDefinition[] = [
 	{ key: "runs", label: "Colour Runs (JSON)", type: "text", default: "", keyframable: false },
@@ -18,6 +28,15 @@ export const textAppearanceParams: ParamDefinition[] = [
 	{ key: "glow.size", label: "Glow Size (em)", type: "number", default: 0.3, min: 0, max: 1, step: 0.01, keyframable: true },
 	{ key: "curve", label: "Curve", type: "number", default: 0, min: -100, max: 100, step: 1, keyframable: true },
 	{ key: "reveal", label: "Reveal %", type: "number", default: 100, min: 0, max: 100, step: 1, keyframable: true },
+	{
+		key: "letterFx",
+		label: "Letter animation",
+		type: "select",
+		default: "none",
+		keyframable: false,
+		options: LETTER_FX.map((value) => ({ value, label: LETTER_FX_LABELS[value] })),
+	},
+	{ key: "letterProgress", label: "Letter animation %", type: "number", default: 100, min: 0, max: 100, step: 1, keyframable: true },
 ];
 
 export interface TextAppearance {
@@ -28,6 +47,10 @@ export interface TextAppearance {
 	curve?: number;
 	/** Typewriter reveal percentage, 0..100. Optional for the same reason as `curve`. */
 	reveal?: number;
+	/** Per-letter animation preset. Optional for the same reason as `curve`. */
+	letterFx?: LetterFx;
+	/** Letter animation progress, 0..100. Optional for the same reason as `curve`. */
+	letterProgress?: number;
 }
 
 export function readTextAppearance({ params }: { params: ParamValues }): TextAppearance {
@@ -59,6 +82,8 @@ export function readTextAppearance({ params }: { params: ParamValues }): TextApp
 		},
 		curve: number({ key: "curve", fallback: 0, min: -100, max: 100 }),
 		reveal: number({ key: "reveal", fallback: 100, min: 0, max: 100 }),
+		letterFx: readLetterFx({ value: params.letterFx }),
+		letterProgress: number({ key: "letterProgress", fallback: 100, min: 0, max: 100 }),
 	};
 }
 
@@ -110,5 +135,9 @@ export function resolveTextAppearanceAtTime({
 				}
 			: undefined,
 		curve: resolve({ key: "curve", value: appearance.curve ?? 0 }),
+		letterProgress: resolve({
+			key: "letterProgress",
+			value: appearance.letterProgress ?? 100,
+		}),
 	};
 }

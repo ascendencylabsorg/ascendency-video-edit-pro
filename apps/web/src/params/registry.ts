@@ -242,6 +242,16 @@ const audioElementParams: ElementParamDefinition[] = [
 	},
 ];
 
+const videoElementParams: ElementParamDefinition[] = [
+	{
+		key: "frameBlend",
+		label: "Smooth slow motion",
+		type: "boolean",
+		default: false,
+		keyframable: false,
+	},
+];
+
 const textElementParams: ElementParamDefinition[] = [
 	...textAppearanceParams,
 	{
@@ -418,7 +428,11 @@ export const elementParamRegistry = new DefinitionRegistry<
 
 elementParamRegistry.register({
 	key: "video",
-	definition: [...visualElementParams, ...audioElementParams],
+	definition: [
+		...visualElementParams,
+		...audioElementParams,
+		...videoElementParams,
+	],
 });
 elementParamRegistry.register({
 	key: "image",

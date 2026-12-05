@@ -32,8 +32,9 @@ import { AddMediaAssetCommand } from "@/commands/media";
 import { FreezeFrameCommand } from "@/commands/timeline";
 import { buildElementFromMedia } from "@/timeline/element-utils";
 import {
-	FREEZE_FRAME_TICKS,
 	FREEZE_REFUSALS,
+	freezeTicksFor,
+	loadFreezeSeconds,
 	planFreezeFrame,
 } from "@/timeline/freeze-frame";
 import { grabVideoFrame } from "@/media/freeze-frame-grab";
@@ -520,7 +521,9 @@ export function useEditorActions() {
 						mediaId: addMediaCmd.getAssetId(),
 						mediaType: "image",
 						name: "Freeze frame",
-						duration: mediaTime({ ticks: FREEZE_FRAME_TICKS }),
+						duration: mediaTime({
+							ticks: freezeTicksFor({ seconds: loadFreezeSeconds() }),
+						}),
 						startTime: splitTime,
 					});
 

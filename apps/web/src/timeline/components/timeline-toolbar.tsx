@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useEditor } from "@/editor/use-editor";
 import { useElementSelection } from "@/timeline/hooks/element/use-element-selection";
 import {
@@ -7,6 +8,13 @@ import {
 	TooltipContent,
 } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 import {
 	SplitButton,
 	SplitButtonLeft,
@@ -36,6 +44,11 @@ import {
 	visibleToolbarItems,
 } from "@/timeline/toolbar-items";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+	FREEZE_LENGTH_SECONDS,
+	loadFreezeSeconds,
+	saveFreezeSeconds,
+} from "@/timeline/freeze-frame";
 import {
 	Bookmark02Icon,
 	Delete02Icon,
@@ -92,6 +105,39 @@ export function TimelineToolbar({
 				/>
 			</div>
 		</ScrollArea>
+	);
+}
+
+function FreezeLengthSelect() {
+	const [seconds, setSeconds] = useState<number>(() => loadFreezeSeconds());
+
+	const handleValueChange = ({ value }: { value: string }) => {
+		const option = FREEZE_LENGTH_SECONDS.find(
+			(candidate) => String(candidate) === value,
+		);
+		if (!option) {
+			return;
+		}
+		setSeconds(option);
+		saveFreezeSeconds({ seconds: option });
+	};
+
+	return (
+		<Select
+			value={String(seconds)}
+			onValueChange={(value) => handleValueChange({ value })}
+		>
+			<SelectTrigger size="sm" aria-label="Freeze length">
+				<SelectValue />
+			</SelectTrigger>
+			<SelectContent>
+				{FREEZE_LENGTH_SECONDS.map((option) => (
+					<SelectItem key={option} value={String(option)}>
+						{`${option} s`}
+					</SelectItem>
+				))}
+			</SelectContent>
+		</Select>
 	);
 }
 
@@ -227,14 +273,17 @@ function ToolbarLeftSection() {
 				)}
 
 				{visibleItemIdSet.has("freeze-frame") && (
-					<ToolbarButton
-						icon={<HugeiconsIcon icon={SnowIcon} />}
-						tooltip="Freeze frame"
-						action="freeze-frame"
-						onClick={({ event }) =>
-							handleAction({ action: "freeze-frame", event })
-						}
-					/>
+					<>
+						<ToolbarButton
+							icon={<HugeiconsIcon icon={SnowIcon} />}
+							tooltip="Freeze frame"
+							action="freeze-frame"
+							onClick={({ event }) =>
+								handleAction({ action: "freeze-frame", event })
+							}
+						/>
+						<FreezeLengthSelect />
+					</>
 				)}
 
 				{visibleItemIdSet.has("delete-selected") && (

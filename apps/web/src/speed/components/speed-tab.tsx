@@ -1,5 +1,7 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { useEditor } from "@/editor/use-editor";
+import { reverseClip } from "@/reverse";
 import { NumberField } from "@/components/ui/number-field";
 import {
 	Select,
@@ -152,6 +154,9 @@ export function SpeedTab({
 	const curveRetime = curveChoice === NO_CURVE ? undefined : element.retime;
 	const curve = curveRetime?.curve;
 	const pendingRateRef = useRef(rate);
+	const [reversing, setReversing] = useState(false);
+	const [reverseProgress, setReverseProgress] = useState(0);
+	const reverseAbortRef = useRef<AbortController | null>(null);
 
 	const commitRetime = ({
 		rate: nextRate,
@@ -214,6 +219,43 @@ export function SpeedTab({
 			commitRetime({ rate: pendingRateRef.current, maintainPitch });
 		},
 	});
+
+	const runReverse = async () => {
+		if (element.type !== "video") return;
+
+		const controller = new AbortController();
+		reverseAbortRef.current = controller;
+		setReversing(true);
+		setReverseProgress(0);
+
+		try {
+			const result = await reverseClip({
+				editor,
+				trackId,
+				element,
+				onProgress: setReverseProgress,
+				signal: controller.signal,
+			});
+			if (!result.ok) {
+				toast.error(result.message);
+				return;
+			}
+			toast.success("Clip reversed");
+		} catch (error) {
+			if (controller.signal.aborted) {
+				toast.info("Reverse cancelled");
+				return;
+			}
+			toast.error(
+				error instanceof Error && error.message
+					? error.message
+					: "Could not reverse this clip",
+			);
+		} finally {
+			reverseAbortRef.current = null;
+			setReversing(false);
+		}
+	};
 
 	return (
 		<Section collapsible sectionKey={`${element.id}:speed`}>
@@ -349,6 +391,60 @@ export function SpeedTab({
 							}
 						/>
 					</div>
+					{element.type === "video" && (
+						<div className="flex items-center gap-2">
+							<Button
+								variant="secondary"
+								size="sm"
+								disabled={reversing}
+								onClick={() => void runReverse()}
+							>
+								{reversing
+									? `Reversing… ${Math.round(reverseProgress * 100)}%`
+									: "Reverse"}
+							</Button>
+							{reversing && (
+								<Button
+									variant="ghost"
+									size="sm"
+									onClick={() => reverseAbortRef.current?.abort()}
+								>
+									Cancel
+								</Button>
+							)}
+						</div>
+					)}
+					{element.type === "video" && (
+						<>
+							<div className="flex items-center justify-between">
+								<span className="text-sm">Smooth slow motion</span>
+								<Switch
+									checked={element.params.frameBlend === true}
+									onCheckedChange={(checked) =>
+										editor.timeline.updateElements({
+											updates: [
+												{
+													trackId,
+													elementId: element.id,
+													patch: {
+														params: {
+															...element.params,
+															frameBlend: checked,
+														},
+													},
+												},
+											],
+										})
+									}
+								/>
+							</div>
+							{rate >= DEFAULT_RETIME_RATE && (
+								<p className="text-muted-foreground text-xs">
+									Works when the clip is slowed down
+								</p>
+							)}
+						</>
+					)}
 				</SectionFields>
 			</SectionContent>
 		</Section>
