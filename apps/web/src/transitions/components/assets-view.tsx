@@ -10,6 +10,8 @@ import { transitionPreviewService } from "@/services/renderer/transition-preview
 import { loadTransitionPresets } from "@/transitions/load-presets";
 import { groupPresets } from "@/transitions/presets";
 import { findTargetCut } from "@/transitions/target-cut";
+import { transitionWindows } from "@/transitions/render-plan";
+import { playSpan } from "@/preview/auto-preview";
 import {
 	TRANSITION_MESSAGES,
 	type TransitionPreset,
@@ -84,6 +86,18 @@ function TransitionItem({ preset }: { preset: TransitionPreset }) {
 		}
 
 		toast.success(`${preset.name} added`);
+
+		// Play the window the transition actually landed in, so the cut is visible straight away.
+		const span = transitionWindows(
+			editor.scenes.getActiveScene().tracks.main.elements,
+		).find((candidate) => candidate.fromId === target.elementId);
+		if (span) {
+			playSpan({
+				playback: editor.playback,
+				start: span.start,
+				end: span.end,
+			});
+		}
 	}, [editor, preset]);
 
 	// Transitions are not draggable yet, but DraggableItem still takes drag data.

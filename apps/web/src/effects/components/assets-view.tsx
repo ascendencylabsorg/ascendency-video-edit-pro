@@ -7,6 +7,8 @@ import { effectsRegistry, EFFECT_TARGET_ELEMENT_TYPES } from "@/effects";
 import { effectPreviewService } from "@/services/renderer/effect-preview";
 import { useEditor } from "@/editor/use-editor";
 import { buildEffectElement } from "@/timeline/element-utils";
+import { playSpan } from "@/preview/auto-preview";
+import { addMediaTime } from "@/wasm";
 import type { EffectDefinition } from "@/effects/types";
 import { BACKGROUND_EFFECT_TYPE } from "@/effects/definitions/background";
 import { Button } from "@/components/ui/button";
@@ -137,6 +139,12 @@ function EffectItem({ effect }: { effect: EffectDefinition }) {
 			placement: { mode: "auto", trackType: "effect" },
 			element,
 		});
+
+		playSpan({
+			playback: editor.playback,
+			start: element.startTime,
+			end: addMediaTime({ a: element.startTime, b: element.duration }),
+		});
 	}, [editor, effect.type]);
 
 	const preview = <EffectPreviewCanvas effectType={effect.type} />;
@@ -173,6 +181,12 @@ function LookItem({ look }: { look: LookDefinition }) {
 		editor.timeline.insertElement({
 			placement: { mode: "auto", trackType: "effect" },
 			element,
+		});
+
+		playSpan({
+			playback: editor.playback,
+			start: element.startTime,
+			end: addMediaTime({ a: element.startTime, b: element.duration }),
 		});
 	}, [editor, look]);
 
