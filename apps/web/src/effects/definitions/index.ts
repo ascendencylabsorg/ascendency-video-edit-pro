@@ -12,6 +12,7 @@ import {
 	pixelateEffectDefinition,
 	rgbSplitEffectDefinition,
 } from "./stylise";
+import { chromaKeyEffectDefinition } from "./chroma-key";
 
 const defaultEffects = [
 	blurEffectDefinition,
@@ -25,6 +26,7 @@ const defaultEffects = [
 	mirrorEffectDefinition,
 	pixelateEffectDefinition,
 	rgbSplitEffectDefinition,
+	chromaKeyEffectDefinition,
 ];
 
 export function registerDefaultEffects(): void {
