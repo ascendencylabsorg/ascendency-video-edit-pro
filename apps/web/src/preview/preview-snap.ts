@@ -8,6 +8,19 @@ const ROTATION_SNAP_THRESHOLD_DEGREES = 5;
 export const MIN_SCALE = 0.01;
 export const SNAP_THRESHOLD_SCREEN_PIXELS = 8;
 
+/**
+ * Preview-axis snapping is a user preference. Callers gate every snap helper on
+ * this so "Preview axis off" leaves moved/scaled/rotated elements unsnapped and
+ * draws no guide lines.
+ */
+export function shouldSnapToAxis({
+	snapToAxis,
+}: {
+	snapToAxis: boolean;
+}): boolean {
+	return snapToAxis;
+}
+
 export interface SnapResult {
 	snappedPosition: { x: number; y: number };
 	activeLines: SnapLine[];

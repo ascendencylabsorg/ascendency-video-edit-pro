@@ -3,7 +3,8 @@ import { useEditor } from "@/editor/use-editor";
 import { useCommittedRef } from "@/hooks/use-committed-ref";
 import { useShiftKey } from "@/hooks/use-shift-key";
 import { usePreviewViewport } from "@/preview/components/preview-viewport";
-import type { SnapLine } from "@/preview/preview-snap";
+import { shouldSnapToAxis, type SnapLine } from "@/preview/preview-snap";
+import { usePreviewStore } from "@/preview/preview-store";
 import { registerCanceller } from "@/editor/cancel-interaction";
 import {
 	PreviewInteractionController,
@@ -30,6 +31,10 @@ export function usePreviewInteraction({
 		},
 		input: {
 			isShiftHeld: () => isShiftHeldRef.current,
+			snapToAxisEnabled: () =>
+				shouldSnapToAxis({
+					snapToAxis: usePreviewStore.getState().snapToAxis,
+				}),
 		},
 		scene: {
 			getTracks: () => editor.scenes.getActiveScene().tracks,

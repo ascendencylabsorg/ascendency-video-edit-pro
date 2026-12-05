@@ -118,6 +118,10 @@ export const ACTIONS = {
 		description: "Hand tool: drag to pan the canvas",
 		category: "controls",
 	},
+	"toggle-preview-axis": {
+		description: "Preview axis on/off",
+		category: "controls",
+	},
 	"deselect-all": {
 		description: "Deselect all elements",
 		category: "selection",
@@ -185,6 +189,7 @@ const ACTION_DEFAULT_SHORTCUTS = [
 	["cancel-interaction", ["escape"]],
 	["canvas-tool-move", ["v"]],
 	["canvas-tool-hand", ["h"]],
+	["toggle-preview-axis", ["shift+s"]],
 	["duplicate-selected", ["ctrl+d"]],
 	["undo", ["ctrl+z"]],
 	["redo", ["ctrl+shift+z", "ctrl+y"]],
