@@ -34,6 +34,11 @@ export {
 	CLIP_BOOKMARK_NOTE,
 	clipStartTicks,
 } from "./clip-bookmarks";
+export {
+	TRANSITION_BOOKMARK_COLOR,
+	TRANSITION_BOOKMARK_NOTE,
+	transitionCutTicks,
+} from "./transition-bookmarks";
 export { MIN_BEAT_SEGMENT_TICKS, planBeatCuts } from "./beat-cuts";
 export * from "./interval";
 export { bookmarkSourceSeconds } from "./bookmark-cuts";
