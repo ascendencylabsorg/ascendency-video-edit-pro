@@ -12,6 +12,7 @@ import {
 	getTextMeasurementContext,
 	measureTextElement,
 } from "@/text/measure-element";
+import { resolveTextAppearanceAtTime } from "@/text/appearance";
 import { resolveColorAtTime, resolveOpacityAtTime } from "@/animation/values";
 import { resolveTransformAtTime } from "@/rendering/animation-values";
 import { videoCache } from "@/services/video-cache/service";
@@ -441,6 +442,11 @@ function resolveTextNode({
 			localTime,
 			width: context.renderer.width,
 			height: context.renderer.height,
+		}),
+		appearance: resolveTextAppearanceAtTime({
+			params: node.params.params,
+			animations: node.params.animations,
+			localTime,
 		}),
 		measuredText: measureTextElement({
 			element: node.params,
