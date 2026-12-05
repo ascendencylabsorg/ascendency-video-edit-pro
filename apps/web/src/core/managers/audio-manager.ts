@@ -1,6 +1,7 @@
 import type { EditorCore } from "@/core";
 import { TICKS_PER_SECOND } from "@/wasm";
 import { clampRetimeRate, shouldMaintainPitch } from "@/retime/rate";
+import { retimeHasUsableCurve } from "@/retime/curve";
 import type { AudioClipSource } from "@/media/audio";
 import { createAudioContext, collectAudioClips } from "@/media/audio";
 import { hasAnimatedVolume } from "@/timeline/audio-state";
@@ -453,8 +454,7 @@ export class AudioManager {
 	}
 
 	private hasCurveRetime({ clip }: { clip: AudioClipSource }): boolean {
-		const mode = clip.retime && "mode" in clip.retime ? clip.retime.mode : undefined;
-		return mode === "curve";
+		return retimeHasUsableCurve({ retime: clip.retime });
 	}
 
 }
