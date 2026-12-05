@@ -8,11 +8,11 @@ const HEIGHT = 36;
 const DURATION = 6;
 
 /** Solid 64x36 frames: red before 2 s, blue for 2-4 s, green after. */
-function colourAt({
-	seconds,
-}: {
-	seconds: number;
-}): { red: number; green: number; blue: number } {
+function colourAt({ seconds }: { seconds: number }): {
+	red: number;
+	green: number;
+	blue: number;
+} {
 	if (seconds < 2) return { red: 255, green: 0, blue: 0 };
 	if (seconds < 4) return { red: 0, green: 0, blue: 255 };
 	return { red: 0, green: 255, blue: 0 };
