@@ -28,16 +28,18 @@ import { FREEZE_FRAME_TICKS } from "@/timeline/freeze-frame";
 import { getSourceTimeAtClipTime } from "@/retime";
 import { mediaTime, TICKS_PER_SECOND, type MediaTime } from "@/wasm";
 import { upscaleImage } from "@/services/upscale/upscaler";
+import type { EditorCore } from "@/core";
+import { DepthMapSection } from "@/depth/components/depth-map-section";
 
 /** "photo.jpg" becomes "photo (upscaled 2x).png". */
-function upscaledName({ name }: { name: string }): string {
+export function upscaledName({ name }: { name: string }): string {
 	const dot = name.lastIndexOf(".");
 	const base = dot > 0 ? name.slice(0, dot) : name;
 	return `${base} (upscaled 2x).png`;
 }
 
 /** Reads a whole image file at its natural size, so the model sees real pixels. */
-function readImageFile({ file }: { file: File }): Promise<ImageData> {
+export function readImageFile({ file }: { file: File }): Promise<ImageData> {
 	return new Promise((resolve, reject) => {
 		const image = new window.Image();
 		const url = URL.createObjectURL(file);
@@ -76,7 +78,7 @@ function readImageFile({ file }: { file: File }): Promise<ImageData> {
 }
 
 /** Encodes the upscaled pixels as a PNG File ready for the media library. */
-function encodePngFile({
+export function encodePngFile({
 	image,
 	name,
 }: {
@@ -104,7 +106,7 @@ function encodePngFile({
 }
 
 /** The frame under the playhead, at full source size, through sampleFrames. */
-async function readVideoFrame({
+export async function readVideoFrame({
 	file,
 	element,
 	playhead,
@@ -141,6 +143,88 @@ async function readVideoFrame({
 	}
 }
 
+/**
+ * The clip's picture: the whole image file, or the video frame under the
+ * playhead. Shared by the upscale and depth map sections.
+ */
+export function readClipPicture({
+	file,
+	element,
+	playhead,
+	signal,
+}: {
+	file: File;
+	element: ImageElement | VideoElement;
+	playhead: MediaTime;
+	signal: AbortSignal;
+}): Promise<ImageData> {
+	return element.type === "image"
+		? readImageFile({ file })
+		: readVideoFrame({ file, element, playhead, signal });
+}
+
+/**
+ * Adds a PNG as a brand-new image asset on its own video track above the clip,
+ * so the source clip is never replaced. Returns false if the file could not be
+ * processed into an asset.
+ */
+export async function addImageToProject({
+	editor,
+	projectId,
+	element,
+	playhead,
+	file,
+	name,
+}: {
+	editor: EditorCore;
+	projectId: string;
+	element: ImageElement | VideoElement;
+	playhead: MediaTime;
+	file: File;
+	name: string;
+}): Promise<boolean> {
+	const [processed] = await processMediaAssets({ files: [file] });
+	if (!processed) return false;
+
+	const addCommand = new AddMediaAssetCommand({
+		projectId,
+		asset: processed,
+	});
+
+	// The still sits at the playhead, clamped inside the clip.
+	const stillStart = mediaTime({
+		ticks: Math.max(
+			element.startTime,
+			Math.min(playhead, element.startTime + element.duration),
+		),
+	});
+	const stillElement = buildElementFromMedia({
+		mediaId: addCommand.getAssetId(),
+		mediaType: "image",
+		name,
+		duration: mediaTime({ ticks: FREEZE_FRAME_TICKS }),
+		startTime: stillStart,
+	});
+	// A fresh video track sits directly above the source clip, so the new image
+	// never lands on top of existing overlays.
+	const addTrackCommand = new AddTrackCommand({ type: "video" });
+	editor.command.execute({
+		command: new BatchCommand([
+			addCommand,
+			addTrackCommand,
+			new InsertElementCommand({
+				element: stillElement,
+				placement: {
+					mode: "explicit",
+					trackId: addTrackCommand.getTrackId(),
+				},
+			}),
+		]),
+	});
+
+	return true;
+}
+
 export function UpscaleSection({
 	element,
 	trackId,
@@ -170,15 +254,12 @@ export function UpscaleSection({
 			const project = editor.project.getActive();
 			const playhead = editor.playback.getCurrentTime();
 
-			const image =
-				element.type === "image"
-					? await readImageFile({ file: asset.file })
-					: await readVideoFrame({
-							file: asset.file,
-							element,
-							playhead,
-							signal: controller.signal,
-						});
+			const image = await readClipPicture({
+				file: asset.file,
+				element,
+				playhead,
+				signal: controller.signal,
+			});
 
 			const upscaled = await upscaleImage({
 				image,
@@ -202,47 +283,18 @@ export function UpscaleSection({
 					return;
 				}
 			} else {
-				const [processed] = await processMediaAssets({ files: [file] });
-				if (!processed) {
+				const added = await addImageToProject({
+					editor,
+					projectId: project.metadata.id,
+					element,
+					playhead,
+					file,
+					name,
+				});
+				if (!added) {
 					toast.error("The upscaled image could not be added.");
 					return;
 				}
-
-				const addCommand = new AddMediaAssetCommand({
-					projectId: project.metadata.id,
-					asset: processed,
-				});
-
-				// The still sits at the playhead, clamped inside the clip.
-				const stillStart = mediaTime({
-					ticks: Math.max(
-						element.startTime,
-						Math.min(playhead, element.startTime + element.duration),
-					),
-				});
-				const stillElement = buildElementFromMedia({
-					mediaId: addCommand.getAssetId(),
-					mediaType: "image",
-					name,
-					duration: mediaTime({ ticks: FREEZE_FRAME_TICKS }),
-					startTime: stillStart,
-				});
-				// A fresh video track sits directly above the source clip, so the
-				// upscaled still never lands on top of existing overlays.
-				const addTrackCommand = new AddTrackCommand({ type: "video" });
-				editor.command.execute({
-					command: new BatchCommand([
-						addCommand,
-						addTrackCommand,
-						new InsertElementCommand({
-							element: stillElement,
-							placement: {
-								mode: "explicit",
-								trackId: addTrackCommand.getTrackId(),
-							},
-						}),
-					]),
-				});
 			}
 
 			toast.success(`Upscaled to ${upscaled.width} x ${upscaled.height}`);
@@ -261,42 +313,45 @@ export function UpscaleSection({
 	const isImage = element.type === "image";
 
 	return (
-		<Section collapsible sectionKey={`${element.id}:upscale`}>
-			<SectionHeader>
-				<SectionTitle>Upscale</SectionTitle>
-			</SectionHeader>
-			<SectionContent>
-				<SectionFields>
-					<p className="text-muted-foreground text-xs">
-						{isImage
-							? "Runs a 2x super-resolution model on this image and swaps the clip to the bigger file. Works up to 2048 px."
-							: "Grabs the frame under the playhead, upscales it 2x and adds it as a 3 s clip on a track above."}
-					</p>
-					<div className="flex items-center gap-2">
-						<Button
-							variant="secondary"
-							size="sm"
-							disabled={busy}
-							onClick={() => void run()}
-						>
-							{busy
-								? `Upscaling… ${Math.round(progress * 100)}%`
-								: isImage
-									? "Upscale 2x"
-									: "Upscale this frame"}
-						</Button>
-						{busy && (
+		<>
+			<Section collapsible sectionKey={`${element.id}:upscale`}>
+				<SectionHeader>
+					<SectionTitle>Upscale</SectionTitle>
+				</SectionHeader>
+				<SectionContent>
+					<SectionFields>
+						<p className="text-muted-foreground text-xs">
+							{isImage
+								? "Runs a 2x super-resolution model on this image and swaps the clip to the bigger file. Works up to 2048 px."
+								: "Grabs the frame under the playhead, upscales it 2x and adds it as a 3 s clip on a track above."}
+						</p>
+						<div className="flex items-center gap-2">
 							<Button
-								variant="ghost"
+								variant="secondary"
 								size="sm"
-								onClick={() => abortRef.current?.abort()}
+								disabled={busy}
+								onClick={() => void run()}
 							>
-								Cancel
+								{busy
+									? `Upscaling… ${Math.round(progress * 100)}%`
+									: isImage
+										? "Upscale 2x"
+										: "Upscale this frame"}
 							</Button>
-						)}
-					</div>
-				</SectionFields>
-			</SectionContent>
-		</Section>
+							{busy && (
+								<Button
+									variant="ghost"
+									size="sm"
+									onClick={() => abortRef.current?.abort()}
+								>
+									Cancel
+								</Button>
+							)}
+						</div>
+					</SectionFields>
+				</SectionContent>
+			</Section>
+			<DepthMapSection element={element} trackId={trackId} />
+		</>
 	);
 }
