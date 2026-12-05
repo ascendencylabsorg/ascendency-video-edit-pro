@@ -9,6 +9,7 @@ import {
 	PopoverTrigger,
 } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Progress } from "@/components/ui/progress";
@@ -43,6 +44,7 @@ import {
 } from "@/components/section";
 import { useEditor } from "@/editor/use-editor";
 import { DEFAULT_EXPORT_OPTIONS } from "@/export/defaults";
+import { exportFileBase } from "@/export/file-name";
 import { toast } from "sonner";
 import {
 	buildTimelineFile,
@@ -122,6 +124,9 @@ function ExportPopover({
 	const activeProject = useEditor((e) => e.project.getActive());
 	const exportState = useEditor((e) => e.project.getExportState());
 	const { isExporting, progress, result: exportResult } = exportState;
+	const [fileName, setFileName] = useState<string>(
+		activeProject?.metadata.name ?? "",
+	);
 	const [format, setFormat] = useState<ExportFormat>(
 		DEFAULT_EXPORT_OPTIONS.format,
 	);
@@ -169,7 +174,10 @@ function ExportPopover({
 		if (result.success && result.buffer) {
 			downloadBuffer({
 				buffer: result.buffer,
-				filename: `${activeProject.metadata.name}${getExportFileExtension({ format })}`,
+				filename: `${exportFileBase({
+					typed: fileName,
+					projectName: activeProject.metadata.name,
+				})}${getExportFileExtension({ format })}`,
 				mimeType: getExportMimeType({ format }),
 			});
 
@@ -404,6 +412,16 @@ function ExportPopover({
 					<div className="flex flex-col gap-4">
 						{!isExporting && (
 							<>
+								<div className="flex flex-col gap-1.5 px-3 pt-3">
+									<Label htmlFor="export-file-name">Name</Label>
+									<Input
+										id="export-file-name"
+										value={fileName}
+										onChange={(event) => setFileName(event.target.value)}
+										placeholder={activeProject?.metadata.name ?? "Untitled"}
+										aria-label="Export file name"
+									/>
+								</div>
 								<div className="flex flex-col">
 									<Section
 										collapsible
