@@ -1,3 +1,5 @@
+import { clamp } from "@/utils/math";
+
 /**
  * Auto reframe path maths.
  *
@@ -15,6 +17,12 @@ export const ASPECTS = {
 } as const;
 
 export type ReframeAspect = keyof typeof ASPECTS;
+
+/** What camera tracking keeps framed: the top of the silhouette, or all of it. */
+export type CameraTarget = "head" | "body";
+
+/** Fixed zoom camera tracking adds on top of the clip filling the canvas. */
+export const TRACK_ZOOM: Record<CameraTarget, number> = { head: 2, body: 1.4 };
 
 /** A segmentation mask: one foreground probability per pixel. */
 export interface ProbabilityMask {
@@ -71,6 +79,132 @@ export function maskCentroid({
 
 	if (weight < MIN_WEIGHT) return null;
 	return { x: weightedX / weight, y: weightedY / weight, weight };
+}
+
+/** A point in the frame, as fractions 0..1 from the top left. */
+export interface FramePoint {
+	x: number;
+	y: number;
+}
+
+/** The outside edges of the subject, as fractions 0..1 of the frame. */
+export interface MaskBounds {
+	left: number;
+	right: number;
+	top: number;
+	bottom: number;
+}
+
+/** How far down from the top of the subject the head band reaches, as a share of its height. */
+const HEAD_BAND = 0.22;
+
+/**
+ * The rectangle the subject occupies, measured at pixel edges so a subject
+ * filling the right quarter reads as left = 0.75, right = 1. Returns null when
+ * no pixel reaches the subject threshold.
+ */
+export function maskBounds({
+	mask,
+}: {
+	mask: ProbabilityMask;
+}): MaskBounds | null {
+	const { data, width, height } = mask;
+	let minX = width;
+	let maxX = -1;
+	let minY = height;
+	let maxY = -1;
+
+	for (let y = 0; y < height; y++) {
+		for (let x = 0; x < width; x++) {
+			if (!(data[y * width + x] >= PROBABILITY_THRESHOLD)) continue;
+			minX = Math.min(minX, x);
+			maxX = Math.max(maxX, x);
+			minY = Math.min(minY, y);
+			maxY = Math.max(maxY, y);
+		}
+	}
+
+	if (maxX < minX) return null;
+	return {
+		left: minX / width,
+		right: (maxX + 1) / width,
+		top: minY / height,
+		bottom: (maxY + 1) / height,
+	};
+}
+
+/**
+ * Unweighted centre of the pixels in the top band of the silhouette — the
+ * head, for a standing person. The band runs from the subject's top edge down
+ * 22% of its height. Returns null when the mask has no subject.
+ */
+export function headCentroid({
+	mask,
+}: {
+	mask: ProbabilityMask;
+}): FramePoint | null {
+	const bounds = maskBounds({ mask });
+	if (!bounds) return null;
+
+	const bandEnd = bounds.top + HEAD_BAND * (bounds.bottom - bounds.top);
+	const { data, width, height } = mask;
+	let count = 0;
+	let sumX = 0;
+	let sumY = 0;
+
+	for (let y = 0; y < height; y++) {
+		const rowCentre = (y + 0.5) / height;
+		if (rowCentre < bounds.top || rowCentre > bandEnd) continue;
+		for (let x = 0; x < width; x++) {
+			if (!(data[y * width + x] >= PROBABILITY_THRESHOLD)) continue;
+			count += 1;
+			sumX += x + 0.5;
+			sumY += y + 0.5;
+		}
+	}
+
+	if (count === 0) return null;
+	return { x: sumX / count / width, y: sumY / count / height };
+}
+
+/**
+ * The point camera tracking keeps at the canvas centre: the head of the
+ * silhouette, or the centre of the whole body. Null when nothing is detected.
+ */
+export function targetCentre({
+	mask,
+	target,
+}: {
+	mask: ProbabilityMask;
+	target: CameraTarget;
+}): FramePoint | null {
+	if (target === "head") return headCentroid({ mask });
+
+	const bounds = maskBounds({ mask });
+	if (!bounds) return null;
+	return {
+		x: (bounds.left + bounds.right) / 2,
+		y: (bounds.top + bounds.bottom) / 2,
+	};
+}
+
+/**
+ * The position offset, in canvas pixels, that puts `centre` at the canvas
+ * centre without uncovering an edge. `displayed` is how large the clip is
+ * drawn on the canvas at its current scale; `canvas` is the canvas size.
+ */
+export function panToCentre({
+	centre,
+	displayed,
+	canvas,
+}: {
+	centre: number;
+	displayed: number;
+	canvas: number;
+}): number {
+	const wanted = -(centre - CENTRE) * displayed;
+	const limit = Math.max(0, (displayed - canvas) / 2);
+	return clamp({ value: wanted, min: -limit, max: limit });
 }
 
 /**
