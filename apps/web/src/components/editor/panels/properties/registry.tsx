@@ -34,6 +34,7 @@ import { AnimationsTab } from "@/motion/components/animations-tab";
 import { SilenceTools } from "@/audio-analysis/components/silence-tools";
 import { ScenesTab } from "@/media-index/components/scenes-tab";
 import { DuckingTools } from "@/audio-analysis/components/ducking-tools";
+import { BeatTools } from "@/audio-analysis/components/beat-tools";
 import { GraphicTab } from "@/graphics/components/graphic-tab";
 import { OcShapesIcon } from "@/components/icons";
 
@@ -167,6 +168,7 @@ function buildAudioTab({
 				/>
 				<SilenceTools element={element} trackId={trackId} />
 				<DuckingTools element={element} trackId={trackId} />
+				<BeatTools element={element} trackId={trackId} />
 			</>
 		),
 	};
