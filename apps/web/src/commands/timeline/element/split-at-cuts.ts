@@ -74,17 +74,14 @@ export class SplitAtCutsCommand extends Command {
 		const clipStart = element.startTime;
 		const clipEnd = element.startTime + element.duration;
 		const trimStart = element.trimStart;
-		const rate = isRetimableElement(element)
-			? (element.retime?.rate ?? 1)
-			: 1;
+		const rate = isRetimableElement(element) ? (element.retime?.rate ?? 1) : 1;
 
 		const frameTicks =
 			(TICKS_PER_SECOND * this.fps.denominator) / this.fps.numerator;
 		// Source seconds -> timeline ticks -> nearest frame -> back to ticks.
 		// The outer round keeps ticks integral when a frame is fractional (NTSC).
 		const toTick = (seconds: number) => {
-			const raw =
-				clipStart + (seconds * TICKS_PER_SECOND - trimStart) / rate;
+			const raw = clipStart + (seconds * TICKS_PER_SECOND - trimStart) / rate;
 			return Math.round(Math.round(raw / frameTicks) * frameTicks);
 		};
 
@@ -98,8 +95,7 @@ export class SplitAtCutsCommand extends Command {
 					.map((seconds) => toTick(seconds))
 					.filter(
 						(tick) =>
-							tick - clipStart >= frameTicks &&
-							clipEnd - tick >= frameTicks,
+							tick - clipStart >= frameTicks && clipEnd - tick >= frameTicks,
 					),
 			),
 		].sort((left, right) => left - right);

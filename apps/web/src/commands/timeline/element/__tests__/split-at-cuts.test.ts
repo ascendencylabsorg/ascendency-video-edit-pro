@@ -165,11 +165,7 @@ test("a cut just inside half a frame of 2 s snaps to 2 s on the frame grid", () 
 
 test("undo restores the original tracks and redo reproduces the same pieces", () => {
 	// Split pieces get fresh ids on each run, so redo is compared by shape.
-	const shape = ({
-		editor,
-	}: {
-		editor: ReturnType<typeof mount>["editor"];
-	}) =>
+	const shape = ({ editor }: { editor: ReturnType<typeof mount>["editor"] }) =>
 		editor.scenes
 			.getActiveScene()
 			.tracks.main.elements.map((element) => [
