@@ -18,6 +18,7 @@ import {
 import { usePropertyDraft } from "@/components/editor/panels/properties/hooks/use-property-draft";
 import {
 	ApplyTransitionToAllCommand,
+	RemoveAllTransitionsCommand,
 	RemoveTransitionCommand,
 	UpdateTransitionCommand,
 } from "@/commands/timeline/element/transitions";
@@ -115,6 +116,19 @@ function TransitionTabBody({
 		});
 	};
 
+	const handleRemoveAll = () => {
+		const command = new RemoveAllTransitionsCommand();
+		editor.command.execute({ command });
+		const removedCount = command.removedCount;
+		if (removedCount === 0) {
+			toast.info("No transitions to remove.");
+			return;
+		}
+		toast.success(
+			`Removed ${removedCount} transition${removedCount === 1 ? "" : "s"}`,
+		);
+	};
+
 	return (
 		<Section collapsible sectionKey={`${element.id}:transition`}>
 			<SectionHeader>
@@ -163,9 +177,14 @@ function TransitionTabBody({
 						>
 							Apply to all
 						</Button>
-						<Button variant="ghost" size="sm" onClick={handleRemove}>
-							Remove
-						</Button>
+						<div className="flex items-center gap-2">
+							<Button variant="ghost" size="sm" onClick={handleRemove}>
+								Remove
+							</Button>
+							<Button variant="ghost" size="sm" onClick={handleRemoveAll}>
+								Remove all
+							</Button>
+						</div>
 					</div>
 				</SectionFields>
 			</SectionContent>
