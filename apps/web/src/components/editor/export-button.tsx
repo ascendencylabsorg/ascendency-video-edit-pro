@@ -293,8 +293,7 @@ function ExportPopover({
 			}
 
 			downloadBuffer({
-				buffer: new TextEncoder()
-					.encode(bookmarksCsv({ bookmarks }))
+				buffer: new TextEncoder().encode(bookmarksCsv({ bookmarks }))
 					.buffer as ArrayBuffer,
 				filename: bookmarksCsvFileName({
 					base: safeFileBase(activeProject.metadata.name),

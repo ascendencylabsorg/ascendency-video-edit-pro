@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { BOOKMARKS_CSV_HEADER, bookmarksCsv, bookmarksCsvFileName } from "../csv";
+import {
+	BOOKMARKS_CSV_HEADER,
+	bookmarksCsv,
+	bookmarksCsvFileName,
+} from "../csv";
 
 describe("bookmarksCsvFileName", () => {
 	test("suffixes the project base with -bookmarks.csv", () => {
@@ -16,19 +20,13 @@ describe("bookmarksCsvFileName", () => {
 describe("bookmarksCsv", () => {
 	test("writes a header and one row per bookmark in time order", () => {
 		const csv = bookmarksCsv({
-			bookmarks: [
-				{ time: 240_000, note: "Intro" },
-				{ time: 0 },
-			],
+			bookmarks: [{ time: 240_000, note: "Intro" }, { time: 0 }],
 		});
 
 		expect(csv).toBe(
-			[
-				BOOKMARKS_CSV_HEADER,
-				"0.000,00:00,,",
-				"2.000,00:02,Intro,",
-				"",
-			].join("\n"),
+			[BOOKMARKS_CSV_HEADER, "0.000,00:00,,", "2.000,00:02,Intro,", ""].join(
+				"\n",
+			),
 		);
 	});
 
