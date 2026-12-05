@@ -4,7 +4,7 @@ import type {
 	ScalarAnimationChannel,
 } from "@/animation/types";
 import { mediaTime } from "@/wasm";
-import { hasMotion, MOTION_PATHS, withoutMotion } from "../clear";
+import { hasMotion, MOTION_PATHS, motionElementIds, withoutMotion } from "../clear";
 
 function channelAt({
 	time,
@@ -72,6 +72,72 @@ describe("hasMotion", () => {
 				animations: { "transform.scaleX": { keys: [] } },
 			}),
 		).toBe(false);
+	});
+});
+
+describe("motionElementIds", () => {
+	test("lists the ids with motion, ordered by start time", () => {
+		const elements = [
+			{
+				id: "B",
+				startTime: mediaTime({ ticks: 240_000 }),
+				animations: {
+					"transform.positionY": channelAt({ time: 0, value: 100 }),
+				},
+			},
+			{
+				id: "A",
+				startTime: mediaTime({ ticks: 0 }),
+				animations: { opacity: channelAt({ time: 0, value: 0 }) },
+			},
+			{
+				id: "C",
+				startTime: mediaTime({ ticks: 480_000 }),
+			},
+		];
+
+		expect(motionElementIds({ elements })).toEqual(["A", "B"]);
+	});
+
+	test("excludes a clip that only has a volume channel", () => {
+		expect(
+			motionElementIds({
+				elements: [
+					{
+						id: "audio-only",
+						startTime: mediaTime({ ticks: 0 }),
+						animations: { volume: channelAt({ time: 0, value: 0.5 }) },
+					},
+				],
+			}),
+		).toEqual([]);
+	});
+
+	test("empty track yields no ids", () => {
+		expect(motionElementIds({ elements: [] })).toEqual([]);
+	});
+
+	test("leaves the input list and its elements untouched", () => {
+		const elements = [
+			{
+				id: "B",
+				startTime: mediaTime({ ticks: 240_000 }),
+				animations: {
+					"transform.positionY": channelAt({ time: 0, value: 100 }),
+				},
+			},
+			{
+				id: "A",
+				startTime: mediaTime({ ticks: 0 }),
+				animations: { opacity: channelAt({ time: 0, value: 0 }) },
+			},
+		];
+		const snapshot = structuredClone(elements);
+
+		motionElementIds({ elements });
+
+		expect(elements).toEqual(snapshot);
+		expect(elements.map((element) => element.id)).toEqual(["B", "A"]);
 	});
 });
 
