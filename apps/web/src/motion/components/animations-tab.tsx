@@ -11,8 +11,8 @@ import {
 	SectionTitle,
 } from "@/components/section";
 import { ApplyMotionCommand } from "@/commands/timeline/element/apply-motion";
-import { MOTION_PRESETS, planMotion } from "@/motion";
-import type { MotionPhase, MotionPresetId } from "@/motion";
+import { LOOP_PRESETS, MOTION_PRESETS, planLoop, planMotion } from "@/motion";
+import type { LoopPresetId, MotionPhase, MotionPresetId } from "@/motion";
 import { restingValuesOf } from "@/motion/resting-values";
 import type { VisualElement } from "@/timeline";
 
@@ -53,6 +53,30 @@ export function AnimationsTab({
 				}),
 			});
 			toast.success(`${label} ${phase === "in" ? "in" : "out"} added`);
+		} catch (error) {
+			console.error(error);
+			toast.error("Could not add this animation.");
+		}
+	};
+
+	const applyLoop = ({ presetId }: { presetId: LoopPresetId }) => {
+		const label =
+			LOOP_PRESETS.find((preset) => preset.id === presetId)?.label ?? presetId;
+		try {
+			const plans = planLoop({
+				presetId,
+				elementDuration: element.duration,
+				resting: restingValuesOf({ params: element.params }),
+			});
+			editor.command.execute({
+				command: new ApplyMotionCommand({
+					trackId,
+					elementId: element.id,
+					plans,
+					phase: "in",
+				}),
+			});
+			toast.success(`${label} loop added`);
 		} catch (error) {
 			console.error(error);
 			toast.error("Could not add this animation.");
@@ -107,6 +131,32 @@ export function AnimationsTab({
 						</div>
 						<p className="text-muted-foreground text-xs">
 							Plays over the last half second of the clip.
+						</p>
+					</SectionFields>
+				</SectionContent>
+			</Section>
+			<Section collapsible sectionKey={`${element.id}:animation-loop`}>
+				<SectionHeader>
+					<SectionTitle>Loop</SectionTitle>
+				</SectionHeader>
+				<SectionContent>
+					<SectionFields>
+						<div className="grid grid-cols-2 gap-2">
+							{LOOP_PRESETS.map((preset) => (
+								<Button
+									key={preset.id}
+									variant="outline"
+									size="sm"
+									className="justify-start"
+									onClick={() => applyLoop({ presetId: preset.id })}
+								>
+									{preset.label}
+								</Button>
+							))}
+						</div>
+						<p className="text-muted-foreground text-xs">
+							Repeats for the whole clip. Replaces In and Out on the same
+							properties.
 						</p>
 					</SectionFields>
 				</SectionContent>
