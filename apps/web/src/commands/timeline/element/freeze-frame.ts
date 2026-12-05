@@ -10,12 +10,9 @@ import type {
 	SceneTracks,
 	TimelineElement,
 } from "@/timeline";
-import { FREEZE_FRAME_TICKS } from "@/timeline/freeze-frame";
 import { generateUUID } from "@/utils/id";
-import { addMediaTime, mediaTime, type MediaTime } from "@/wasm";
+import { addMediaTime, type MediaTime } from "@/wasm";
 import { SplitElementsCommand } from "./split-elements";
-
-const FREEZE_FRAME_DURATION = mediaTime({ ticks: FREEZE_FRAME_TICKS });
 
 /**
  * Splits a clip at the playhead, pushes everything after the cut on that track
@@ -91,15 +88,16 @@ export class FreezeFrameCommand extends Command {
 	}
 
 	private buildStillElement(): ImageElement | null {
-		if (this.imageElement.type !== "image") {
+		const imageElement = this.imageElement;
+		if (imageElement.type !== "image") {
 			return null;
 		}
 
 		return {
-			...this.imageElement,
+			...imageElement,
 			id: this.stillElementId,
 			startTime: this.splitTime,
-			duration: FREEZE_FRAME_DURATION,
+			duration: imageElement.duration,
 		};
 	}
 
@@ -129,7 +127,7 @@ export class FreezeFrameCommand extends Command {
 							...element,
 							startTime: addMediaTime({
 								a: element.startTime,
-								b: FREEZE_FRAME_DURATION,
+								b: stillElement.duration,
 							}),
 						}
 					: element,
