@@ -69,6 +69,7 @@ const TEXT_PARAM_KEYS = [
 	"fontWeight",
 	"fontStyle",
 	"textDecoration",
+	"textCase",
 	"letterSpacing",
 	"lineHeight",
 	"wrapWidth",

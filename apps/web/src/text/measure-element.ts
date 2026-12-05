@@ -1,4 +1,5 @@
 import { parseTextRuns } from "./runs";
+import { applyTextCase, readTextCase } from "./case";
 import { readTextAppearance } from "./appearance";
 import { CORNER_RADIUS_MIN } from "@/text/background";
 import { DEFAULTS } from "@/timeline/defaults";
@@ -149,14 +150,12 @@ export function buildTextLayoutParamsFromElement({
 	element: TextElement;
 }): TextLayoutParams {
 	const content = readStringParam({ params: element.params, key: "content", fallback: "Default text" });
+	const textCase = readTextCase({ value: element.params.textCase });
+	const shown = applyTextCase({ text: content, textCase });
 	return {
-		runs: parseTextRuns({ value: element.params.runs, content }) ?? [],
+		runs: parseTextRuns({ value: element.params.runs, content: shown }) ?? [],
 		wrapWidth: readNumberParam({ params: element.params, key: "wrapWidth", fallback: 0 }),
-		content: readStringParam({
-			params: element.params,
-			key: "content",
-			fallback: "Default text",
-		}),
+		content: shown,
 		fontSize: readNumberParam({
 			params: element.params,
 			key: "fontSize",
