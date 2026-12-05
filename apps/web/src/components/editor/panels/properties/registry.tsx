@@ -81,6 +81,9 @@ const TEXT_PARAM_KEYS = [
 	"shadow.blur",
 	"shadow.offsetX",
 	"shadow.offsetY",
+	"glow.enabled",
+	"glow.color",
+	"glow.size",
 
 	"background.enabled",
 	"background.color",

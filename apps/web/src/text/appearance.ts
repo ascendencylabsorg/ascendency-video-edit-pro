@@ -11,11 +11,15 @@ export const textAppearanceParams: ParamDefinition[] = [
 	{ key: "shadow.blur", label: "Shadow Blur (em)", type: "number", default: 0.12, min: 0, max: 1, step: 0.01, keyframable: false },
 	{ key: "shadow.offsetX", label: "Shadow X (em)", type: "number", default: 0, min: -1, max: 1, step: 0.01, keyframable: false },
 	{ key: "shadow.offsetY", label: "Shadow Y (em)", type: "number", default: 0.04, min: -1, max: 1, step: 0.01, keyframable: false },
+	{ key: "glow.enabled", label: "Glow Enabled", type: "boolean", default: false, keyframable: false },
+	{ key: "glow.color", label: "Glow Color", type: "color", default: "#FFFFFFCC", keyframable: false },
+	{ key: "glow.size", label: "Glow Size (em)", type: "number", default: 0.3, min: 0, max: 1, step: 0.01, keyframable: false },
 ];
 
 export interface TextAppearance {
 	stroke: { enabled: boolean; color: string; width: number };
 	shadow: { enabled: boolean; color: string; blur: number; offsetX: number; offsetY: number };
+	glow?: { enabled: boolean; color: string; size: number };
 }
 
 export function readTextAppearance({ params }: { params: ParamValues }): TextAppearance {
@@ -39,6 +43,11 @@ export function readTextAppearance({ params }: { params: ParamValues }): TextApp
 			blur: number({ key: "shadow.blur", fallback: 0.12, min: 0, max: 1 }),
 			offsetX: number({ key: "shadow.offsetX", fallback: 0, min: -1, max: 1 }),
 			offsetY: number({ key: "shadow.offsetY", fallback: 0.04, min: -1, max: 1 }),
+		},
+		glow: {
+			enabled: params["glow.enabled"] === true,
+			color: color({ key: "glow.color", fallback: "#FFFFFFCC" }),
+			size: number({ key: "glow.size", fallback: 0.3, min: 0, max: 1 }),
 		},
 	};
 }

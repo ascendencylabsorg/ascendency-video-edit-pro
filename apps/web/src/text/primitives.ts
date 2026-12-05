@@ -17,6 +17,8 @@ export type TextFontWeight = "normal" | "bold" | "800" | "900";
 export type TextFontStyle = "normal" | "italic";
 export type TextDecoration = "none" | "underline" | "line-through";
 
+const GLOW_PASSES = 2;
+
 export interface TextLayoutParams {
 	content: string;
 	runs?: TextRun[];
@@ -251,6 +253,19 @@ export function drawMeasuredTextLayout({
 	}
 
 	drawRunBackgrounds({ ctx, layout });
+	if (appearance?.glow?.enabled && appearance.glow.size > 0) {
+		ctx.save();
+		ctx.shadowColor = appearance.glow.color;
+		ctx.shadowBlur = appearance.glow.size * layout.scaledFontSize;
+		ctx.shadowOffsetX = 0;
+		ctx.shadowOffsetY = 0;
+		for (let pass = 0; pass < GLOW_PASSES; pass++) {
+			for (let index = 0; index < layout.lines.length; index++) {
+				paintTextLine({ ctx, layout, index, mode: "fill", textColor });
+			}
+		}
+		ctx.restore();
+	}
 	if (appearance?.shadow.enabled) {
 		ctx.shadowColor = appearance.shadow.color;
 		ctx.shadowBlur = appearance.shadow.blur * layout.scaledFontSize;
