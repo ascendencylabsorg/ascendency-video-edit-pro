@@ -19,9 +19,9 @@ describe("invertSelection", () => {
 	});
 
 	test("selects nothing when every index is deleted", () => {
-		expect(invertSelection({ count: 3, deleted: new Set([0, 1, 2]) }).size).toBe(
-			0,
-		);
+		expect(
+			invertSelection({ count: 3, deleted: new Set([0, 1, 2]) }).size,
+		).toBe(0);
 	});
 
 	test("ignores deleted indices outside the range", () => {
