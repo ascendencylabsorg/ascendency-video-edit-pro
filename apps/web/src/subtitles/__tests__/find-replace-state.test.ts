@@ -3,7 +3,10 @@ import { buildContentUpdates, clampCurrent } from "../find-replace-state";
 
 const tracks: Array<{
 	id: string;
-	elements: Array<{ id: string; params?: Record<string, number | string | boolean> }>;
+	elements: Array<{
+		id: string;
+		params?: Record<string, number | string | boolean>;
+	}>;
 }> = [
 	{
 		id: "track-a",

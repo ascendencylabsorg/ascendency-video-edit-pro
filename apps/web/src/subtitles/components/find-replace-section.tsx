@@ -7,10 +7,7 @@ import {
 	SectionHeader,
 	SectionTitle,
 } from "@/components/section";
-import {
-	ArrowDown01Icon,
-	ArrowUp01Icon,
-} from "@hugeicons/core-free-icons";
+import { ArrowDown01Icon, ArrowUp01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useEditor } from "@/editor/use-editor";
 import type { ParamValues } from "@/params";
@@ -117,7 +114,9 @@ export function FindReplaceSection() {
 		}
 
 		editor.timeline.updateElements({
-			updates: toTimelineUpdates({ updates: buildContentUpdates({ tracks, patches }) }),
+			updates: toTimelineUpdates({
+				updates: buildContentUpdates({ tracks, patches }),
+			}),
 		});
 		setCurrent(0);
 	};
