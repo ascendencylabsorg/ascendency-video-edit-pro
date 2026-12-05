@@ -3,6 +3,7 @@ import EventEmitter from "eventemitter3";
 import {
 	Output,
 	Mp4OutputFormat,
+	MovOutputFormat,
 	WebMOutputFormat,
 	BufferTarget,
 	CanvasSource,
@@ -18,6 +19,11 @@ import { TICKS_PER_SECOND } from "@/wasm";
 import { frameRateToFloat } from "@/fps/utils";
 import type { RootNode } from "./nodes/root-node";
 import type { ExportFormat, ExportQuality } from "@/export";
+import {
+	canFallBackToOpus,
+	preferredAudioCodecFor,
+	videoCodecFor,
+} from "@/export/container";
 import { CanvasRenderer } from "./canvas-renderer";
 
 type ExportParams = {
@@ -100,7 +106,11 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 		const frameCount = Math.floor(rootNode.duration / ticksPerFrame);
 
 		const outputFormat =
-			this.format === "webm" ? new WebMOutputFormat() : new Mp4OutputFormat();
+			this.format === "webm"
+				? new WebMOutputFormat()
+				: this.format === "mov"
+					? new MovOutputFormat()
+					: new Mp4OutputFormat();
 
 		const output = new Output({
 			format: outputFormat,
@@ -125,7 +135,7 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 		}
 
 		const videoSource = new CanvasSource(sourceCanvas, {
-			codec: this.format === "webm" ? "vp9" : "avc",
+			codec: videoCodecFor({ format: this.format }),
 			bitrate: qualityMap[this.quality],
 		});
 
@@ -133,7 +143,9 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 
 		let audioSource: AudioBufferSource | null = null;
 		if (this.shouldIncludeAudio && this.audioBuffer) {
-			let audioCodec: "aac" | "opus" = this.format === "webm" ? "opus" : "aac";
+			let audioCodec: "aac" | "opus" = preferredAudioCodecFor({
+				format: this.format,
+			});
 
 			if (audioCodec === "aac" && typeof AudioEncoder !== "undefined") {
 				const { supported } = await AudioEncoder.isConfigSupported({
@@ -142,7 +154,14 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 					numberOfChannels: this.audioBuffer.numberOfChannels,
 					bitrate: 192000,
 				});
-				if (!supported) audioCodec = "opus";
+				if (!supported) {
+					if (!canFallBackToOpus({ format: this.format })) {
+						throw new Error(
+							"This browser cannot encode AAC audio, which MOV needs. Choose MP4 or turn audio off.",
+						);
+					}
+					audioCodec = "opus";
+				}
 			}
 
 			audioSource = new AudioBufferSource({

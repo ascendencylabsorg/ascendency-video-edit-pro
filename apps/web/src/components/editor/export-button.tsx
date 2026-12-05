@@ -429,6 +429,12 @@ function ExportPopover({
 													</Label>
 												</div>
 												<div className="flex items-center space-x-2">
+													<RadioGroupItem value="mov" id="mov" />
+													<Label htmlFor="mov">
+														MOV (H.264) - For Final Cut, Premiere and iPhone
+													</Label>
+												</div>
+												<div className="flex items-center space-x-2">
 													<RadioGroupItem value="webm" id="webm" />
 													<Label htmlFor="webm">
 														WebM (VP9) - Smaller file size
