@@ -28,7 +28,8 @@ mod tests {
                 "colour-grade",
                 "finishing",
                 "hsl",
-                "curves"
+                "curves",
+                "colour-adjust"
             ])
         );
         assert_eq!(
