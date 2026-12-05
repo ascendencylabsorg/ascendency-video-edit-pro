@@ -8,6 +8,7 @@ export { SplitAtCutsCommand } from "./split-at-cuts";
 export { UpdateElementsCommand } from "./update-elements";
 export { NormalizeLoudnessCommand } from "./normalize-loudness";
 export { ApplyDuckingCommand } from "./apply-ducking";
+export { ApplyAudioFadeCommand } from "./apply-audio-fade";
 export { ApplyMotionCommand } from "./apply-motion";
 export { ToggleSourceAudioSeparationCommand } from "./toggle-source-audio-separation";
 export { MoveElementCommand } from "./move-elements";
