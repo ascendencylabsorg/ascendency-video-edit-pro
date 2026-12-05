@@ -23,6 +23,8 @@ import { CanvasRenderer } from "./canvas-renderer";
 type ExportParams = {
 	width: number;
 	height: number;
+	outputWidth?: number;
+	outputHeight?: number;
 	fps: FrameRate;
 	format: ExportFormat;
 	quality: ExportQuality;
@@ -46,6 +48,8 @@ export type SceneExporterEvents = {
 
 export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 	private renderer: CanvasRenderer;
+	private outputWidth: number;
+	private outputHeight: number;
 	private format: ExportFormat;
 	private quality: ExportQuality;
 	private shouldIncludeAudio: boolean;
@@ -56,6 +60,8 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 	constructor({
 		width,
 		height,
+		outputWidth,
+		outputHeight,
 		fps,
 		format,
 		quality,
@@ -68,6 +74,8 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 			height,
 			fps,
 		});
+		this.outputWidth = outputWidth ?? width;
+		this.outputHeight = outputHeight ?? height;
 
 		this.format = format;
 		this.quality = quality;
@@ -99,7 +107,24 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 			target: new BufferTarget(),
 		});
 
-		const videoSource = new CanvasSource(this.renderer.getOutputCanvas(), {
+		const isScaled =
+			this.outputWidth !== this.renderer.width ||
+			this.outputHeight !== this.renderer.height;
+
+		let scaledCtx: CanvasRenderingContext2D | null = null;
+		let sourceCanvas = this.renderer.getOutputCanvas();
+		if (isScaled) {
+			const scaled = document.createElement("canvas");
+			scaled.width = this.outputWidth;
+			scaled.height = this.outputHeight;
+			scaledCtx = scaled.getContext("2d");
+			if (!scaledCtx) throw new Error("Export canvas unavailable");
+			scaledCtx.imageSmoothingEnabled = true;
+			scaledCtx.imageSmoothingQuality = "high";
+			sourceCanvas = scaled;
+		}
+
+		const videoSource = new CanvasSource(sourceCanvas, {
 			codec: this.format === "webm" ? "vp9" : "avc",
 			bitrate: qualityMap[this.quality],
 		});
@@ -144,6 +169,15 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 			const timeTicks = i * ticksPerFrame;
 			const timeSeconds = mediaTimeToSeconds({ time: timeTicks });
 			await this.renderer.render({ node: rootNode, time: timeTicks });
+			if (scaledCtx) {
+				scaledCtx.drawImage(
+					this.renderer.getOutputCanvas(),
+					0,
+					0,
+					this.outputWidth,
+					this.outputHeight,
+				);
+			}
 			await videoSource.add(timeSeconds, 1 / fpsFloat);
 
 			this.emit("progress", i / frameCount);

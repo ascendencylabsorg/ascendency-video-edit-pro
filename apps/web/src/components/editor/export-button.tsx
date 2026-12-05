@@ -23,8 +23,12 @@ import { Check, Copy, Download, RotateCcw } from "lucide-react";
 import {
 	EXPORT_FORMAT_VALUES,
 	EXPORT_QUALITY_VALUES,
+	EXPORT_RESOLUTION_LABELS,
+	EXPORT_RESOLUTION_VALUES,
+	isExportResolution,
 	type ExportFormat,
 	type ExportQuality,
+	type ExportResolution,
 } from "@/export";
 import {
 	Section,
@@ -119,6 +123,9 @@ function ExportPopover({
 	const [quality, setQuality] = useState<ExportQuality>(
 		DEFAULT_EXPORT_OPTIONS.quality,
 	);
+	const [resolution, setResolution] = useState<ExportResolution>(
+		DEFAULT_EXPORT_OPTIONS.resolution,
+	);
 	const [shouldIncludeAudio, setShouldIncludeAudio] = useState<boolean>(
 		DEFAULT_EXPORT_OPTIONS.includeAudio ?? true,
 	);
@@ -136,6 +143,7 @@ function ExportPopover({
 			options: {
 				format,
 				quality,
+				resolution,
 				fps: activeProject.settings.fps,
 				includeAudio: shouldIncludeAudio,
 				reduceHiss: shouldIncludeAudio && shouldReduceHiss,
@@ -416,6 +424,37 @@ function ExportPopover({
 														WebM (VP9) - Smaller file size
 													</Label>
 												</div>
+											</RadioGroup>
+										</SectionContent>
+									</Section>
+
+									<Section collapsible defaultOpen={false}>
+										<SectionHeader>
+											<SectionTitle>Resolution</SectionTitle>
+										</SectionHeader>
+										<SectionContent>
+											<RadioGroup
+												value={resolution}
+												onValueChange={(value) => {
+													if (isExportResolution(value)) {
+														setResolution(value);
+													}
+												}}
+											>
+												{EXPORT_RESOLUTION_VALUES.map((value) => (
+													<div
+														className="flex items-center space-x-2"
+														key={value}
+													>
+														<RadioGroupItem
+															value={value}
+															id={`resolution-${value}`}
+														/>
+														<Label htmlFor={`resolution-${value}`}>
+															{EXPORT_RESOLUTION_LABELS[value]}
+														</Label>
+													</div>
+												))}
 											</RadioGroup>
 										</SectionContent>
 									</Section>

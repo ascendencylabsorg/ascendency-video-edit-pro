@@ -8,6 +8,7 @@ import { createTimelineAudioBuffer } from "@/media/audio";
 import { normalizeLoudness } from "@/media/loudness";
 import { reduceHissInChannels } from "@/export/reduce-hiss";
 import { evenOutChannels } from "@/export/even-out";
+import { exportSizeFor } from "@/export/resolution";
 import { formatTimecode } from "opencut-wasm";
 import { frameRateToFloat } from "@/fps/utils";
 import { downloadBlob } from "@/utils/browser";
@@ -125,7 +126,10 @@ export class RendererManager {
 				return { success: false, error: "Failed to create image" };
 			}
 
-			const timecode = formatTimecode({ time: renderTime, rate: fps })!.replace(/:/g, "-");
+			const timecode = formatTimecode({ time: renderTime, rate: fps })!.replace(
+				/:/g,
+				"-",
+			);
 			const safeName =
 				activeProject.metadata.name.replace(/[<>:"/\\|?*]/g, "-").trim() ||
 				"snapshot";
@@ -150,8 +154,15 @@ export class RendererManager {
 		onProgress?: ({ progress }: { progress: number }) => void;
 		onCancel?: () => boolean;
 	}): Promise<ExportResult> {
-		const { format, quality, fps, includeAudio, reduceHiss, evenOutVolume } =
-			options;
+		const {
+			format,
+			quality,
+			resolution: requestedResolution,
+			fps,
+			includeAudio,
+			reduceHiss,
+			evenOutVolume,
+		} = options;
 
 		try {
 			const tracks = this.editor.scenes.getActiveScene().tracks;
@@ -179,9 +190,18 @@ export class RendererManager {
 					duration,
 				});
 				if (audioBuffer) {
-					const channels = Array.from({ length: audioBuffer.numberOfChannels }, (_, index) => audioBuffer?.getChannelData(index) ?? new Float32Array());
-					if (reduceHiss) reduceHissInChannels({ channels, sampleRate: audioBuffer.sampleRate });
-					if (evenOutVolume) evenOutChannels({ channels, sampleRate: audioBuffer.sampleRate });
+					const channels = Array.from(
+						{ length: audioBuffer.numberOfChannels },
+						(_, index) =>
+							audioBuffer?.getChannelData(index) ?? new Float32Array(),
+					);
+					if (reduceHiss)
+						reduceHissInChannels({
+							channels,
+							sampleRate: audioBuffer.sampleRate,
+						});
+					if (evenOutVolume)
+						evenOutChannels({ channels, sampleRate: audioBuffer.sampleRate });
 					// Deliver at the social-platform level (-14 LUFS, peaks <= -1 dBFS) rather than wherever the source sat.
 					normalizeLoudness({ channels, sampleRate: audioBuffer.sampleRate });
 				}
@@ -195,9 +215,16 @@ export class RendererManager {
 				background: activeProject.settings.background,
 			});
 
+			const outputSize = exportSizeFor({
+				canvasSize,
+				resolution: requestedResolution ?? "project",
+			});
+
 			const exporter = new SceneExporter({
 				width: canvasSize.width,
 				height: canvasSize.height,
+				outputWidth: outputSize.width,
+				outputHeight: outputSize.height,
 				fps: exportFps,
 				format,
 				quality,
