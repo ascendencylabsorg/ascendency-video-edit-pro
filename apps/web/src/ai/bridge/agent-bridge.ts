@@ -7,6 +7,7 @@ import { resolveTextStyle } from "@/editing/text-presets";
 import { loadFonts } from "@/fonts/google-fonts";
 import { buildProjectContext } from "../context";
 import { bookmarksForAgent } from "./bookmarks";
+import { playheadForAgent } from "./playhead";
 import {
 	connectionFailureMessage,
 	localNetworkPermission,
@@ -208,6 +209,11 @@ export class AgentBridge {
 		if (tool === "list_bookmarks")
 			return bookmarksForAgent({
 				bookmarks: this.editor.scenes.getActiveScene().bookmarks,
+			});
+		if (tool === "get_playhead")
+			return playheadForAgent({
+				currentTicks: this.editor.playback.getCurrentTime(),
+				totalTicks: this.editor.timeline.getTotalDuration(),
 			});
 		// Face avoidance measures the rendered phrase. Load validated caption fonts before
 		// the synchronous gateway stages it, so measurements cannot use a temporary face.

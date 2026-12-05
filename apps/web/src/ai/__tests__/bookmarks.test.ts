@@ -36,8 +36,8 @@ describe("bookmarks for the agent", () => {
 		]);
 	});
 
-	test("is published as the last agent tool with a read-only description", () => {
-		expect(AGENT_TOOLS.at(-1)).toBe("list_bookmarks");
+	test("is published as an agent tool with a read-only description", () => {
+		expect(AGENT_TOOLS).toContain("list_bookmarks");
 		expect(TOOL_DESCRIPTIONS.list_bookmarks).toContain("Read-only");
 	});
 });
