@@ -183,4 +183,20 @@ describe("buildTimelineFile", () => {
 		expect(file.mimeType).toBe("text/plain");
 		expect(file.text.startsWith("TITLE:")).toBe(true);
 	});
+
+	test("writes a Premiere / Resolve XML document with a .xml name", () => {
+		const file = buildTimelineFile({
+			kind: "xmeml",
+			project: project(),
+			scene: scene({}),
+			mediaAssets: MEDIA,
+		});
+
+		expect(file.filename).toBe("Launch.xml");
+		expect(file.mimeType).toBe("application/xml");
+		expect(file.text.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(
+			true,
+		);
+		expect(file.text).toContain('<xmeml version="4">');
+	});
 });
