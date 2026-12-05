@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { invertSelection } from "../selection";
+import { invertSelection, markedWordsText } from "../selection";
 
 describe("invertSelection", () => {
 	test("returns the indices that are not deleted", () => {
@@ -42,5 +42,25 @@ describe("invertSelection", () => {
 
 		expect(deleted).toEqual(new Set([1, 3]));
 		expect(result).not.toBe(deleted);
+	});
+});
+
+describe("markedWordsText", () => {
+	const words = ["So,", "um", " I", "uh", "think"].map((text) => ({ text }));
+
+	test("joins the marked words in ascending index order", () => {
+		expect(markedWordsText({ words, deleted: new Set([3, 1]) })).toBe("um uh");
+	});
+
+	test("returns an empty string when nothing is marked", () => {
+		expect(markedWordsText({ words, deleted: new Set() })).toBe("");
+	});
+
+	test("ignores marked indices outside the word list", () => {
+		expect(markedWordsText({ words, deleted: new Set([9]) })).toBe("");
+	});
+
+	test("trims each marked word", () => {
+		expect(markedWordsText({ words, deleted: new Set([2]) })).toBe("I");
 	});
 });

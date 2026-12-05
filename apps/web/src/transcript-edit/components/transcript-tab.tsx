@@ -26,7 +26,7 @@ import { planTranscriptCut } from "../word-cuts";
 import { findFillerIndices } from "../fillers";
 import { findPhraseMatches, flattenMatches } from "../search";
 import { transcriptStats, transcriptStatsLabel } from "../stats";
-import { invertSelection } from "../selection";
+import { invertSelection, markedWordsText } from "../selection";
 import { wordTimelineTicks } from "../seek";
 import { transcriptCaptionCues } from "../captions";
 import {
@@ -436,6 +436,25 @@ function TranscriptTabBody({
 									}}
 								>
 									Clear
+								</Button>
+								<Button
+									variant="ghost"
+									size="sm"
+									disabled={deleted.size === 0}
+									onClick={async () => {
+										try {
+											await navigator.clipboard.writeText(
+												markedWordsText({ words: words ?? [], deleted }),
+											);
+											toast.success(
+												`Copied ${deleted.size} word${deleted.size === 1 ? "" : "s"}`,
+											);
+										} catch {
+											toast.error("Could not copy the words.");
+										}
+									}}
+								>
+									Copy marked words
 								</Button>
 							</div>
 							<p className="text-muted-foreground text-xs">
