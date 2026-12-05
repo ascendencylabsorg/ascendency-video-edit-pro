@@ -1,19 +1,22 @@
 import type { TProject } from "@/project/types";
 import type { TScene } from "@/timeline/types";
+import { exportSceneToEdl } from "./edl/export";
 import { exportSceneToFcpxml } from "./fcpxml/export";
 import type { FcpxmlMediaAsset } from "./fcpxml/export";
 import { exportSceneToOtio } from "./otio/export";
 
-export type TimelineFileKind = "otio" | "fcpxml";
+export type TimelineFileKind = "otio" | "fcpxml" | "edl";
 
 export const TIMELINE_FILE_LABELS: Record<TimelineFileKind, string> = {
 	otio: "OpenTimelineIO",
 	fcpxml: "Final Cut Pro XML",
+	edl: "EDL",
 };
 
 export const TIMELINE_FILE_MIME: Record<TimelineFileKind, string> = {
 	otio: "application/json",
 	fcpxml: "application/xml",
+	edl: "text/plain",
 };
 
 export interface TimelineFileAsset {
@@ -92,6 +95,11 @@ export function buildTimelineFile({
 			mimeType,
 			warnings: [],
 		};
+	}
+
+	if (kind === "edl") {
+		const { text, warnings } = exportSceneToEdl({ project, scene });
+		return { filename, text, mimeType, warnings };
 	}
 
 	const { xml, warnings } = exportSceneToFcpxml({
