@@ -20,12 +20,116 @@ import { frameRateToFloat } from "@/fps/utils";
 import type { RootNode } from "./nodes/root-node";
 import type { ExportFormat, ExportQuality, ExportRange } from "@/export";
 import { frameTimes } from "@/export/range";
+import { splitViewRects } from "@/export/split-view";
 import {
 	canFallBackToOpus,
 	preferredAudioCodecFor,
 	videoCodecFor,
 } from "@/export/container";
 import { CanvasRenderer } from "./canvas-renderer";
+
+/** Paint a "Before"/"After" tag over its half of a split-view frame. */
+function drawSplitViewLabel({
+	context,
+	text,
+	align,
+	outputWidth,
+	outputHeight,
+}: {
+	context: CanvasRenderingContext2D;
+	text: string;
+	align: "left" | "right";
+	outputWidth: number;
+	outputHeight: number;
+}) {
+	const fontSize = Math.round(outputHeight * 0.03);
+	const paddingX = Math.round(fontSize * 0.5);
+	const paddingY = Math.round(fontSize * 0.35);
+	const margin = Math.round(fontSize * 0.75);
+
+	context.font = `${fontSize}px sans-serif`;
+	context.textBaseline = "top";
+	context.textAlign = "left";
+
+	const boxWidth = context.measureText(text).width + paddingX * 2;
+	const boxHeight = fontSize + paddingY * 2;
+	const x = align === "left" ? margin : outputWidth - margin - boxWidth;
+	const y = margin;
+
+	context.fillStyle = "rgba(0, 0, 0, 0.5)";
+	context.beginPath();
+	context.roundRect(x, y, boxWidth, boxHeight, fontSize * 0.4);
+	context.fill();
+
+	context.fillStyle = "#ffffff";
+	context.fillText(text, x + paddingX, y + paddingY);
+}
+
+/** Compose one split-view frame: input on the left, result on the right. */
+function drawSplitViewFrame({
+	context,
+	input,
+	result,
+	outputWidth,
+	outputHeight,
+}: {
+	context: CanvasRenderingContext2D;
+	input: HTMLCanvasElement;
+	result: HTMLCanvasElement;
+	outputWidth: number;
+	outputHeight: number;
+}) {
+	const output = splitViewRects({ width: outputWidth, height: outputHeight });
+	const inputRects = splitViewRects({
+		width: input.width,
+		height: input.height,
+	});
+	const resultRects = splitViewRects({
+		width: result.width,
+		height: result.height,
+	});
+
+	context.drawImage(
+		input,
+		inputRects.left.x,
+		0,
+		inputRects.left.width,
+		inputRects.height,
+		output.left.x,
+		0,
+		output.left.width,
+		output.height,
+	);
+	context.drawImage(
+		result,
+		resultRects.right.x,
+		0,
+		resultRects.right.width,
+		resultRects.height,
+		output.right.x,
+		0,
+		output.right.width,
+		output.height,
+	);
+
+	context.fillStyle = "#ffffff";
+	context.fillRect(output.divider.x, 0, output.divider.width, output.height);
+
+	drawSplitViewLabel({
+		context,
+		text: "Before",
+		align: "left",
+		outputWidth,
+		outputHeight,
+	});
+	drawSplitViewLabel({
+		context,
+		text: "After",
+		align: "right",
+		outputWidth,
+		outputHeight,
+	});
+}
 
 type ExportParams = {
 	width: number;
@@ -100,8 +204,10 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 
 	async export({
 		rootNode,
+		compareNode,
 	}: {
 		rootNode: RootNode;
+		compareNode?: RootNode;
 	}): Promise<ArrayBuffer | null> {
 		const fps = this.renderer.fps;
 		const fpsFloat = frameRateToFloat(fps);
@@ -127,8 +233,36 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 			this.outputHeight !== this.renderer.height;
 
 		let scaledCtx: CanvasRenderingContext2D | null = null;
+		let composeCtx: CanvasRenderingContext2D | null = null;
+		let inputFrame: HTMLCanvasElement | null = null;
+		let resultFrame: HTMLCanvasElement | null = null;
 		let sourceCanvas = this.renderer.getOutputCanvas();
-		if (isScaled) {
+		const compareRenderer = compareNode
+			? new CanvasRenderer({
+					width: this.renderer.width,
+					height: this.renderer.height,
+					fps: this.renderer.fps,
+				})
+			: null;
+		if (compareRenderer) {
+			const compose = document.createElement("canvas");
+			compose.width = this.outputWidth;
+			compose.height = this.outputHeight;
+			composeCtx = compose.getContext("2d");
+			if (!composeCtx) throw new Error("Export canvas unavailable");
+			composeCtx.imageSmoothingEnabled = true;
+			composeCtx.imageSmoothingQuality = "high";
+			sourceCanvas = compose;
+
+			// The compositor paints into one shared canvas, so each scene's frame
+			// is copied out before the next scene is rendered.
+			inputFrame = document.createElement("canvas");
+			inputFrame.width = this.renderer.width;
+			inputFrame.height = this.renderer.height;
+			resultFrame = document.createElement("canvas");
+			resultFrame.width = this.renderer.width;
+			resultFrame.height = this.renderer.height;
+		} else if (isScaled) {
 			const scaled = document.createElement("canvas");
 			scaled.width = this.outputWidth;
 			scaled.height = this.outputHeight;
@@ -199,15 +333,41 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 				? rangeFrameTimes[i]
 				: mediaTime({ ticks: i * ticksPerFrame });
 			const timeSeconds = mediaTimeToSeconds({ time: timeTicks });
-			await this.renderer.render({ node: rootNode, time: timeTicks });
-			if (scaledCtx) {
-				scaledCtx.drawImage(
-					this.renderer.getOutputCanvas(),
-					0,
-					0,
-					this.outputWidth,
-					this.outputHeight,
-				);
+			if (
+				compareRenderer &&
+				compareNode &&
+				composeCtx &&
+				inputFrame &&
+				resultFrame
+			) {
+				await this.renderer.renderToCanvas({
+					node: rootNode,
+					time: timeTicks,
+					targetCanvas: resultFrame,
+				});
+				await compareRenderer.renderToCanvas({
+					node: compareNode,
+					time: timeTicks,
+					targetCanvas: inputFrame,
+				});
+				drawSplitViewFrame({
+					context: composeCtx,
+					input: inputFrame,
+					result: resultFrame,
+					outputWidth: this.outputWidth,
+					outputHeight: this.outputHeight,
+				});
+			} else {
+				await this.renderer.render({ node: rootNode, time: timeTicks });
+				if (scaledCtx) {
+					scaledCtx.drawImage(
+						this.renderer.getOutputCanvas(),
+						0,
+						0,
+						this.outputWidth,
+						this.outputHeight,
+					);
+				}
 			}
 			await videoSource.add(timeSeconds, 1 / fpsFloat);
 
