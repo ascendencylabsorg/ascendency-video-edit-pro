@@ -37,8 +37,9 @@ export function planSampleTimes({
 		step = duration / count;
 	}
 
-	return Array.from({ length: count }, (_unused, index) =>
-		Math.round(index * step * MICROS) / MICROS,
+	return Array.from(
+		{ length: count },
+		(_unused, index) => Math.round(index * step * MICROS) / MICROS,
 	);
 }
 
