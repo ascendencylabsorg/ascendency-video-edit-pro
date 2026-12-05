@@ -118,6 +118,10 @@ export const ACTIONS = {
 		description: "Duplicate selected element",
 		category: "selection",
 	},
+	"freeze-frame": {
+		description: "Freeze frame",
+		category: "selection",
+	},
 	"toggle-elements-muted-selected": {
 		description: "Mute/unmute selected elements",
 		category: "selection",

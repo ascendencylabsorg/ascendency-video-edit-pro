@@ -36,6 +36,7 @@ export function PreviewToolbar({
 			<TimecodeDisplay />
 			<PlayPauseButton />
 			<div className="justify-self-end flex items-center gap-2.5">
+				<CompareToggle />
 				<ZoomSelect />
 				<Separator orientation="vertical" className="h-4" />
 				{/* v0.4.0 */}
@@ -94,6 +95,28 @@ function TimecodeDisplay() {
 					rate: fps,
 				})}
 			</span>
+		</div>
+	);
+}
+
+function CompareToggle() {
+	const showOriginal = usePreviewStore((state) => state.showOriginal);
+	const setShowOriginal = usePreviewStore((state) => state.setShowOriginal);
+
+	return (
+		<div className="flex items-center gap-1.5">
+			<Button
+				variant={showOriginal ? "secondary" : "ghost"}
+				size="sm"
+				aria-pressed={showOriginal}
+				title="Show the original without effects"
+				onClick={() => setShowOriginal({ value: !showOriginal })}
+			>
+				Compare
+			</Button>
+			{showOriginal && (
+				<span className="text-muted-foreground text-xs">Original</span>
+			)}
 		</div>
 	);
 }

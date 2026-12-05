@@ -10,6 +10,7 @@ import {
 } from "./layout";
 import { wrapTextLines, sliceLineRuns, type TextRun, type TextLine } from "./runs";
 import type { TextAppearance } from "./appearance";
+import { curvedGlyphPlacements } from "./curve";
 import { FONT_SIZE_SCALE_REFERENCE } from "./typography";
 
 export type TextAlign = "left" | "center" | "right";
@@ -261,7 +262,7 @@ export function drawMeasuredTextLayout({
 		ctx.shadowOffsetY = 0;
 		for (let pass = 0; pass < GLOW_PASSES; pass++) {
 			for (let index = 0; index < layout.lines.length; index++) {
-				paintTextLine({ ctx, layout, index, mode: "fill", textColor });
+				paintTextLine({ ctx, layout, index, mode: "fill", textColor, curve: appearance.curve });
 			}
 		}
 		ctx.restore();
@@ -274,18 +275,19 @@ export function drawMeasuredTextLayout({
 	}
 	if (appearance?.stroke.enabled && appearance.stroke.width > 0) {
 		strokeMeasuredTextLayout({ ctx, layout, strokeColor: appearance.stroke.color,
-			strokeWidth: appearance.stroke.width * layout.scaledFontSize, textBaseline });
+			strokeWidth: appearance.stroke.width * layout.scaledFontSize, textBaseline,
+			curve: appearance.curve });
 		// The outline already casts the shadow; don't darken it again per colour run.
 		ctx.shadowColor = "transparent";
 	} else if (appearance?.shadow.enabled && layout.lineRuns) {
 		for (let index = 0; index < layout.lines.length; index++) {
-			paintTextLine({ ctx, layout, index, mode: "fill", textColor });
+			paintTextLine({ ctx, layout, index, mode: "fill", textColor, curve: appearance.curve });
 		}
 		ctx.shadowColor = "transparent";
 	}
 	for (let index = 0; index < layout.lines.length; index++) {
 		const lineY = index * layout.lineHeightPx - layout.block.visualCenterOffset;
-		paintTextLine({ ctx, layout, index, mode: "fill", textColor });
+		paintTextLine({ ctx, layout, index, mode: "fill", textColor, curve: appearance?.curve });
 		drawTextDecoration({
 			ctx,
 			textDecoration: layout.textDecoration,
@@ -305,12 +307,14 @@ export function strokeMeasuredTextLayout({
 	strokeColor,
 	strokeWidth,
 	textBaseline = "middle",
+	curve,
 }: {
 	ctx: TextCanvasContext;
 	layout: MeasuredTextLayout;
 	strokeColor: string;
 	strokeWidth: number;
 	textBaseline?: CanvasTextBaseline;
+	curve?: number;
 }): void {
 	ctx.font = layout.fontString;
 	ctx.textAlign = layout.textAlign;
@@ -322,7 +326,7 @@ export function strokeMeasuredTextLayout({
 	setCanvasLetterSpacing({ ctx, letterSpacingPx: layout.letterSpacing });
 
 	for (let index = 0; index < layout.lines.length; index++) {
-		paintTextLine({ ctx, layout, index, mode: "stroke" });
+		paintTextLine({ ctx, layout, index, mode: "stroke", curve });
 	}
 }
 
@@ -332,13 +336,17 @@ function lineLeft({ layout, index }: { layout: MeasuredTextLayout; index: number
 }
 
 /** Scale about each word's center, preserving the phrase's measured advances. */
-function paintTextLine({ ctx, layout, index, mode, textColor }: {
+function paintTextLine({ ctx, layout, index, mode, textColor, curve }: {
 	ctx: TextCanvasContext; layout: MeasuredTextLayout; index: number;
-	mode: "fill" | "stroke"; textColor?: string;
+	mode: "fill" | "stroke"; textColor?: string; curve?: number;
 }): void {
 	const y = index * layout.lineHeightPx - layout.block.visualCenterOffset;
 	const runs = layout.lineRuns?.[index];
 	if (!runs?.length) {
+		if (curve && layout.lines.length === 1 && layout.lines[index]) {
+			paintCurvedLine({ ctx, layout, index, mode, textColor, curve, lineY: y });
+			return;
+		}
 		if (mode === "fill") ctx.fillText(layout.lines[index], 0, y);
 		else ctx.strokeText(layout.lines[index], 0, y);
 		return;
@@ -360,6 +368,30 @@ function paintTextLine({ ctx, layout, index, mode, textColor }: {
 			ctx.fillStyle = run.color ?? textColor ?? ctx.fillStyle;
 			ctx.fillText(run.text, x, y);
 		} else ctx.strokeText(run.text, x, y);
+		ctx.restore();
+	}
+	ctx.restore();
+}
+
+/** Draw one line glyph by glyph along a curve, keeping the fill/stroke/shadow state. */
+function paintCurvedLine({ ctx, layout, index, mode, textColor, curve, lineY }: {
+	ctx: TextCanvasContext; layout: MeasuredTextLayout; index: number;
+	mode: "fill" | "stroke"; textColor?: string; curve: number; lineY: number;
+}): void {
+	const glyphs = Array.from(layout.lines[index]);
+	const widths = glyphs.map((glyph) => ctx.measureText(glyph).width);
+	const placements = curvedGlyphPlacements({ widths, curve });
+	const centerX = lineLeft({ layout, index }) + layout.lineMetrics[index].width / 2;
+	ctx.save();
+	ctx.textAlign = "center";
+	if (mode === "fill" && textColor) ctx.fillStyle = textColor;
+	for (let glyph = 0; glyph < glyphs.length; glyph++) {
+		const placement = placements[glyph];
+		ctx.save();
+		ctx.translate(centerX + placement.x, lineY + placement.y);
+		ctx.rotate(placement.angle);
+		if (mode === "fill") ctx.fillText(glyphs[glyph], 0, 0);
+		else ctx.strokeText(glyphs[glyph], 0, 0);
 		ctx.restore();
 	}
 	ctx.restore();
