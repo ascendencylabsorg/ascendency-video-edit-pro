@@ -19,6 +19,7 @@ export interface ExportOptions {
 	fps?: FrameRate;
 	includeAudio?: boolean;
 	reduceHiss?: boolean;
+	evenOutVolume?: boolean;
 }
 
 export interface ExportResult {

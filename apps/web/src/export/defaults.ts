@@ -5,4 +5,5 @@ export const DEFAULT_EXPORT_OPTIONS = {
 	quality: "high",
 	includeAudio: true,
 	reduceHiss: false,
+	evenOutVolume: false,
 } satisfies ExportOptions;
