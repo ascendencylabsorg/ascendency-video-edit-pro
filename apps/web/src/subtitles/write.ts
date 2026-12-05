@@ -29,7 +29,11 @@ function captionCountOf({ track }: { track: TextTrack }): number {
  * The caption track: the first text track mostly made of "Caption n" elements,
  * otherwise the text track with the most elements.
  */
-function selectCaptionTrack({ tracks }: { tracks: SceneTracks }): TextTrack | null {
+function selectCaptionTrack({
+	tracks,
+}: {
+	tracks: SceneTracks;
+}): TextTrack | null {
 	const textTracks = tracks.overlay.filter(
 		(track): track is TextTrack => track.type === "text",
 	);
@@ -98,12 +102,16 @@ function splitMilliseconds({ milliseconds }: { milliseconds: number }): {
 }
 
 export function formatSrtTime({ seconds }: { seconds: number }): string {
-	const parts = splitMilliseconds({ milliseconds: toMilliseconds({ seconds }) });
+	const parts = splitMilliseconds({
+		milliseconds: toMilliseconds({ seconds }),
+	});
 	return `${parts.hours}:${parts.minutes}:${parts.seconds},${parts.remainder}`;
 }
 
 export function formatVttTime({ seconds }: { seconds: number }): string {
-	const parts = splitMilliseconds({ milliseconds: toMilliseconds({ seconds }) });
+	const parts = splitMilliseconds({
+		milliseconds: toMilliseconds({ seconds }),
+	});
 	return `${parts.hours}:${parts.minutes}:${parts.seconds}.${parts.remainder}`;
 }
 
@@ -114,7 +122,10 @@ function cueEnd({ line }: { line: CaptionLine }): number {
 }
 
 function escapeVttText({ text }: { text: string }): string {
-	return text.replace(/[&<>]/g, (character) => VTT_ESCAPES[character] ?? character);
+	return text.replace(
+		/[&<>]/g,
+		(character) => VTT_ESCAPES[character] ?? character,
+	);
 }
 
 export function writeSrt({ lines }: { lines: CaptionLine[] }): string {

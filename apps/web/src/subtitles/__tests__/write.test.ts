@@ -90,9 +90,9 @@ describe("writeSrt", () => {
 	});
 
 	test("a zero-length cue becomes one millisecond long", () => {
-		expect(
-			writeSrt({ lines: [{ start: 1, end: 1, text: "Blink" }] }),
-		).toBe("1\n00:00:01,000 --> 00:00:01,001\nBlink\n");
+		expect(writeSrt({ lines: [{ start: 1, end: 1, text: "Blink" }] })).toBe(
+			"1\n00:00:01,000 --> 00:00:01,001\nBlink\n",
+		);
 	});
 
 	test("output parses back to the same texts and times", () => {
@@ -217,7 +217,9 @@ describe("captionLinesFromTracks", () => {
 		const tracks = tracksWith({
 			overlay: [
 				captionTrack({
-					elements: [title({ id: "t1", start: 0, duration: 1, content: "One" })],
+					elements: [
+						title({ id: "t1", start: 0, duration: 1, content: "One" }),
+					],
 				}),
 				{
 					...captionTrack({
@@ -231,10 +233,9 @@ describe("captionLinesFromTracks", () => {
 			],
 		});
 
-		expect(captionLinesFromTracks({ tracks }).map((line) => line.text)).toEqual([
-			"Two",
-			"Three",
-		]);
+		expect(captionLinesFromTracks({ tracks }).map((line) => line.text)).toEqual(
+			["Two", "Three"],
+		);
 	});
 
 	test("no text track is no captions", () => {
