@@ -23,6 +23,7 @@ import {
 	MagicWand05Icon,
 	DashboardSpeed02Icon,
 	Motion02Icon,
+	Film02Icon,
 } from "@hugeicons/core-free-icons";
 import { ElementParamsTab } from "./components/element-params-tab";
 import { ClipEffectsTab, StandaloneEffectTab } from "@/effects/components/effects-tab";
@@ -31,6 +32,7 @@ import { SpeedTab } from "@/speed/components/speed-tab";
 import { TransitionTab } from "@/transitions/components/transition-tab";
 import { AnimationsTab } from "@/motion/components/animations-tab";
 import { SilenceTools } from "@/audio-analysis/components/silence-tools";
+import { ScenesTab } from "@/media-index/components/scenes-tab";
 import { DuckingTools } from "@/audio-analysis/components/ducking-tools";
 import { GraphicTab } from "@/graphics/components/graphic-tab";
 import { OcShapesIcon } from "@/components/icons";
@@ -226,6 +228,21 @@ function buildClipEffectsTab({
 	};
 }
 
+function buildScenesTab({
+	element,
+}: {
+	element: VideoElement;
+}): PropertiesTabDef {
+	return {
+		id: "scenes",
+		label: "Scenes",
+		icon: <HugeiconsIcon icon={Film02Icon} size={16} />,
+		content: ({ trackId }) => (
+			<ScenesTab element={element} trackId={trackId} />
+		),
+	};
+}
+
 function buildTextTab({ element }: { element: TextElement }): PropertiesTabDef {
 	return {
 		id: "text",
@@ -304,6 +321,7 @@ function getVideoConfig({
 			buildBlendingTab({ element }),
 			buildMasksTab({ element }),
 			buildClipEffectsTab({ element }),
+			buildScenesTab({ element }),
 			...(element.transitionOut ? [buildTransitionTab({ element })] : []),
 		],
 	};
