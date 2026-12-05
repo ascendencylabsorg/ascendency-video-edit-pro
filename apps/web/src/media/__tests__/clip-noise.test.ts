@@ -30,6 +30,7 @@ const seededRandom = ({ seed }: { seed: number }): (() => number) => {
 /** Fake only the one method denoisedCopy needs; nothing touches a real AudioContext. */
 const createFakeContext = (): BaseAudioContext => {
 	const context = {
+		// eslint-disable-next-line opencut/prefer-object-params -- mirrors the Web Audio createBuffer(channels, length, rate) signature.
 		createBuffer: (
 			numberOfChannels: number,
 			length: number,
@@ -47,6 +48,7 @@ const createFakeContext = (): BaseAudioContext => {
 			};
 		},
 	};
+	// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- test fake implements only createBuffer, the one method denoisedCopy calls.
 	return context as unknown as BaseAudioContext;
 };
 
@@ -133,8 +135,10 @@ describe("denoisedCopy", () => {
 			Float32Array.from(buffer.getChannelData(channel)),
 		);
 
+		// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the fake context returns FakeBuffer objects.
 		const copy = denoisedCopy({
 			context: createFakeContext(),
+			// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- FakeBuffer has the fields denoisedCopy reads.
 			buffer: buffer as unknown as AudioBuffer,
 		}) as unknown as FakeBuffer;
 
