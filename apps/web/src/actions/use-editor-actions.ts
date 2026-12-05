@@ -17,6 +17,8 @@ import {
 } from "@/wasm";
 import { useKeyframeSelection } from "@/timeline/hooks/element/use-keyframe-selection";
 import { getElementsAtTime, hasMediaId } from "@/timeline";
+import { clipEdges, clipEdgeJumpTarget } from "@/timeline/clip-edges";
+import { bookmarkJumpTarget } from "@/timeline/bookmarks/jump";
 import { cancelInteraction } from "@/editor/cancel-interaction";
 import { invokeAction } from "@/actions";
 import { canToggleSourceAudio } from "@/timeline/audio-separation";
@@ -234,6 +236,34 @@ export function useEditorActions() {
 	);
 
 	useActionHandler(
+		"goto-next-clip-edge",
+		() => {
+			const target = clipEdgeJumpTarget({
+				edges: clipEdges({ tracks: editor.scenes.getActiveScene().tracks }),
+				time: editor.playback.getCurrentTime(),
+				direction: "next",
+			});
+			if (target === undefined) return;
+			editor.playback.seek({ time: mediaTime({ ticks: target }) });
+		},
+		undefined,
+	);
+
+	useActionHandler(
+		"goto-previous-clip-edge",
+		() => {
+			const target = clipEdgeJumpTarget({
+				edges: clipEdges({ tracks: editor.scenes.getActiveScene().tracks }),
+				time: editor.playback.getCurrentTime(),
+				direction: "previous",
+			});
+			if (target === undefined) return;
+			editor.playback.seek({ time: mediaTime({ ticks: target }) });
+		},
+		undefined,
+	);
+
+	useActionHandler(
 		"split",
 		() => {
 			const currentTime = editor.playback.getCurrentTime();
@@ -316,6 +346,44 @@ export function useEditorActions() {
 	useActionHandler(
 		"delete-selected",
 		() => {
+			switch (editor.selection.getActiveSelectionKind()) {
+				case "mask-points":
+					if (!selectedMaskPointSelection) {
+						return;
+					}
+					editor.timeline.deleteFreeformPathMaskPoints({
+						trackId: selectedMaskPointSelection.trackId,
+						elementId: selectedMaskPointSelection.elementId,
+						maskId: selectedMaskPointSelection.maskId,
+						pointIds: selectedMaskPointSelection.pointIds,
+					});
+					return;
+				case "keyframes":
+					if (selectedKeyframes.length === 0) {
+						return;
+					}
+					editor.timeline.removeKeyframes({ keyframes: selectedKeyframes });
+					clearKeyframeSelection();
+					return;
+				case "elements":
+					if (selectedElements.length === 0) {
+						return;
+					}
+					editor.timeline.deleteElements({
+						elements: selectedElements,
+					});
+					return;
+				default:
+					return;
+			}
+		},
+		undefined,
+	);
+
+	useActionHandler(
+		"cut-selected",
+		() => {
+			editor.clipboard.copy();
 			switch (editor.selection.getActiveSelectionKind()) {
 				case "mask-points":
 					if (!selectedMaskPointSelection) {
@@ -570,6 +638,38 @@ export function useEditorActions() {
 		"toggle-bookmark",
 		() => {
 			editor.scenes.toggleBookmark({ time: editor.playback.getCurrentTime() });
+		},
+		undefined,
+	);
+
+	useActionHandler(
+		"goto-next-bookmark",
+		() => {
+			const target = bookmarkJumpTarget({
+				times: editor.scenes
+					.getActiveScene()
+					.bookmarks.map((bookmark) => bookmark.time),
+				currentTicks: editor.playback.getCurrentTime(),
+				direction: "next",
+			});
+			if (target === null) return;
+			editor.playback.seek({ time: mediaTime({ ticks: target }) });
+		},
+		undefined,
+	);
+
+	useActionHandler(
+		"goto-previous-bookmark",
+		() => {
+			const target = bookmarkJumpTarget({
+				times: editor.scenes
+					.getActiveScene()
+					.bookmarks.map((bookmark) => bookmark.time),
+				currentTicks: editor.playback.getCurrentTime(),
+				direction: "previous",
+			});
+			if (target === null) return;
+			editor.playback.seek({ time: mediaTime({ ticks: target }) });
 		},
 		undefined,
 	);

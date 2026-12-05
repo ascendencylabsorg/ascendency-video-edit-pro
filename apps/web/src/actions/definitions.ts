@@ -66,6 +66,14 @@ export const ACTIONS = {
 		description: "Go to timeline end",
 		category: "navigation",
 	},
+	"goto-next-clip-edge": {
+		description: "Go to next clip edge",
+		category: "navigation",
+	},
+	"goto-previous-clip-edge": {
+		description: "Go to previous clip edge",
+		category: "navigation",
+	},
 	split: {
 		description: "Split elements at playhead",
 		category: "editing",
@@ -84,6 +92,10 @@ export const ACTIONS = {
 	},
 	"copy-selected": {
 		description: "Copy selected elements",
+		category: "editing",
+	},
+	"cut-selected": {
+		description: "Cut selected",
 		category: "editing",
 	},
 	"paste-copied": {
@@ -146,6 +158,14 @@ export const ACTIONS = {
 		description: "Toggle bookmark at playhead",
 		category: "timeline",
 	},
+	"goto-next-bookmark": {
+		description: "Go to next bookmark",
+		category: "timeline",
+	},
+	"goto-previous-bookmark": {
+		description: "Go to previous bookmark",
+		category: "timeline",
+	},
 	undo: {
 		description: "Undo",
 		category: "history",
@@ -178,11 +198,14 @@ const ACTION_DEFAULT_SHORTCUTS = [
 	["jump-backward", ["shift+left"]],
 	["goto-start", ["home", "enter"]],
 	["goto-end", ["end"]],
+	["goto-next-clip-edge", ["down"]],
+	["goto-previous-clip-edge", ["up"]],
 	["split", ["s", "ctrl+b"]],
 	["split-left", ["q"]],
 	["split-right", ["w"]],
 	["delete-selected", ["backspace", "delete"]],
 	["copy-selected", ["ctrl+c"]],
+	["cut-selected", ["ctrl+x"]],
 	["paste-copied", ["ctrl+v"]],
 	["toggle-snapping", ["n"]],
 	["select-all", ["ctrl+a"]],
@@ -194,6 +217,10 @@ const ACTION_DEFAULT_SHORTCUTS = [
 	["undo", ["ctrl+z"]],
 	["redo", ["ctrl+shift+z", "ctrl+y"]],
 	["toggle-bookmark", ["m"]],
+	["goto-next-bookmark", ["shift+down"]],
+	["goto-previous-bookmark", ["shift+up"]],
+	["toggle-ripple-editing", ["shift+r"]],
+	["stop-playback", ["shift+space"]],
 	["toggle-elements-muted-selected", ["shift+m"]],
 	["toggle-elements-visibility-selected", ["shift+h"]],
 	["freeze-frame", ["ctrl+shift+f"]],
