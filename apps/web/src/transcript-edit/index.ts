@@ -7,4 +7,5 @@ export {
 export * from "./fillers";
 export * from "./search";
 export * from "./text-export";
+export * from "./seek";
 export * from "./words";
