@@ -7,6 +7,7 @@ import {
 } from "@/components/editor/panels/assets/assets-panel-store";
 import { TabBar } from "./tabbar";
 import { Captions } from "@/subtitles/components/assets-view";
+import { SoundsView } from "@/sounds/components/sounds-view";
 import { MediaView } from "./views/assets";
 import { SettingsView } from "./views/settings";
 import { StickersView } from "@/stickers/components/assets-view";
@@ -28,6 +29,7 @@ export function AssetsPanel() {
 		effects: <EffectsView />,
 		transitions: <TransitionsView />,
 		captions: <Captions />,
+		sounds: <SoundsView />,
 		voice: <ReadAloudView />,
 		adjustment: <AdjustmentView />,
 		settings: <SettingsView />,

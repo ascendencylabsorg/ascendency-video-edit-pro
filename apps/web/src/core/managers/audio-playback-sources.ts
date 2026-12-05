@@ -1,12 +1,17 @@
 import type { AudioClipSource } from "@/media/audio";
 import { denoisedCopy, shouldReduceClipNoise } from "@/media/clip-noise";
+import {
+	shouldChangeVoice,
+	voiceChangedCopy,
+	voiceOf,
+} from "@/media/voice";
 import { renderRetimedBuffer } from "@/retime";
 import { buildAudioGainAutomation, hasAnimatedVolume } from "@/timeline/audio-state";
 import { ALL_FORMATS, AudioBufferSink, BlobSource, Input } from "mediabunny";
 
 /**
- * Key for the prepared-clip buffer cache. Includes `reduceNoise` so toggling the
- * switch never reuses a buffer denoised under the old setting.
+ * Key for the prepared-clip buffer cache. Includes `reduceNoise` and `voice` so
+ * toggling either setting never reuses a buffer prepared under the old one.
  */
 export function preparedClipCacheKey({
 	clip,
@@ -22,6 +27,7 @@ export function preparedClipCacheKey({
 		trimEnd: clip.trimEnd,
 		retime: clip.retime ?? null,
 		reduceNoise: shouldReduceClipNoise({ params: clip.timelineElement.params }),
+		voice: voiceOf({ params: clip.timelineElement.params }),
 	});
 }
 
@@ -81,9 +87,19 @@ export class AudioPlaybackSources {
 				? denoisedCopy({ context: audioContext, buffer: decodedBuffer })
 				: decodedBuffer;
 
+			const voicedBuffer = shouldChangeVoice({
+				params: clip.timelineElement.params,
+			})
+				? await voiceChangedCopy({
+						context: audioContext,
+						buffer: sourceBuffer,
+						voice: voiceOf({ params: clip.timelineElement.params }),
+					})
+				: sourceBuffer;
+
 			return await renderRetimedBuffer({
 				audioContext,
-				sourceBuffer,
+				sourceBuffer: voicedBuffer,
 				trimStart: clip.trimStart,
 				clipDuration: clip.duration,
 				retime: clip.retime,

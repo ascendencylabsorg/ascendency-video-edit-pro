@@ -11,6 +11,7 @@ import {
 import { wrapTextLines, sliceLineRuns, type TextRun, type TextLine } from "./runs";
 import type { TextAppearance } from "./appearance";
 import { curvedGlyphPlacements } from "./curve";
+import { letterStates, readLetterFx, type LetterFx, type LetterState } from "./letter-fx";
 import { revealText } from "./reveal";
 import { FONT_SIZE_SCALE_REFERENCE } from "./typography";
 
@@ -35,6 +36,10 @@ export interface TextLayoutParams {
 	lineHeight?: number;
 	/** Typewriter reveal percentage; layout always uses the full text. */
 	reveal?: number;
+	/** Per-letter animation preset; only the painted glyphs change, never the layout. */
+	letterFx?: LetterFx;
+	/** Letter animation progress, 0..100; layout always uses the full text. */
+	letterProgress?: number;
 }
 
 export interface ResolvedTextLayout {
@@ -57,6 +62,10 @@ export interface MeasuredTextLayout extends ResolvedTextLayout {
 	runPadding: { x: number; y: number };
 	lineMetrics: TextMetrics[];
 	block: TextBlockMeasurement;
+	/** Letter animation carried from the layout params; `none` paints the old way. */
+	letterFx: LetterFx;
+	/** Letter animation progress, 0..100; 100 paints the old way. */
+	letterProgress: number;
 }
 
 export interface ResolvedTextBackgroundLike {
@@ -204,6 +213,8 @@ export function measureTextLayout({
 			y: Math.max(padding.y, resolvedLayout.scaledFontSize * (((run.scale ?? 1) - 1) / 2 + (run.backgroundColor ? 0.12 : 0))),
 		}), { x: 0, y: 0 }),
 		block,
+		letterFx: readLetterFx({ value: text.letterFx }),
+		letterProgress: clamp({ value: text.letterProgress ?? 100, min: 0, max: 100 }),
 	};
 }
 
@@ -222,6 +233,45 @@ function withReservedWidth({ metrics, extra }: { metrics: TextMetrics; extra: nu
 		alphabeticBaseline: metrics.alphabeticBaseline,
 		hangingBaseline: metrics.hangingBaseline,
 		ideographicBaseline: metrics.ideographicBaseline,
+	};
+}
+
+interface LetterPaintState {
+	states: LetterState[];
+	/** First letter index of each line, so the run counts through the whole block. */
+	offsets: number[];
+}
+
+/**
+ * Null whenever the old whole-line paint is what should happen. The animation
+ * is resolved at this frame's time into `appearance`; the layout copy only
+ * exists for callers that measure and paint from static params.
+ */
+function letterPaintState({
+	layout,
+	appearance,
+}: {
+	layout: MeasuredTextLayout;
+	appearance?: TextAppearance;
+}): LetterPaintState | null {
+	const fx = appearance?.letterFx ?? layout.letterFx;
+	const progress = appearance?.letterProgress ?? layout.letterProgress;
+	if (fx === "none" || progress >= 100) {
+		return null;
+	}
+	const offsets: number[] = [];
+	let count = 0;
+	for (const line of layout.lines) {
+		offsets.push(count);
+		count += Array.from(line).length;
+	}
+	return {
+		states: letterStates({
+			count,
+			progress,
+			fx,
+		}),
+		offsets,
 	};
 }
 
@@ -248,6 +298,8 @@ export function drawMeasuredTextLayout({
 	ctx.textBaseline = textBaseline;
 	ctx.fillStyle = textColor;
 	setCanvasLetterSpacing({ ctx, letterSpacingPx: layout.letterSpacing });
+	// One stencil per paint, shared by every pass and every line of the block.
+	const letters = letterPaintState({ layout, appearance });
 
 	if (
 		background?.enabled &&
@@ -296,7 +348,7 @@ export function drawMeasuredTextLayout({
 		ctx.shadowOffsetY = 0;
 		for (let pass = 0; pass < GLOW_PASSES; pass++) {
 			for (let index = 0; index < layout.lines.length; index++) {
-				paintTextLine({ ctx, layout, index, mode: "fill", textColor, curve: appearance.curve });
+				paintTextLine({ ctx, layout, index, mode: "fill", textColor, curve: appearance.curve, letters });
 			}
 		}
 		ctx.restore();
@@ -310,18 +362,18 @@ export function drawMeasuredTextLayout({
 	if (appearance?.stroke.enabled && appearance.stroke.width > 0) {
 		strokeMeasuredTextLayout({ ctx, layout, strokeColor: appearance.stroke.color,
 			strokeWidth: appearance.stroke.width * layout.scaledFontSize, textBaseline,
-			curve: appearance.curve });
+			curve: appearance.curve, letters });
 		// The outline already casts the shadow; don't darken it again per colour run.
 		ctx.shadowColor = "transparent";
 	} else if (appearance?.shadow.enabled && layout.lineRuns) {
 		for (let index = 0; index < layout.lines.length; index++) {
-			paintTextLine({ ctx, layout, index, mode: "fill", textColor, curve: appearance.curve });
+			paintTextLine({ ctx, layout, index, mode: "fill", textColor, curve: appearance.curve, letters });
 		}
 		ctx.shadowColor = "transparent";
 	}
 	for (let index = 0; index < layout.lines.length; index++) {
 		const lineY = index * layout.lineHeightPx - layout.block.visualCenterOffset;
-		paintTextLine({ ctx, layout, index, mode: "fill", textColor, curve: appearance?.curve });
+		paintTextLine({ ctx, layout, index, mode: "fill", textColor, curve: appearance?.curve, letters });
 		const revealedLine = layout.revealedLines?.[index];
 		if (revealedLine === "") continue;
 		drawTextDecoration({
@@ -347,6 +399,7 @@ export function strokeMeasuredTextLayout({
 	strokeWidth,
 	textBaseline = "middle",
 	curve,
+	letters,
 }: {
 	ctx: TextCanvasContext;
 	layout: MeasuredTextLayout;
@@ -354,6 +407,7 @@ export function strokeMeasuredTextLayout({
 	strokeWidth: number;
 	textBaseline?: CanvasTextBaseline;
 	curve?: number;
+	letters?: LetterPaintState | null;
 }): void {
 	ctx.font = layout.fontString;
 	ctx.textAlign = layout.textAlign;
@@ -364,8 +418,10 @@ export function strokeMeasuredTextLayout({
 	ctx.lineCap = "round";
 	setCanvasLetterSpacing({ ctx, letterSpacingPx: layout.letterSpacing });
 
+	// The fill pass owns the stencil; reuse it so the outline animates with it.
+	const stencil = letters ?? letterPaintState({ layout });
 	for (let index = 0; index < layout.lines.length; index++) {
-		paintTextLine({ ctx, layout, index, mode: "stroke", curve });
+		paintTextLine({ ctx, layout, index, mode: "stroke", curve, letters: stencil });
 	}
 }
 
@@ -375,9 +431,10 @@ function lineLeft({ layout, index }: { layout: MeasuredTextLayout; index: number
 }
 
 /** Scale about each word's center, preserving the phrase's measured advances. */
-function paintTextLine({ ctx, layout, index, mode, textColor, curve }: {
+function paintTextLine({ ctx, layout, index, mode, textColor, curve, letters }: {
 	ctx: TextCanvasContext; layout: MeasuredTextLayout; index: number;
 	mode: "fill" | "stroke"; textColor?: string; curve?: number;
+	letters?: LetterPaintState | null;
 }): void {
 	const y = index * layout.lineHeightPx - layout.block.visualCenterOffset;
 	const lineText = layout.revealedLines?.[index] ?? layout.lines[index];
@@ -385,7 +442,21 @@ function paintTextLine({ ctx, layout, index, mode, textColor, curve }: {
 	if (!runs?.length) {
 		if (!lineText) return;
 		if (curve && layout.lines.length === 1) {
-			paintCurvedLine({ ctx, layout, index, mode, textColor, curve, lineY: y, text: lineText });
+			paintCurvedLine({ ctx, layout, index, mode, textColor, curve, lineY: y, text: lineText, letters });
+			return;
+		}
+		if (letters) {
+			paintLetterLine({
+				ctx,
+				layout,
+				index,
+				mode,
+				textColor,
+				lineY: y,
+				text: lineText,
+				letters,
+				offset: letters.offsets[index] ?? 0,
+			});
 			return;
 		}
 		if (mode === "fill") ctx.fillText(lineText, 0, y);
@@ -414,10 +485,43 @@ function paintTextLine({ ctx, layout, index, mode, textColor, curve }: {
 	ctx.restore();
 }
 
+/**
+ * Paint one line glyph by glyph with the letter stencil. Every glyph keeps its
+ * measured advance, so a hidden letter still reserves its place.
+ */
+function paintLetterLine({ ctx, layout, index, mode, textColor, lineY, text, letters, offset }: {
+	ctx: TextCanvasContext; layout: MeasuredTextLayout; index: number;
+	mode: "fill" | "stroke"; textColor?: string; lineY: number; text: string;
+	letters: LetterPaintState; offset: number;
+}): void {
+	const glyphs = Array.from(text);
+	const widths = glyphs.map((glyph) => ctx.measureText(glyph).width);
+	let x = lineLeft({ layout, index });
+	ctx.save();
+	ctx.textAlign = "center";
+	if (mode === "fill" && textColor) ctx.fillStyle = textColor;
+	for (let glyph = 0; glyph < glyphs.length; glyph++) {
+		const state = letters.states[offset + glyph];
+		const width = widths[glyph];
+		if (state && state.alpha !== 0) {
+			ctx.save();
+			ctx.globalAlpha *= state.alpha;
+			ctx.translate(x + width / 2, lineY + state.dy * layout.scaledFontSize);
+			if (state.scale !== 1) ctx.scale(state.scale, state.scale);
+			if (mode === "fill") ctx.fillText(glyphs[glyph], 0, 0);
+			else ctx.strokeText(glyphs[glyph], 0, 0);
+			ctx.restore();
+		}
+		x += width;
+	}
+	ctx.restore();
+}
+
 /** Draw one line glyph by glyph along a curve, keeping the fill/stroke/shadow state. */
-function paintCurvedLine({ ctx, layout, index, mode, textColor, curve, lineY, text }: {
+function paintCurvedLine({ ctx, layout, index, mode, textColor, curve, lineY, text, letters }: {
 	ctx: TextCanvasContext; layout: MeasuredTextLayout; index: number;
 	mode: "fill" | "stroke"; textColor?: string; curve: number; lineY: number; text: string;
+	letters?: LetterPaintState | null;
 }): void {
 	const glyphs = Array.from(text);
 	const widths = glyphs.map((glyph) => ctx.measureText(glyph).width);
@@ -428,9 +532,16 @@ function paintCurvedLine({ ctx, layout, index, mode, textColor, curve, lineY, te
 	if (mode === "fill" && textColor) ctx.fillStyle = textColor;
 	for (let glyph = 0; glyph < glyphs.length; glyph++) {
 		const placement = placements[glyph];
+		const state = letters?.states[glyph];
+		if (state?.alpha === 0) continue;
 		ctx.save();
 		ctx.translate(centerX + placement.x, lineY + placement.y);
 		ctx.rotate(placement.angle);
+		if (state) {
+			ctx.globalAlpha *= state.alpha;
+			ctx.translate(0, state.dy * layout.scaledFontSize);
+			if (state.scale !== 1) ctx.scale(state.scale, state.scale);
+		}
 		if (mode === "fill") ctx.fillText(glyphs[glyph], 0, 0);
 		else ctx.strokeText(glyphs[glyph], 0, 0);
 		ctx.restore();
