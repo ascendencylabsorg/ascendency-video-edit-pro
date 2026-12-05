@@ -5,3 +5,4 @@ export * from "./beats";
 export * from "./detect";
 export * from "./waveform";
 export * from "./activity";
+export * from "./fades";
