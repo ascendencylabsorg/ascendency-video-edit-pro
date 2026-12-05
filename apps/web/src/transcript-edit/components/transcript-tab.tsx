@@ -23,6 +23,7 @@ import type { TranscriptionWord } from "@/transcription/types";
 import { planTranscriptCut } from "../word-cuts";
 import { findFillerIndices } from "../fillers";
 import { findPhraseMatches, flattenMatches } from "../search";
+import { transcriptToText } from "../text-export";
 import { toggleRange, toggleWord, wordsFromResult } from "../words";
 
 interface CachedTranscript {
@@ -161,6 +162,21 @@ function TranscriptTabBody({
 		setDeleted(new Set());
 		setLastClicked(null);
 		setQuery("");
+	};
+
+	const copyTranscript = async ({ withTimes }: { withTimes: boolean }) => {
+		try {
+			const text = transcriptToText({ words: words ?? [], deleted, withTimes });
+			if (!text) {
+				toast.info("Nothing to copy.");
+				return;
+			}
+			await navigator.clipboard.writeText(text);
+			toast.success("Transcript copied");
+		} catch (error) {
+			toast.error("Could not copy the transcript.");
+			console.error(error);
+		}
 	};
 
 	const selectWord = ({
@@ -307,6 +323,24 @@ function TranscriptTabBody({
 							<p className="text-muted-foreground text-xs">
 								Shift-click to select a run of words.
 							</p>
+							<div className="flex items-center gap-2">
+								<Button
+									variant="ghost"
+									size="sm"
+									disabled={busy}
+									onClick={() => copyTranscript({ withTimes: false })}
+								>
+									Copy text
+								</Button>
+								<Button
+									variant="ghost"
+									size="sm"
+									disabled={busy}
+									onClick={() => copyTranscript({ withTimes: true })}
+								>
+									Copy with times
+								</Button>
+							</div>
 						</>
 					)}
 				</SectionFields>
