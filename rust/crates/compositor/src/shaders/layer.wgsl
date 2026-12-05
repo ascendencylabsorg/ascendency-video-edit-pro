@@ -12,6 +12,7 @@ struct LayerUniforms {
     flip_x: f32,
     flip_y: f32,
     _padding: vec2f,
+    crop: vec4f,
 }
 
 @group(0) @binding(0) var source_texture: texture_2d<f32>;
@@ -45,6 +46,7 @@ fn fragment_main(input: VertexOutput) -> @location(0) vec4f {
         select(uv.x, 1.0 - uv.x, uniforms.flip_x > 0.5),
         select(uv.y, 1.0 - uv.y, uniforms.flip_y > 0.5),
     );
-    let color = textureSampleLevel(source_texture, source_sampler, sample_uv, 0.0);
+    let cropped_uv = uniforms.crop.xy + sample_uv * (uniforms.crop.zw - uniforms.crop.xy);
+    let color = textureSampleLevel(source_texture, source_sampler, cropped_uv, 0.0);
     return vec4f(color.rgb, color.a * uniforms.opacity);
 }

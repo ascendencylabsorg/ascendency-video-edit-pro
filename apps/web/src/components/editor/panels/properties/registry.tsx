@@ -52,6 +52,10 @@ const TRANSFORM_PARAM_KEYS = [
 	"transform.rotate",
 	"transform.flipX",
 	"transform.flipY",
+	"transform.cropLeft",
+	"transform.cropRight",
+	"transform.cropTop",
+	"transform.cropBottom",
 ] as const;
 
 const BLENDING_PARAM_KEYS = ["opacity", "blendMode"] as const;
