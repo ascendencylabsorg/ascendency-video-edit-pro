@@ -25,6 +25,8 @@ import {
 	SHOT_BOOKMARK_NOTE,
 	bookmarkSourceSeconds,
 	clipStartTicks,
+	INTERVAL_BOOKMARK_NOTE,
+	intervalBookmarkTicks,
 	shotTimesOnTimeline,
 } from "@/timeline/bookmarks";
 import {
@@ -257,6 +259,31 @@ export function ScenesTab({
 		}
 	};
 
+	const bookmarkEveryInterval = () => {
+		try {
+			const times = intervalBookmarkTicks({
+				totalTicks: editor.timeline.getTotalDuration(),
+			});
+			if (times.length === 0) {
+				toast.info("Add a clip first.");
+				return;
+			}
+			editor.command.execute({
+				command: new AddBeatBookmarksCommand({
+					times,
+					note: INTERVAL_BOOKMARK_NOTE,
+					color: CLIP_BOOKMARK_COLOR,
+				}),
+			});
+			toast.success(
+				`Added ${times.length} bookmark${times.length === 1 ? "" : "s"}`,
+			);
+		} catch (error) {
+			toast.error("Could not add the bookmarks.");
+			console.error(error);
+		}
+	};
+
 	const clearBookmarks = () => {
 		const command = new ClearBookmarksCommand();
 		editor.command.execute({ command });
@@ -355,6 +382,14 @@ export function ScenesTab({
 							onClick={bookmarkEveryClip}
 						>
 							Bookmark every clip
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={bookmarkEveryInterval}
+						>
+							Bookmark every 10 s
 						</Button>
 						<Button
 							variant="ghost"

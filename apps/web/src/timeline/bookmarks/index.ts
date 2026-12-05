@@ -35,6 +35,7 @@ export {
 	clipStartTicks,
 } from "./clip-bookmarks";
 export { MIN_BEAT_SEGMENT_TICKS, planBeatCuts } from "./beat-cuts";
+export * from "./interval";
 export { bookmarkSourceSeconds } from "./bookmark-cuts";
 export {
 	bookmarkNotesPreviewOverlay,
