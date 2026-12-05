@@ -147,7 +147,7 @@ const visualElementParams: ElementParamDefinition[] = [
 		max: 90,
 		step: 1,
 		unit: "percent",
-		keyframable: false,
+		keyframable: true,
 	},
 	{
 		key: "transform.cropRight",
@@ -158,7 +158,7 @@ const visualElementParams: ElementParamDefinition[] = [
 		max: 90,
 		step: 1,
 		unit: "percent",
-		keyframable: false,
+		keyframable: true,
 	},
 	{
 		key: "transform.cropTop",
@@ -169,7 +169,7 @@ const visualElementParams: ElementParamDefinition[] = [
 		max: 90,
 		step: 1,
 		unit: "percent",
-		keyframable: false,
+		keyframable: true,
 	},
 	{
 		key: "transform.cropBottom",
@@ -180,7 +180,7 @@ const visualElementParams: ElementParamDefinition[] = [
 		max: 90,
 		step: 1,
 		unit: "percent",
-		keyframable: false,
+		keyframable: true,
 	},
 	{
 		key: "opacity",
