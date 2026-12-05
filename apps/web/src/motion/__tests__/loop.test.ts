@@ -5,6 +5,7 @@ import {
 	EASE_IN_OUT_SINE,
 	LOOP_PRESETS,
 	LOOP_PERIOD_SECONDS,
+	LOOP_SCOPES,
 	LOOP_SPEEDS,
 	type LoopPresetId,
 	loopPeriodTicks,
@@ -86,6 +87,16 @@ describe("loop presets", () => {
 	test("has the default period and easing curve", () => {
 		expect(DEFAULT_LOOP_PERIOD_SECONDS).toBe(1);
 		expect(EASE_IN_OUT_SINE).toEqual([0.37, 0, 0.63, 1]);
+	});
+});
+
+describe("loop scopes", () => {
+	test("lists the clip scope before the track scope", () => {
+		expect(LOOP_SCOPES.map((scope) => scope.id)).toEqual(["clip", "track"]);
+		expect(LOOP_SCOPES.map((scope) => scope.label)).toEqual([
+			"This clip",
+			"Every clip on this track",
+		]);
 	});
 });
 
