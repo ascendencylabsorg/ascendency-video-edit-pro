@@ -127,8 +127,7 @@ export class RemoveSilencesCommand extends Command {
 		const toDelete: { trackId: string; elementId: string }[] = [];
 		for (const piece of pieces) {
 			const kept = keep.some(
-				(segment) =>
-					piece.start >= segment.start && piece.end <= segment.end,
+				(segment) => piece.start >= segment.start && piece.end <= segment.end,
 			);
 			if (kept) continue;
 			removed.push({ start: piece.start, end: piece.end });
@@ -172,7 +171,9 @@ export class RemoveSilencesCommand extends Command {
 			);
 
 		let changed = false;
-		const withRipple = <TTrack extends TimelineTrack>(track: TTrack): TTrack => {
+		const withRipple = <TTrack extends TimelineTrack>(
+			track: TTrack,
+		): TTrack => {
 			if (track.id !== this.trackId) {
 				return track;
 			}

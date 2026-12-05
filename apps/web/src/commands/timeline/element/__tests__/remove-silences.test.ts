@@ -183,7 +183,11 @@ test("undo restores the original tracks and redo reproduces the edit for every c
 });
 
 test("an unknown element leaves the tracks untouched", () => {
-	const { state } = run({ keep: [[0, 2 * s]], ripple: true, elementId: "nope" });
+	const { state } = run({
+		keep: [[0, 2 * s]],
+		ripple: true,
+		elementId: "nope",
+	});
 	expect(state.tracks).toEqual(tracks());
 });
 
