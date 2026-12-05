@@ -11,6 +11,14 @@ export {
 } from "./utils";
 export { getBookmarkSnapPoints } from "./snap-source";
 export {
+	BEAT_BOOKMARK_COLOR,
+	BEAT_BOOKMARK_NOTE,
+	beatTimesOnTimeline,
+	mergeBeatBookmarks,
+	snapTicksToFrame,
+} from "./beat-bookmarks";
+export type { BeatEvery } from "./beat-bookmarks";
+export {
 	bookmarkNotesPreviewOverlay,
 	getBookmarkPreviewOverlaySource,
 } from "./preview-overlay-source";
