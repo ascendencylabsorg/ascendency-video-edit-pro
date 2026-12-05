@@ -67,11 +67,7 @@ export interface EffectTrack extends BaseTrack {
 }
 
 export type TimelineTrack =
-	| VideoTrack
-	| TextTrack
-	| AudioTrack
-	| GraphicTrack
-	| EffectTrack;
+	VideoTrack | TextTrack | AudioTrack | GraphicTrack | EffectTrack;
 
 export type OverlayTrack = VideoTrack | TextTrack | GraphicTrack | EffectTrack;
 
@@ -81,9 +77,21 @@ export interface SceneTracks {
 	audio: AudioTrack[];
 }
 
+/**
+ * Speed multipliers sampled at evenly spaced positions along a source span.
+ * Point i sits at u = i / (points.length - 1) across the span.
+ */
+export interface SpeedCurve {
+	points: number[];
+	/** Source length the curve covers, in the same unit as sourceTime. */
+	sourceSpan: number;
+}
+
 export interface RetimeConfig {
 	rate: number;
 	maintainPitch?: boolean;
+	/** When usable, overrides `rate` with a source-time-relative speed curve. */
+	curve?: SpeedCurve;
 }
 
 interface BaseAudioElement extends BaseTimelineElement {
@@ -216,8 +224,7 @@ export type VisualElement = Extract<
 export type CreateUploadAudioElement = Omit<UploadAudioElement, "id">;
 export type CreateLibraryAudioElement = Omit<LibraryAudioElement, "id">;
 export type CreateAudioElement =
-	| CreateUploadAudioElement
-	| CreateLibraryAudioElement;
+	CreateUploadAudioElement | CreateLibraryAudioElement;
 export type CreateVideoElement = Omit<VideoElement, "id">;
 export type CreateImageElement = Omit<ImageElement, "id">;
 export type CreateTextElement = Omit<TextElement, "id">;
