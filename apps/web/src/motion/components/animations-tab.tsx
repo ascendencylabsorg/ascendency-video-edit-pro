@@ -11,6 +11,8 @@ import {
 	SectionTitle,
 } from "@/components/section";
 import { ApplyMotionCommand } from "@/commands/timeline/element/apply-motion";
+import { ClearMotionCommand } from "@/commands/timeline/element/clear-motion";
+import { hasMotion } from "@/motion/clear";
 import {
 	KEN_BURNS_PRESETS,
 	LOOP_PRESETS,
@@ -120,6 +122,21 @@ export function AnimationsTab({
 		}
 	};
 
+	const clearMotion = () => {
+		try {
+			editor.command.execute({
+				command: new ClearMotionCommand({
+					trackId,
+					elementId: element.id,
+				}),
+			});
+			toast.success("Motion removed");
+		} catch (error) {
+			console.error(error);
+			toast.error("Could not remove the motion.");
+		}
+	};
+
 	return (
 		<>
 			<Section collapsible sectionKey={`${element.id}:animation-in`}>
@@ -220,6 +237,28 @@ export function AnimationsTab({
 						<p className="text-muted-foreground text-xs">
 							One slow move from the start of the clip to the end. Best on
 							photos.
+						</p>
+					</SectionFields>
+				</SectionContent>
+			</Section>
+			<Section collapsible sectionKey={`${element.id}:animation-remove`}>
+				<SectionHeader>
+					<SectionTitle>Remove</SectionTitle>
+				</SectionHeader>
+				<SectionContent>
+					<SectionFields>
+						<Button
+							variant="outline"
+							size="sm"
+							className="justify-start"
+							disabled={!hasMotion({ animations: element.animations })}
+							onClick={clearMotion}
+						>
+							Remove all motion
+						</Button>
+						<p className="text-muted-foreground text-xs">
+							Clears In, Out, Loop and Ken Burns moves. Volume and effects
+							stay.
 						</p>
 					</SectionFields>
 				</SectionContent>
