@@ -25,12 +25,16 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { DEFAULT_NEW_ELEMENT_DURATION } from "@/timeline/creation";
-import { mediaTimeFromSeconds, type MediaTime } from "@/wasm";
 import { useEditor } from "@/editor/use-editor";
 import { useFileUpload } from "@/media/use-file-upload";
 import { invokeAction } from "@/actions";
 import { processMediaAssets } from "@/media/processing";
+import {
+	addAsShots,
+	addAssetToTimeline,
+	canAddAsShots,
+	shotSummary,
+} from "@/media-index";
 import { showMediaUploadToast } from "@/media/upload-toast";
 import {
 	SelectableItem,
@@ -38,7 +42,6 @@ import {
 	useSelection,
 	useSelectionScope,
 } from "@/selection";
-import { buildElementFromMedia } from "@/timeline/element-utils";
 import {
 	type MediaSortKey,
 	type MediaSortOrder,
@@ -253,30 +256,6 @@ function MediaAssetDraggable({
 }) {
 	const editor = useEditor();
 
-	const addElementAtTime = ({
-		asset,
-		startTime,
-	}: {
-		asset: MediaAsset;
-		startTime: MediaTime;
-	}) => {
-		const duration =
-			asset.duration != null
-				? mediaTimeFromSeconds({ seconds: asset.duration })
-				: DEFAULT_NEW_ELEMENT_DURATION;
-		const element = buildElementFromMedia({
-			mediaId: asset.id,
-			mediaType: asset.type,
-			name: asset.name,
-			duration,
-			startTime,
-		});
-		editor.timeline.insertElement({
-			element,
-			placement: { mode: "auto" },
-		});
-	};
-
 	return (
 		<DraggableItem
 			name={item.name}
@@ -292,7 +271,7 @@ function MediaAssetDraggable({
 			}}
 			shouldShowPlusOnDrag={false}
 			onAddToTimeline={({ currentTime }) =>
-				addElementAtTime({ asset: item, startTime: currentTime })
+				addAssetToTimeline({ editor, asset: item, startTime: currentTime })
 			}
 			variant={variant}
 			isRounded={isRounded}
@@ -315,16 +294,45 @@ function MediaItemWithContextMenu({
 		ids: string[];
 	}) => void;
 }) {
+	const editor = useEditor();
 	const { isSelected, selectedIds } = useSelection();
 	const idsToDelete = isSelected(item.id) ? selectedIds : [item.id];
 	const deleteLabel =
 		idsToDelete.length > 1 ? `Delete ${idsToDelete.length} items` : "Delete";
+	const shotGuidance = canAddAsShots({
+		type: item.type,
+		durationSeconds: item.duration,
+	});
+
+	const handleAddAsShots = async () => {
+		const toastId = toast.loading("Finding shots…");
+		try {
+			const { cutCount } = await addAsShots({ editor, asset: item });
+			toast.success(shotSummary({ cutCount }), { id: toastId });
+		} catch (error) {
+			toast.error(
+				error instanceof Error
+					? error.message
+					: "Could not add this video as shots.",
+				{ id: toastId },
+			);
+		}
+	};
 
 	return (
 		<ContextMenu>
 			<ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
 			<ContextMenuContent>
 				<ContextMenuItem>Export clips</ContextMenuItem>
+				{item.type === "video" && (
+					<ContextMenuItem
+						disabled={!shotGuidance.ok}
+						title={shotGuidance.ok ? undefined : shotGuidance.reason}
+						onClick={() => void handleAddAsShots()}
+					>
+						Add as shots
+					</ContextMenuItem>
+				)}
 				<ContextMenuItem
 					variant="destructive"
 					onClick={(event: React.MouseEvent<HTMLDivElement>) =>
