@@ -33,7 +33,8 @@ export function AnimationsTab({
 		phase: MotionPhase;
 	}) => {
 		const label =
-			MOTION_PRESETS.find((preset) => preset.id === presetId)?.label ?? presetId;
+			MOTION_PRESETS.find((preset) => preset.id === presetId)?.label ??
+			presetId;
 		try {
 			const canvas = editor.project.getActive().settings.canvasSize;
 			const plans = planMotion({

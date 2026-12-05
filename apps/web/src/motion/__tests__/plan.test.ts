@@ -131,22 +131,30 @@ describe("planMotion", () => {
 		expect(plans.some((plan) => plan.path === "opacity")).toBe(false);
 	});
 
-	test("slide right leaves towards the left edge", () => {
+	test("slide right out leaves towards the right edge", () => {
 		const plans = planFor({ presetId: "slide-right", phase: "out" });
 
 		expect(timesOf({ plans, path: "transform.positionX" })).toEqual([
 			420_000, 480_000,
 		]);
 		expect(valuesOf({ plans, path: "transform.positionX" })).toEqual([
-			10, -1910,
+			10, 1930,
 		]);
 	});
 
-	test("slide up out leaves towards the bottom of the canvas", () => {
+	test("slide up out leaves towards the top of the canvas", () => {
 		const plans = planFor({ presetId: "slide-up", phase: "out" });
 
 		expect(valuesOf({ plans, path: "transform.positionY" })).toEqual([
-			-20, 1060,
+			-20, -1100,
+		]);
+	});
+
+	test("slide left out leaves towards the left edge", () => {
+		const plans = planFor({ presetId: "slide-left", phase: "out" });
+
+		expect(valuesOf({ plans, path: "transform.positionX" })).toEqual([
+			10, -1910,
 		]);
 	});
 

@@ -78,8 +78,6 @@ test("a slide up in plan starts one canvas height above the resting Y", () => {
 		canvas: { width: 1920, height: 1080 },
 	});
 
-	const positionY = plans.find(
-		(plan) => plan.path === "transform.positionY",
-	);
+	const positionY = plans.find((plan) => plan.path === "transform.positionY");
 	expect(positionY?.keys[0]?.value).toBe(1060);
 });
