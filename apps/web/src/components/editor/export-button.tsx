@@ -23,6 +23,7 @@ import {
 	coverFileName,
 	coverSize,
 	isCoverImageType,
+	buildProjectPack,
 	type CoverSource,
 } from "@/export";
 import { Check, Copy, Download, RotateCcw } from "lucide-react";
@@ -403,6 +404,36 @@ function ExportPopover({
 			}
 		} catch (error) {
 			toast.error("Could not save the timeline file.");
+			console.error(error);
+		}
+	};
+
+	const handleProjectPack = () => {
+		if (!activeProject) return;
+
+		try {
+			const pack = buildProjectPack({
+				project: activeProject,
+				scene: editor.scenes.getActiveScene(),
+				mediaAssets: editor.media.getAssets(),
+			});
+
+			downloadBuffer({
+				buffer: pack.bytes.buffer,
+				filename: pack.filename,
+				mimeType: "application/zip",
+			});
+
+			if (pack.warnings.length === 0) {
+				toast.success("Project pack saved");
+			} else {
+				toast.warning(
+					`Project pack saved with ${pack.warnings.length} note${pack.warnings.length === 1 ? "" : "s"}`,
+					{ description: pack.warnings.slice(0, 3).join(" ") },
+				);
+			}
+		} catch (error) {
+			toast.error("Could not save the project pack.");
 			console.error(error);
 		}
 	};
@@ -869,6 +900,14 @@ function ExportPopover({
 													onClick={() => handleTimelineFile("xmeml")}
 												>
 													Premiere / Resolve XML
+												</Button>
+												<Button
+													variant="outline"
+													size="sm"
+													className="h-8 w-full text-xs"
+													onClick={handleProjectPack}
+												>
+													Project pack (.zip)
 												</Button>
 											</div>
 										</SectionContent>
