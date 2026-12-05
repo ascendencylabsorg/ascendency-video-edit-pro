@@ -22,6 +22,7 @@ import {
 	RemoveTransitionCommand,
 	UpdateTransitionCommand,
 } from "@/commands/timeline/element/transitions";
+import { transitionCount, transitionCountLabel } from "@/transitions/count";
 import {
 	durationLimits,
 	nextClipOf,
@@ -67,6 +68,9 @@ function TransitionTabBody({
 	next: VideoElement | ImageElement;
 }) {
 	const editor = useEditor();
+	const mainElements = useEditor(
+		(e) => e.scenes.getActiveScene().tracks.main.elements,
+	);
 	const preset = loadTransitionPresets().find(
 		(candidate) => candidate.id === transition.presetId,
 	);
@@ -186,6 +190,11 @@ function TransitionTabBody({
 							</Button>
 						</div>
 					</div>
+					<p className="text-muted-foreground text-xs">
+						{transitionCountLabel({
+							count: transitionCount({ elements: mainElements }),
+						})}
+					</p>
 				</SectionFields>
 			</SectionContent>
 		</Section>
