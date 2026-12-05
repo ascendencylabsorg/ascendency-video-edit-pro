@@ -33,10 +33,10 @@ fn registry_has_the_ordered_stage_one_presets() {
         ("wipe", "Wipe", "wipe"),
         ("push-eased", "Push (eased)", "slide"),
         ("circle-open", "Circle open", "shape"),
-        ("radial-wipe", "Clock wipe", "wipe"),
+        ("radial-wipe", "Radial wipe", "wipe"),
         ("simple-zoom", "Zoom in", "zoom"),
         ("cross-zoom", "Zoom blur", "zoom"),
-        ("pixelize", "Pixelate", "stylised"),
+        ("pixelize", "Pixelate", "glitch"),
         ("dreamy", "Dreamy", "stylised"),
         ("push-scaled", "Push and shrink", "slide"),
         ("push-warp", "Warp slide", "slide"),
@@ -54,13 +54,13 @@ fn registry_has_the_ordered_stage_one_presets() {
         ("kaleidoscope", "Kaleidoscope", "stylised"),
         ("morph", "Morph", "stylised"),
         ("cross-warp", "Cross warp", "stylised"),
-        ("burn", "Burn through", "stylised"),
+        ("burn", "Burn through", "light"),
         ("swap", "Swap", "3d"),
         ("squeeze", "Squeeze", "slide"),
         ("fly-eye", "Fly eye", "stylised"),
-        ("whip-pan", "Whip pan", "slide"),
-        ("whip-spin", "Whip spin", "slide"),
-        ("whip-tilt", "Whip tilt", "slide"),
+        ("whip-pan", "Whip pan", "camera"),
+        ("whip-spin", "Whip spin", "camera"),
+        ("whip-tilt", "Whip tilt", "camera"),
         ("bounce", "Bounce", "slide"),
         ("zoom-in-out", "Zoom in and out", "zoom"),
         ("rotate-scale-fade", "Spin zoom", "zoom"),
@@ -74,15 +74,15 @@ fn registry_has_the_ordered_stage_one_presets() {
         ("star-wipe", "Star", "shape"),
         ("diamond-wipe", "Diamond", "shape"),
         ("hexagonalize", "Hexagons", "shape"),
-        ("glitch-memories", "Glitch", "stylised"),
-        ("film-burn", "Film burn", "stylised"),
-        ("light-streaks", "Light streaks", "stylised"),
-        ("tv-off", "TV off", "stylised"),
-        ("camera-shake", "Shake", "stylised"),
+        ("glitch-memories", "Glitch", "glitch"),
+        ("film-burn", "Film burn", "light"),
+        ("light-streaks", "Light streaks", "light"),
+        ("tv-off", "TV off", "glitch"),
+        ("camera-shake", "Shake", "camera"),
         ("defocus-blur", "Blur", "basic"),
-        ("flash-fade", "Flash", "basic"),
-        ("glitch-displace", "Glitch blocks", "stylised"),
-        ("overexposure", "Overexposure", "basic"),
+        ("flash-fade", "Flash", "light"),
+        ("glitch-displace", "Glitch blocks", "glitch"),
+        ("overexposure", "Overexposure", "light"),
         ("shockwave", "Shockwave", "stylised"),
         ("motion-blur-slide", "Motion blur", "slide"),
         ("barn-door", "Barn door", "wipe"),
@@ -92,6 +92,46 @@ fn registry_has_the_ordered_stage_one_presets() {
         .map(|preset| (preset.id, preset.name, preset.category))
         .collect();
     assert_eq!(actual, expected);
+}
+
+#[test]
+fn transition_categories_are_known_and_names_unique() {
+    const KNOWN_CATEGORIES: [&str; 10] = [
+        "basic", "slide", "wipe", "zoom", "camera", "light", "glitch", "shape", "3d", "stylised",
+    ];
+
+    assert_eq!(
+        TRANSITION_PRESETS.len(),
+        60,
+        "the preset count is unchanged"
+    );
+
+    let mut used_categories: Vec<&str> = Vec::new();
+    let mut names: Vec<&str> = Vec::new();
+    for preset in TRANSITION_PRESETS {
+        assert!(
+            KNOWN_CATEGORIES.contains(&preset.category),
+            "{} has unknown category '{}'",
+            preset.id,
+            preset.category
+        );
+        if !used_categories.contains(&preset.category) {
+            used_categories.push(preset.category);
+        }
+        assert!(
+            !names.contains(&preset.name),
+            "duplicate preset name '{}'",
+            preset.name
+        );
+        names.push(preset.name);
+    }
+
+    assert!(
+        used_categories.len() >= 10,
+        "expected at least 10 distinct categories, found {}: {:?}",
+        used_categories.len(),
+        used_categories
+    );
 }
 
 #[test]
