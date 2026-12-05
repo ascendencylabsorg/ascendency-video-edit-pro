@@ -4,6 +4,7 @@ import { cinematicLookEffectDefinition } from "./cinematic-look";
 import { backgroundEffectDefinition } from "./background";
 import { finishingEffectDefinition } from "./finishing";
 import { hslEffectDefinition } from "./hsl";
+import { curvesEffectDefinition } from "./curves";
 
 const defaultEffects = [
 	blurEffectDefinition,
@@ -11,6 +12,7 @@ const defaultEffects = [
 	backgroundEffectDefinition,
 	finishingEffectDefinition,
 	hslEffectDefinition,
+	curvesEffectDefinition,
 ];
 
 export function registerDefaultEffects(): void {

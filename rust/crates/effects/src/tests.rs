@@ -358,6 +358,88 @@ fn hsl_uniform_validation() {
     ));
 }
 
+#[test]
+fn curves_bytes() {
+    let identity = vec![0.0, 0.25, 0.5, 0.75, 1.0];
+    let pass = EffectPass {
+        shader: "curves".into(),
+        uniforms: HashMap::from([
+            (
+                "u_master".into(),
+                UniformValue::Vector(vec![0.0, 0.3, 0.5, 0.7, 1.0]),
+            ),
+            ("u_red".into(), UniformValue::Vector(identity.clone())),
+            ("u_green".into(), UniformValue::Vector(identity.clone())),
+            ("u_blue".into(), UniformValue::Vector(identity)),
+        ]),
+    };
+    let expected: [f32; 32] = [
+        0.0, 0.3, 0.5, 0.7, 1.0, 0.0, 0.0, 0.0, //
+        0.0, 0.25, 0.5, 0.75, 1.0, 0.0, 0.0, 0.0, //
+        0.0, 0.25, 0.5, 0.75, 1.0, 0.0, 0.0, 0.0, //
+        0.0, 0.25, 0.5, 0.75, 1.0, 0.0, 0.0, 0.0,
+    ];
+    assert_eq!(
+        pack_effect_uniforms(&pass, 1920, 1080).unwrap(),
+        bytemuck::bytes_of(&expected)
+    );
+}
+
+#[test]
+fn curves_uniform_validation() {
+    let valid = || EffectPass {
+        shader: "curves".into(),
+        uniforms: HashMap::from([
+            ("u_master".into(), UniformValue::Vector(vec![0.; 5])),
+            ("u_red".into(), UniformValue::Vector(vec![0.; 5])),
+            ("u_green".into(), UniformValue::Vector(vec![0.; 5])),
+            ("u_blue".into(), UniformValue::Vector(vec![0.; 5])),
+        ]),
+    };
+
+    let mut unknown = valid();
+    unknown
+        .uniforms
+        .insert("u_unknown".into(), UniformValue::Vector(vec![0.; 5]));
+    assert!(matches!(
+        pack_effect_uniforms(&unknown, 1, 1),
+        Err(EffectsError::UnsupportedUniform { .. })
+    ));
+
+    let mut missing = valid();
+    missing.uniforms.remove("u_green");
+    assert!(matches!(
+        pack_effect_uniforms(&missing, 1, 1),
+        Err(EffectsError::MissingUniform { .. })
+    ));
+
+    for bad in [
+        UniformValue::Number(0.),
+        UniformValue::Vector(vec![0.; 4]),
+        UniformValue::Vector(vec![0.; 6]),
+    ] {
+        let mut invalid = valid();
+        invalid.uniforms.insert("u_blue".into(), bad);
+        assert!(matches!(
+            pack_effect_uniforms(&invalid, 1, 1),
+            Err(EffectsError::InvalidVectorUniform {
+                expected_length: 5,
+                ..
+            })
+        ));
+    }
+
+    let mut non_finite = valid();
+    non_finite.uniforms.insert(
+        "u_red".into(),
+        UniformValue::Vector(vec![0., 0., f32::NAN, 0., 0.]),
+    );
+    assert!(matches!(
+        pack_effect_uniforms(&non_finite, 1, 1),
+        Err(EffectsError::NonFiniteUniform { .. })
+    ));
+}
+
 // No async runtime is needed for the native adapter acquisition.
 fn block_on<F: std::future::Future>(future: F) -> F::Output {
     struct WakeThread(std::thread::Thread);
@@ -762,4 +844,133 @@ fn native_gpu_hsl() {
     }
 
     println!("hsl GPU checks passed");
+}
+
+#[test]
+#[ignore = "requires a native GPU; run cargo test -p effects native_gpu_curves -- --ignored --nocapture"]
+fn native_gpu_curves() {
+    let context = block_on(GpuContext::new()).expect("native GPU adapter required");
+    println!("GPU adapter: {:?}", context.adapter().get_info());
+    let pipeline = EffectPipeline::new(&context);
+    let side = 4u32;
+    let bgra = context.texture_format() == wgpu::TextureFormat::Bgra8Unorm;
+    let identity: [f32; 5] = [0.0, 0.25, 0.5, 0.75, 1.0];
+
+    let make_source = |colour: [u8; 4], label: &'static str| {
+        let mut pixels = Vec::new();
+        for _ in 0..side * side {
+            pixels.extend_from_slice(&if bgra {
+                [colour[2], colour[1], colour[0], colour[3]]
+            } else {
+                colour
+            });
+        }
+        let texture = context.create_render_texture(side, side, label);
+        context.queue().write_texture(
+            texture.as_image_copy(),
+            &pixels,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(side * 4),
+                rows_per_image: Some(side),
+            },
+            texture.size(),
+        );
+        texture
+    };
+
+    // Curve order: master, red, green, blue.
+    let render = |source: &wgpu::Texture, curves: [[f32; 5]; 4]| {
+        let pass = EffectPass {
+            shader: "curves".into(),
+            uniforms: HashMap::from([
+                ("u_master".into(), UniformValue::Vector(curves[0].to_vec())),
+                ("u_red".into(), UniformValue::Vector(curves[1].to_vec())),
+                ("u_green".into(), UniformValue::Vector(curves[2].to_vec())),
+                ("u_blue".into(), UniformValue::Vector(curves[3].to_vec())),
+            ]),
+        };
+        let output = pipeline
+            .apply(
+                &context,
+                ApplyEffectsOptions {
+                    source,
+                    width: side,
+                    height: side,
+                    passes: &[pass],
+                },
+            )
+            .unwrap();
+        read_rgba(&context, &output, side, side)
+    };
+
+    let assert_unchanged = |pixels: &[[u8; 4]], expected: [u8; 3], label: &str| {
+        for (index, pixel) in pixels.iter().enumerate() {
+            for channel in 0..3 {
+                let error = (pixel[channel] as i32 - expected[channel] as i32).abs();
+                assert!(
+                    error <= 1,
+                    "{label} pixel {index} channel {channel}: {error}"
+                );
+            }
+            assert_eq!(pixel[3], 255, "{label} alpha at {index}");
+        }
+    };
+
+    let coloured_source = make_source([40, 128, 220, 255], "curves-colour");
+    let grey_source = make_source([128, 128, 128, 255], "curves-grey");
+    let black_source = make_source([0, 0, 0, 255], "curves-black");
+    let white_source = make_source([255, 255, 255, 255], "curves-white");
+
+    let identity_all = [identity; 4];
+    assert_unchanged(
+        &render(&coloured_source, identity_all),
+        [40, 128, 220],
+        "identity colour",
+    );
+
+    // "Lighten": mid grey must brighten by at least 15 levels.
+    let lighten: [f32; 5] = [0.0, 0.35, 0.6, 0.85, 1.0];
+    let lightened = render(&grey_source, [lighten, identity, identity, identity]);
+    for (index, pixel) in lightened.iter().enumerate() {
+        assert!(
+            pixel[1] as i32 - 128 >= 15,
+            "lighten pixel {index}: {pixel:?}"
+        );
+    }
+
+    // Red curve alone lowers red only.
+    let red_curve: [f32; 5] = [0.0, 0.15, 0.4, 0.65, 1.0];
+    let reddish = render(&grey_source, [identity, red_curve, identity, identity]);
+    for (index, pixel) in reddish.iter().enumerate() {
+        assert!(
+            128 - pixel[0] as i32 >= 10,
+            "red curve pixel {index}: {pixel:?}"
+        );
+        for channel in 1..3 {
+            let error = (pixel[channel] as i32 - 128).abs();
+            assert!(
+                error <= 1,
+                "red curve pixel {index} channel {channel}: {error}"
+            );
+        }
+    }
+
+    // Black and white stay inside the legal range.
+    for curves in [identity_all, [lighten, identity, identity, identity]] {
+        for pixel in render(&black_source, curves).iter() {
+            assert!(
+                pixel[0] <= 1 && pixel[1] <= 1 && pixel[2] <= 1,
+                "black: {pixel:?}"
+            );
+        }
+        for pixel in render(&white_source, curves).iter() {
+            assert!(
+                pixel[0] >= 254 && pixel[1] >= 254 && pixel[2] >= 254,
+                "white: {pixel:?}"
+            );
+        }
+    }
+
+    println!("curves GPU checks passed");
 }
