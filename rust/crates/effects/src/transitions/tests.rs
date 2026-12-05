@@ -1,0 +1,454 @@
+use super::*;
+use crate::transitions::presets::parse_slot;
+
+const GRID: [f32; 5] = [0.1, 0.3, 0.5, 0.7, 0.9];
+
+fn from_field(uv: [f32; 2]) -> [f32; 4] {
+    [uv[0], uv[1], 0.25, 1.0]
+}
+
+fn to_field(uv: [f32; 2]) -> [f32; 4] {
+    [1.0 - uv[0], 0.5, uv[1], 1.0]
+}
+
+fn reference_at(preset_id: &str, uv: [f32; 2], progress: f32) -> [f32; 4] {
+    reference::evaluate(preset_id, uv, progress, 1.0, &[], &from_field, &to_field)
+        .unwrap_or_else(|| panic!("{preset_id} has no reference implementation"))
+}
+
+fn max_channel_error(actual: [f32; 4], expected: [f32; 4]) -> f32 {
+    actual
+        .iter()
+        .zip(expected)
+        .map(|(actual, expected)| (actual - expected).abs())
+        .fold(0.0, f32::max)
+}
+
+fn preset(preset_id: &str) -> &'static TransitionPresetInfo {
+    TRANSITION_PRESETS
+        .iter()
+        .find(|preset| preset.id == preset_id)
+        .unwrap_or_else(|| panic!("missing preset '{preset_id}'"))
+}
+
+#[test]
+fn registry_has_the_ordered_stage_one_presets() {
+    let expected = [
+        ("fade", "Fade", "basic"),
+        ("fade-color", "Fade to colour", "basic"),
+        ("fade-grayscale", "Fade through grey", "basic"),
+        ("push", "Push", "slide"),
+        ("wipe", "Wipe", "wipe"),
+        ("push-eased", "Push (eased)", "slide"),
+        ("circle-open", "Circle open", "shape"),
+        ("radial-wipe", "Clock wipe", "wipe"),
+        ("simple-zoom", "Zoom in", "zoom"),
+        ("cross-zoom", "Zoom blur", "zoom"),
+        ("pixelize", "Pixelate", "stylised"),
+        ("dreamy", "Dreamy", "stylised"),
+    ];
+    let actual: Vec<(&str, &str, &str)> = TRANSITION_PRESETS
+        .iter()
+        .map(|preset| (preset.id, preset.name, preset.category))
+        .collect();
+    assert_eq!(actual, expected);
+}
+
+#[test]
+fn every_transition_shader_validates() {
+    for preset in TRANSITION_PRESETS {
+        let source = assemble_shader(preset.source);
+        let module = naga::front::wgsl::parse_str(&source)
+            .unwrap_or_else(|error| panic!("{}: {}", preset.id, error.emit_to_string(&source)));
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .unwrap_or_else(|error| panic!("{}: {error}", preset.id));
+    }
+}
+
+/// Every ported formula must land exactly on the outgoing frame at progress 0 and the incoming
+/// frame at progress 1. Deviations from the 1e-4 budget, with the original's reason:
+/// - cross-zoom blurs 41 samples per pixel, so its endpoints are only exact to the blur precision
+///   (0.02 here); every sample is still the same frame, so the error is rounding only.
+/// - pixelize is exact: min(progress, 1 - progress) is 0 at both endpoints, so the pixel step is 0.
+/// - fade-color and fade-grayscale are exact: their inner smoothstep phases reach 1 exactly.
+#[test]
+fn every_transition_matches_the_endpoint_frames() {
+    for preset in TRANSITION_PRESETS {
+        let tolerance = if preset.id == "cross-zoom" {
+            0.02
+        } else {
+            1e-4
+        };
+        for progress in [0.0_f32, 1.0] {
+            let expected_field: fn([f32; 2]) -> [f32; 4] = if progress == 0.0 {
+                from_field
+            } else {
+                to_field
+            };
+            for y in GRID {
+                for x in GRID {
+                    let uv = [x, y];
+                    let actual = reference_at(preset.id, uv, progress);
+                    let expected = expected_field(uv);
+                    let error = max_channel_error(actual, expected);
+                    assert!(
+                        error <= tolerance,
+                        "{} at progress {progress} uv {uv:?}: {actual:?} != {expected:?}",
+                        preset.id
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn fade_is_a_linear_crossfade() {
+    let progress = 0.25_f32;
+    for y in GRID {
+        for x in GRID {
+            let uv = [x, y];
+            let from = from_field(uv);
+            let to = to_field(uv);
+            let expected: [f32; 4] = std::array::from_fn(|i| 0.75 * from[i] + 0.25 * to[i]);
+            assert_eq!(reference_at("fade", uv, progress), expected);
+        }
+    }
+}
+
+/// wipe, default direction (1, -1) and smoothness 0.5, at progress 0.5, uv (0.1, 0.9):
+///   v = normalize((1, -1)) / (|0.7071| + |0.7071|) = (0.5, -0.5)
+///   d = 0.5*0.5 + (-0.5)*0.5 = 0
+///   v·uv = 0.5*0.1 + (-0.5)*0.9 = -0.4
+///   threshold = d - 0.5 + progress*(1 + smoothness) = 0 - 0.5 + 0.75 = 0.25
+///   v·uv - threshold = -0.65, and smoothstep(-0.5, 0, -0.65) = 0 because -0.65 < -0.5
+///   m = (1 - step(0.5, 0)) * (1 - 0) = 1
+/// so the pixel is fully on the incoming frame: to(uv) = (0.9, 0.5, 0.9, 1).
+#[test]
+fn wipe_half_way_leaves_the_trailing_corner_on_the_incoming_frame() {
+    let uv = [0.1, 0.9];
+    let actual = reference_at("wipe", uv, 0.5);
+    let expected = [1.0 - 0.1, 0.5, 0.9, 1.0];
+    assert_eq!(actual, expected);
+}
+
+#[test]
+fn uniform_buffer_is_80_bytes_and_slots_are_unique() {
+    assert_eq!(std::mem::size_of::<pipeline::TransitionUniformBuffer>(), 80);
+    for preset in TRANSITION_PRESETS {
+        let mut used = std::collections::HashSet::new();
+        for param in preset.params {
+            let (vector, offset, len) = parse_slot(param.slot);
+            assert!(
+                vector < 4,
+                "{} {}: slot outside p0..p3",
+                preset.id,
+                param.name
+            );
+            assert!(
+                offset + len <= 4,
+                "{} {}: slot straddles two vec4s",
+                preset.id,
+                param.name
+            );
+            assert_eq!(
+                len,
+                param.kind.components(),
+                "{} {}: slot width",
+                preset.id,
+                param.name
+            );
+            assert_eq!(
+                param.default.len(),
+                len,
+                "{} {}: default width",
+                preset.id,
+                param.name
+            );
+            assert!(
+                param.default.iter().all(|value| value.is_finite()),
+                "{} {}: non finite default",
+                preset.id,
+                param.name
+            );
+            for component in offset..offset + len {
+                assert!(
+                    used.insert((vector, component)),
+                    "{} {}: slot component p{vector}.{component} is used twice",
+                    preset.id,
+                    param.name
+                );
+            }
+            if let (Some(min), Some(max)) = (param.min, param.max) {
+                for value in param.default {
+                    assert!(
+                        *value >= min && *value <= max,
+                        "{} {}: default outside range",
+                        preset.id,
+                        param.name
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn packing_rejects_bad_params_and_defaults_fill_the_gaps() {
+    let wipe = preset("wipe");
+    let slots = presets::pack_params(wipe, &[]).unwrap();
+    assert_eq!(slots[0], [1.0, -1.0, 0.5, 0.0]);
+    assert!(matches!(
+        presets::pack_params(wipe, &[("unknown", &[0.0])]),
+        Err(TransitionError::UnknownParam { .. })
+    ));
+    assert!(matches!(
+        presets::pack_params(wipe, &[("direction", &[1.0])]),
+        Err(TransitionError::InvalidParam { expected: 2, .. })
+    ));
+    assert!(matches!(
+        presets::pack_params(wipe, &[("smoothness", &[f32::NAN])]),
+        Err(TransitionError::NonFiniteParam { .. })
+    ));
+    let overridden = presets::pack_params(wipe, &[("direction", &[0.0, -1.0])]).unwrap();
+    assert_eq!(overridden[0], [0.0, -1.0, 0.5, 0.0]);
+    assert!(
+        reference::evaluate("nope", [0.5, 0.5], 0.5, 1.0, &[], &from_field, &to_field).is_none()
+    );
+}
+
+// No async runtime is needed for the native adapter acquisition.
+fn block_on<F: std::future::Future>(future: F) -> F::Output {
+    struct WakeThread(std::thread::Thread);
+    impl std::task::Wake for WakeThread {
+        fn wake(self: std::sync::Arc<Self>) {
+            self.0.unpark();
+        }
+    }
+    let waker = std::task::Waker::from(std::sync::Arc::new(WakeThread(std::thread::current())));
+    let mut context = std::task::Context::from_waker(&waker);
+    let mut future = std::pin::pin!(future);
+    loop {
+        match future.as_mut().poll(&mut context) {
+            std::task::Poll::Ready(value) => return value,
+            std::task::Poll::Pending => std::thread::park(),
+        }
+    }
+}
+
+const GPU_SIZE: u32 = 16;
+
+/// GL-convention uv of the centre of texel (x, y) when row 0 is the top row.
+fn texel_uv(x: u32, y: u32) -> [f32; 2] {
+    [
+        (x as f32 + 0.5) / GPU_SIZE as f32,
+        1.0 - (y as f32 + 0.5) / GPU_SIZE as f32,
+    ]
+}
+
+/// The 16x16 input fields exactly as the GPU stores and samples them: channels quantised to 8 bits
+/// and reconstructed with the pipeline's clamp-to-edge linear sampler.
+///
+/// The native test feeds these to the reference so the comparison isolates the transition maths
+/// from the texture's quantisation and edge clamping. Without it, formulas that read outside
+/// `[0, 1]` (push, push-eased, dreamy, ...) differ by up to half a texel at the borders, which is
+/// a sampling artefact rather than a divergence from the GLSL.
+struct FieldTexture {
+    texels: Vec<[f32; 4]>,
+}
+
+impl FieldTexture {
+    fn new(field: fn([f32; 2]) -> [f32; 4]) -> Self {
+        let mut texels = Vec::with_capacity((GPU_SIZE * GPU_SIZE) as usize);
+        for y in 0..GPU_SIZE {
+            for x in 0..GPU_SIZE {
+                texels.push(
+                    field(texel_uv(x, y))
+                        .map(|channel| (channel.clamp(0.0, 1.0) * 255.0).round() / 255.0),
+                );
+            }
+        }
+        Self { texels }
+    }
+
+    /// Bilinear tap with clamp-to-edge addressing, in the GL uv convention.
+    fn sample(&self, uv: [f32; 2]) -> [f32; 4] {
+        let size = GPU_SIZE as f32;
+        let x = uv[0] * size - 0.5;
+        let y = (1.0 - uv[1]) * size - 0.5;
+        let x0 = x.floor();
+        let y0 = y.floor();
+        let tx = x - x0;
+        let ty = y - y0;
+        let texel = |ix: f32, iy: f32| {
+            let ix = (ix as i32).clamp(0, GPU_SIZE as i32 - 1) as usize;
+            let iy = (iy as i32).clamp(0, GPU_SIZE as i32 - 1) as usize;
+            self.texels[iy * GPU_SIZE as usize + ix]
+        };
+        let top = lerp4(texel(x0, y0), texel(x0 + 1.0, y0), tx);
+        let bottom = lerp4(texel(x0, y0 + 1.0), texel(x0 + 1.0, y0 + 1.0), tx);
+        lerp4(top, bottom, ty)
+    }
+}
+
+fn lerp4(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
+    std::array::from_fn(|i| a[i] * (1.0 - t) + b[i] * t)
+}
+
+fn upload_field(
+    context: &gpu::GpuContext,
+    field: fn([f32; 2]) -> [f32; 4],
+    bgra: bool,
+) -> wgpu::Texture {
+    let mut pixels = Vec::with_capacity((GPU_SIZE * GPU_SIZE * 4) as usize);
+    for y in 0..GPU_SIZE {
+        for x in 0..GPU_SIZE {
+            let color = field(texel_uv(x, y));
+            let rgb = color.map(|channel| (channel.clamp(0.0, 1.0) * 255.0).round() as u8);
+            pixels.extend_from_slice(&if bgra {
+                [rgb[2], rgb[1], rgb[0], rgb[3]]
+            } else {
+                [rgb[0], rgb[1], rgb[2], rgb[3]]
+            });
+        }
+    }
+    let texture = context.create_render_texture(GPU_SIZE, GPU_SIZE, "transition-input");
+    context.queue().write_texture(
+        texture.as_image_copy(),
+        &pixels,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(GPU_SIZE * 4),
+            rows_per_image: Some(GPU_SIZE),
+        },
+        texture.size(),
+    );
+    texture
+}
+
+fn read_back(context: &gpu::GpuContext, texture: &wgpu::Texture) -> Vec<u8> {
+    let unpadded = GPU_SIZE * 4;
+    let stride = unpadded.div_ceil(256) * 256;
+    let buffer = context.device().create_buffer(&wgpu::BufferDescriptor {
+        label: Some("transition-readback"),
+        size: (stride * GPU_SIZE) as u64,
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut encoder = context.device().create_command_encoder(&Default::default());
+    encoder.copy_texture_to_buffer(
+        texture.as_image_copy(),
+        wgpu::TexelCopyBufferInfo {
+            buffer: &buffer,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(stride),
+                rows_per_image: Some(GPU_SIZE),
+            },
+        },
+        texture.size(),
+    );
+    context.queue().submit([encoder.finish()]);
+    let (tx, rx) = std::sync::mpsc::channel();
+    buffer
+        .slice(..)
+        .map_async(wgpu::MapMode::Read, move |result| {
+            tx.send(result).unwrap();
+        });
+    context
+        .device()
+        .poll(wgpu::PollType::wait_indefinitely())
+        .unwrap();
+    rx.recv().unwrap().unwrap();
+    let mapped = buffer.slice(..).get_mapped_range();
+    let mut pixels = Vec::with_capacity((unpadded * GPU_SIZE) as usize);
+    for row in 0..GPU_SIZE as usize {
+        pixels.extend_from_slice(
+            &mapped[row * stride as usize..row * stride as usize + unpadded as usize],
+        );
+    }
+    drop(mapped);
+    buffer.unmap();
+    pixels
+}
+
+/// Explicit opt-in: lack of a real adapter is a failure, never a silent pass.
+#[test]
+#[ignore = "requires a native GPU; run cargo test -p effects native_gpu_transitions -- --ignored --nocapture"]
+fn native_gpu_transitions_match_reference() {
+    let context = block_on(gpu::GpuContext::new()).expect("native GPU adapter required");
+    println!("GPU adapter: {:?}", context.adapter().get_info());
+    let pipeline = TransitionPipeline::new(&context);
+    let bgra = context.texture_format() == wgpu::TextureFormat::Bgra8Unorm;
+    let from_texture = upload_field(&context, from_field, bgra);
+    let to_texture = upload_field(&context, to_field, bgra);
+    // Feed the reference the same quantised, bilinearly filtered fields the shader reads.
+    let from_sample = FieldTexture::new(from_field);
+    let to_sample = FieldTexture::new(to_field);
+    let from_sampler = |uv: [f32; 2]| from_sample.sample(uv);
+    let to_sampler = |uv: [f32; 2]| to_sample.sample(uv);
+    let mut compared = 0;
+    let mut max_error = 0.0_f32;
+    for preset in TRANSITION_PRESETS {
+        // cross-zoom averages 41 bilinear taps, so its blur precision is looser than the rest.
+        let tolerance = if preset.id == "cross-zoom" {
+            8.0 / 255.0
+        } else {
+            3.0 / 255.0
+        };
+        for progress in [0.0_f32, 0.25, 0.5, 0.75, 1.0] {
+            let output = pipeline
+                .render(
+                    &context,
+                    &from_texture,
+                    &to_texture,
+                    GPU_SIZE,
+                    GPU_SIZE,
+                    preset.id,
+                    progress,
+                    &[],
+                )
+                .unwrap();
+            let pixels = read_back(&context, &output);
+            for y in 0..GPU_SIZE {
+                for x in 0..GPU_SIZE {
+                    let uv = texel_uv(x, y);
+                    let expected = reference::evaluate(
+                        preset.id,
+                        uv,
+                        progress,
+                        1.0,
+                        &[],
+                        &from_sampler,
+                        &to_sampler,
+                    )
+                    .unwrap_or_else(|| panic!("{} has no reference implementation", preset.id));
+                    let offset = ((y * GPU_SIZE + x) * 4) as usize;
+                    for channel in 0..4 {
+                        let byte = if bgra && channel < 3 {
+                            pixels[offset + 2 - channel]
+                        } else {
+                            pixels[offset + channel]
+                        };
+                        let actual = byte as f32 / 255.0;
+                        let error = (actual - expected[channel]).abs();
+                        max_error = max_error.max(error);
+                        assert!(
+                            error <= tolerance,
+                            "{} progress {progress} pixel ({x}, {y}) channel {channel}: \
+                             {actual} != {}",
+                            preset.id,
+                            expected[channel]
+                        );
+                        compared += 1;
+                    }
+                }
+            }
+        }
+    }
+    println!("GPU: {compared} channel comparisons; max error {max_error}");
+}

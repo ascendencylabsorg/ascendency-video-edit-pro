@@ -23,3 +23,5 @@ licensed under the Apache License, Version 2.0.
 Read aloud uses the Kokoro-82M voice model (onnx-community/Kokoro-82M-v1.0-ONNX, Apache-2.0), which is
 downloaded by the user's browser from Hugging Face and is not distributed with this product.
 This product does not include eSpeak NG.
+
+Transition shaders in rust/crates/effects/src/shaders/transitions are ported from GL Transitions (https://github.com/gl-transitions/gl-transitions), MIT licence, see LICENSES/gl-transitions-MIT.txt.
