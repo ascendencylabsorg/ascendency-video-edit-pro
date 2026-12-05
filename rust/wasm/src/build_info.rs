@@ -7,6 +7,7 @@ pub fn get_renderer_build_info() -> String {
         "crateVersion": env!("CARGO_PKG_VERSION"),
         "sourceDigest": env!("RENDERER_SOURCE_DIGEST"),
         "effectShaderIds": ::effects::EFFECT_SHADERS.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+        "transitionPresetIds": ::effects::TRANSITION_PRESETS.iter().map(|preset| preset.id).collect::<Vec<_>>(),
         "colourContract": "colour-grade v1",
     })
     .to_string()
@@ -23,6 +24,23 @@ mod tests {
         assert_eq!(
             info["effectShaderIds"],
             serde_json::json!(["gaussian-blur", "colour-grade"])
+        );
+        assert_eq!(
+            info["transitionPresetIds"],
+            serde_json::json!([
+                "fade",
+                "fade-color",
+                "fade-grayscale",
+                "push",
+                "wipe",
+                "push-eased",
+                "circle-open",
+                "radial-wipe",
+                "simple-zoom",
+                "cross-zoom",
+                "pixelize",
+                "dreamy"
+            ])
         );
     }
 }
