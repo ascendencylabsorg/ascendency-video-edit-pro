@@ -59,7 +59,27 @@ mod tests {
                 "burn",
                 "swap",
                 "squeeze",
-                "fly-eye"
+                "fly-eye",
+                "whip-pan",
+                "whip-spin",
+                "whip-tilt",
+                "bounce",
+                "zoom-in-out",
+                "rotate-scale-fade",
+                "simple-flip",
+                "grid-flip",
+                "page-curl",
+                "window-blinds",
+                "wind",
+                "clock-wipe",
+                "heart-wipe",
+                "star-wipe",
+                "diamond-wipe",
+                "hexagonalize",
+                "glitch-memories",
+                "film-burn",
+                "light-streaks",
+                "tv-off"
             ])
         );
     }

@@ -777,6 +777,832 @@ pub fn evaluate(
                 tex_to[3] * progress + tex_from[3] * inv,
             ]
         }
+        "whip-pan" => {
+            let direction = v2(param("direction"));
+            let blur = f1(param("blur"));
+            let d = [sign(direction[0]), sign(direction[1])];
+            let p = progress;
+            let h = 1.0 - (2.0 * p - 1.0).abs();
+            let e = 0.5 * h * (0.1 + 0.9 * h * h);
+            let pos = if p < 0.5 { e } else { 1.0 - e };
+            let blur_len = blur * h * (0.1 + 2.7 * h * h) / 2.8;
+            let q = [uv[0] - d[0] * pos, uv[1] - d[1] * pos];
+            let jitter = rand(uv);
+            let mut color = [0.0_f32; 3];
+            let mut alpha = 0.0_f32;
+            for i in 0..24 {
+                let t = (i as f32 + jitter) / 24.0 - 0.5;
+                let sq = [q[0] + d[0] * t * blur_len, q[1] + d[1] * t * blur_len];
+                let c = if (sq[0] - 0.5) * -d[0] + (sq[1] - 0.5) * -d[1]
+                    < 0.5 * (d[0] * d[0] + d[1] * d[1])
+                {
+                    sample(from, sq)
+                } else {
+                    sample(to, [sq[0] + d[0], sq[1] + d[1]])
+                };
+                for (channel, value) in color.iter_mut().enumerate() {
+                    *value += c[channel] * c[3];
+                }
+                alpha += c[3];
+            }
+            let divisor = alpha.max(1e-5);
+            [
+                color[0] / divisor,
+                color[1] / divisor,
+                color[2] / divisor,
+                alpha / 24.0,
+            ]
+        }
+        "whip-spin" => {
+            let turns = f1(param("turns"));
+            let blur = f1(param("blur"));
+            let chroma = f1(param("chroma"));
+            let zoom_uniform = f1(param("zoom"));
+            let p = progress;
+            let h = 1.0 - (2.0 * p - 1.0).abs();
+            let shutter = blur * 0.1 * h;
+            let scale = 1.0 + zoom_uniform * h * h * h;
+            let q = [(uv[0] - 0.5) * ratio, uv[1] - 0.5];
+            let jitter = whip_hash([uv[0] * ratio * 731.0, uv[1] * 731.0]);
+            let mut color = [0.0_f32; 3];
+            let mut weight = [0.0_f32; 3];
+            let mut alpha = 0.0_f32;
+            for i in 0..24 {
+                let s = (i as f32 + jitter) / 24.0 - 0.5;
+                let t = (p + s * shutter).clamp(0.0, 1.0);
+                let a = roll_angle(t, turns);
+                let (c, sn) = (a.cos(), a.sin());
+                let r = [
+                    (c * q[0] + sn * q[1]) / scale,
+                    (-sn * q[0] + c * q[1]) / scale,
+                ];
+                let suv = fold_mirror([r[0] / ratio + 0.5, r[1] + 0.5]);
+                let col = if t < 0.5 {
+                    sample(from, suv)
+                } else {
+                    sample(to, suv)
+                };
+                let w = [
+                    (1.0 - 4.0 * chroma * s).max(0.0),
+                    1.0,
+                    (1.0 + 4.0 * chroma * s).max(0.0),
+                ];
+                for channel in 0..3 {
+                    color[channel] += col[channel] * col[3] * w[channel];
+                    weight[channel] += col[3] * w[channel];
+                }
+                alpha += col[3];
+            }
+            [
+                color[0] / weight[0].max(1e-5),
+                color[1] / weight[1].max(1e-5),
+                color[2] / weight[2].max(1e-5),
+                alpha / 24.0,
+            ]
+        }
+        "whip-tilt" => {
+            let down = f1(param("down")) != 0.0;
+            let blur = f1(param("blur"));
+            let chroma = f1(param("chroma"));
+            let perspective = f1(param("perspective"));
+            let p = progress;
+            let h = 1.0 - (2.0 * p - 1.0).abs();
+            let shutter = blur * 0.25 * h * h;
+            let half_fov = mix1(15.0, 45.0, perspective) * PI / 180.0;
+            let dist = 0.5 / half_fov.tan();
+            let mut q = [(uv[0] - 0.5) * ratio, uv[1] - 0.5];
+            if down {
+                q[1] = -q[1];
+            }
+            let jitter = whip_hash([uv[0] * ratio * 731.0, uv[1] * 731.0]);
+            let mut color = [0.0_f32; 3];
+            let mut weight = [0.0_f32; 3];
+            let mut alpha = 0.0_f32;
+            for i in 0..24 {
+                let s = (i as f32 + jitter) / 24.0 - 0.5;
+                let t = (p + s * shutter).clamp(0.0, 1.0);
+                let a = 2.0 * half_fov * tilt(t);
+                let denom = (half_fov - a).cos();
+                let r = [q[0] * half_fov.cos() / denom, q[1] * half_fov.cos() / denom];
+                let c0 = a.cos();
+                let s0 = a.sin();
+                let d0 = [r[1] * c0 + dist * s0, dist * c0 - r[1] * s0];
+                let b = a - 2.0 * half_fov;
+                let c1 = b.cos();
+                let s1 = b.sin();
+                let d1 = [r[1] * c1 + dist * s1, dist * c1 - r[1] * s1];
+                let incoming = d1[1] > d0[1];
+                let d = if incoming { d1 } else { d0 };
+                let mut hit = [dist / d[1] * r[0], dist / d[1] * d[0]];
+                if down {
+                    hit[1] = -hit[1];
+                }
+                let suv = fold_mirror([hit[0] / ratio + 0.5, hit[1] + 0.5]);
+                let col = if incoming {
+                    sample(to, suv)
+                } else {
+                    sample(from, suv)
+                };
+                let w = [
+                    (1.0 - 4.0 * chroma * s).max(0.0),
+                    1.0,
+                    (1.0 + 4.0 * chroma * s).max(0.0),
+                ];
+                for channel in 0..3 {
+                    color[channel] += col[channel] * col[3] * w[channel];
+                    weight[channel] += col[3] * w[channel];
+                }
+                alpha += col[3];
+            }
+            [
+                color[0] / weight[0].max(1e-5),
+                color[1] / weight[1].max(1e-5),
+                color[2] / weight[2].max(1e-5),
+                alpha / 24.0,
+            ]
+        }
+        "bounce" => {
+            let shadow_colour = v4(param("shadow_colour"));
+            let shadow_height = f1(param("shadow_height"));
+            let bounces = f1(param("bounces"));
+            let time = progress;
+            let stime = (time * PI / 2.0).sin();
+            let phase = time * PI * bounces;
+            let y = phase.cos().abs() * (1.0 - stime);
+            let d = uv[1] - y;
+            let to_color = sample(to, uv);
+            let shadow = step(d, shadow_height)
+                * (1.0
+                    - mix1(
+                        ((d / shadow_height) * shadow_colour[3]) + (1.0 - shadow_colour[3]),
+                        1.0,
+                        smoothstep(0.95, 1.0, progress),
+                    ))
+                * to_color[3];
+            mix4(
+                mix4(
+                    to_color,
+                    [shadow_colour[0], shadow_colour[1], shadow_colour[2], 1.0],
+                    shadow,
+                ),
+                sample(from, [uv[0], uv[1] + (1.0 - y)]),
+                step(d, 0.0),
+            )
+        }
+        "zoom-in-out" => {
+            let zoom_from = smoothstep(0.0, 1.0, progress * 2.0);
+            let zoom_to = smoothstep(0.0, 1.0, (1.0 - progress) * 2.0);
+            let crossfade = smoothstep(0.4, 0.6, progress);
+            mix4(
+                sample(from, zoom(uv, zoom_from)),
+                sample(to, zoom(uv, zoom_to)),
+                crossfade,
+            )
+        }
+        "rotate-scale-fade" => {
+            let center = v2(param("center"));
+            let rotations = f1(param("rotations"));
+            let scale = f1(param("scale"));
+            let back_color = v4(param("backColor"));
+            let difference = [uv[0] - center[0], uv[1] - center[1]];
+            let dir = normalize(difference);
+            let dist = len2(difference);
+            let angle = 2.0 * PI * rotations * progress;
+            let (c, s) = (angle.cos(), angle.sin());
+            let current_scale = mix1(scale, 1.0, 2.0 * (progress - 0.5).abs());
+            let rotated_dir = [dir[0] * c - dir[1] * s, dir[0] * s + dir[1] * c];
+            let rotated_uv = [
+                center[0] + rotated_dir[0] * dist / current_scale,
+                center[1] + rotated_dir[1] * dist / current_scale,
+            ];
+            if rotated_uv[0] < 0.0
+                || rotated_uv[0] > 1.0
+                || rotated_uv[1] < 0.0
+                || rotated_uv[1] > 1.0
+            {
+                back_color
+            } else {
+                mix4(sample(from, rotated_uv), sample(to, rotated_uv), progress)
+            }
+        }
+        "simple-flip" => {
+            let x = (uv[0] - 0.5) / (progress - 0.5).abs() * 0.5 + 0.5;
+            let a = sample(from, [x, uv[1]]);
+            let b = sample(to, [x, uv[1]]);
+            let mixed = mix4(a, b, step(0.5, progress));
+            scale4(mixed, step((uv[0] - 0.5).abs(), (progress - 0.5).abs()))
+        }
+        "grid-flip" => {
+            let size = v2(param("size"));
+            let pause = f1(param("pause"));
+            let divider_width = f1(param("dividerWidth"));
+            let bgcolor = v4(param("bgcolor"));
+            let randomness = f1(param("randomness"));
+            // size is an ivec2 in the original, so `vec2(size)` truncates.
+            let grid = [
+                ((size[0] as i32) as f32).max(1.0),
+                ((size[1] as i32) as f32).max(1.0),
+            ];
+            let frame = [ratio, 1.0];
+            let tile_size = [frame[0] / grid[0], frame[1] / grid[1]];
+            let cell = [
+                (uv[0] * grid[0]).floor().clamp(0.0, grid[0] - 1.0),
+                (uv[1] * grid[1]).floor().clamp(0.0, grid[1] - 1.0),
+            ];
+            let pos = [uv[0] * frame[0], uv[1] * frame[1]];
+            let gap_open = gf_gap_amount(progress, pause);
+            let min_side = tile_size[0].min(tile_size[1]);
+            let gap = divider_width.clamp(0.0, 0.4) * min_side * gap_open;
+            let half_tile = [0.5 * tile_size[0] - gap, 0.5 * tile_size[1] - gap];
+            let eye = GF_EYE * tile_size[0].max(tile_size[1]);
+            let pause_phase = 0.6 * gf_pause_part(pause);
+            let qp = ((progress - pause_phase) / (1.0 - 2.0 * pause_phase)).clamp(0.0, 1.0);
+            let stagger = if grid[0] * grid[1] > 1.5 {
+                GF_STAGGER
+            } else {
+                0.0
+            };
+
+            let mut c1 = [0.0_f32; 4];
+            let mut c2 = [0.0_f32; 4];
+            let mut m1 = 0.0_f32;
+            let mut m2 = 0.0_f32;
+            let mut z1 = 1e9_f32;
+            let mut z2 = 1e9_f32;
+            let mut rest1 = true;
+            let mut rest2 = true;
+            let mut shadow_bg = 0.0_f32;
+            let mut shadow_flip = 0.0_f32;
+
+            for j in -1..=1 {
+                for i in -1..=1 {
+                    let nc = [cell[0] + i as f32, cell[1] + j as f32];
+                    if nc[0] < 0.0 || nc[1] < 0.0 || nc[0] > grid[0] - 1.0 || nc[1] > grid[1] - 1.0
+                    {
+                        continue;
+                    }
+                    let t = gf_flip_time(nc, grid, qp, stagger, randomness);
+                    let a = PI * t;
+                    let mut ca = a.cos();
+                    let mut sa = a.sin();
+                    let rest = t <= 0.0 || t >= 1.0;
+                    if rest {
+                        ca = if t <= 0.0 { 1.0 } else { -1.0 };
+                        sa = 0.0;
+                    }
+                    let center = [(nc[0] + 0.5) * tile_size[0], (nc[1] + 0.5) * tile_size[1]];
+                    let lq = [pos[0] - center[0], pos[1] - center[1]];
+
+                    let lift = 0.05 * gap_open * min_side + 0.35 * half_tile[0] * sa;
+                    let sh_offset = [-GF_LIGHT[0] * lift, -GF_LIGHT[1] * lift];
+                    let sh_half = [half_tile[0] * ca.abs() + 0.5 * lift, half_tile[1]];
+                    let sh = gf_box_shadow(
+                        [lq[0] - sh_offset[0], lq[1] - sh_offset[1]],
+                        sh_half,
+                        0.01 * min_side + 0.5 * lift,
+                    );
+                    shadow_bg = 1.0 - (1.0 - shadow_bg) * (1.0 - 0.45 * gap_open * sh);
+                    shadow_flip = shadow_flip.max(0.45 * sa * sa * sh);
+
+                    let den = eye * ca - lq[0] * sa;
+                    if den.abs() < 1e-6 {
+                        continue;
+                    }
+                    let s = eye * ca / den;
+                    if s <= 0.0 {
+                        continue;
+                    }
+                    let hit = [s * lq[0], s * lq[1], eye * (1.0 - s)];
+                    let uu = hit[0] * ca - hit[2] * sa;
+                    let xa = half_tile[0] * ca * eye / (eye + half_tile[0] * sa);
+                    let xb = -half_tile[0] * ca * eye / (eye - half_tile[0] * sa);
+                    let dx = (lq[0] - xa.min(xb)).min(xa.max(xb) - lq[0]);
+                    let dy = (half_tile[1] - hit[1].abs()) / s;
+                    let e = (GF_EDGE.min(gap)).max(GF_EDGE * (8.0 * sa).min(1.0));
+                    let m = gf_aa(dx.min(dy), e);
+                    if m <= 0.0 {
+                        continue;
+                    }
+
+                    let front = ca > 0.0;
+                    let src = [
+                        (center[0] + if front { uu } else { -uu }) / frame[0],
+                        (center[1] + hit[1]) / frame[1],
+                    ];
+                    let mut col = if front {
+                        sample(from, src)
+                    } else {
+                        sample(to, src)
+                    };
+                    if !rest {
+                        let nx = if front { sa } else { -sa };
+                        let lit = ca.abs() + nx * GF_LIGHT[0];
+                        let shade =
+                            mix1(0.35, 1.0, lit.clamp(0.0, 1.0)) + 0.25 * (lit - 1.0).max(0.0);
+                        for value in col.iter_mut().take(3) {
+                            *value *= shade;
+                        }
+                        let edge_glow =
+                            0.12 * sa * (1.0 - smoothstep(0.0, 3.0 * GF_EDGE, dx.min(dy)));
+                        for value in col.iter_mut().take(3) {
+                            *value += edge_glow;
+                        }
+                    }
+
+                    if s < z1 {
+                        c2 = c1;
+                        m2 = m1;
+                        z2 = z1;
+                        rest2 = rest1;
+                        c1 = col;
+                        m1 = m;
+                        z1 = s;
+                        rest1 = rest;
+                    } else if s < z2 {
+                        c2 = col;
+                        m2 = m;
+                        z2 = s;
+                        rest2 = rest;
+                    }
+                }
+            }
+
+            let mut color = bgcolor;
+            let dark = 1.0 - shadow_bg.max(shadow_flip).clamp(0.0, 1.0);
+            for value in color.iter_mut().take(3) {
+                *value *= dark;
+            }
+            if rest2 {
+                for value in c2.iter_mut().take(3) {
+                    *value *= 1.0 - shadow_flip;
+                }
+            }
+            if rest1 {
+                for value in c1.iter_mut().take(3) {
+                    *value *= 1.0 - shadow_flip;
+                }
+            }
+            let color = mix4(color, c2, m2);
+            mix4(color, c1, m1)
+        }
+        "page-curl" => {
+            let amount = progress * (CURL_MAX_AMOUNT - CURL_MIN_AMOUNT) + CURL_MIN_AMOUNT;
+            let cylinder_center = amount;
+            let cylinder_angle = 2.0 * PI * amount;
+
+            let angle = 100.0 * PI / 180.0;
+            let c = (-angle).cos();
+            let s = (-angle).sin();
+            let rotation = [[c, s, 0.0], [-s, c, 0.0], [-0.801, 0.8900, 1.0]];
+            let c2 = angle.cos();
+            let s2 = angle.sin();
+            let rrotation = [[c2, s2, 0.0], [-s2, c2, 0.0], [0.98500, 0.985, 1.0]];
+
+            let point = mat3_mul(rotation, [uv[0], uv[1], 1.0]);
+            let yc = point[1] - cylinder_center;
+
+            if yc < -CURL_CYLINDER_RADIUS {
+                return Some(curl_behind_surface(
+                    uv,
+                    yc,
+                    point,
+                    rrotation,
+                    amount,
+                    cylinder_angle,
+                    from,
+                    to,
+                ));
+            }
+
+            if yc > CURL_CYLINDER_RADIUS {
+                return Some(sample(from, uv));
+            }
+
+            let hit_angle = (clamp_unit(yc / CURL_CYLINDER_RADIUS).acos() + cylinder_angle) - PI;
+
+            let hit_angle_mod = hit_angle - (2.0 * PI) * (hit_angle / (2.0 * PI)).floor();
+            if (hit_angle_mod > PI && amount < 0.5) || (hit_angle_mod > PI / 2.0 && amount < 0.0) {
+                return Some(curl_see_through(
+                    yc,
+                    uv,
+                    rotation,
+                    rrotation,
+                    cylinder_angle,
+                    from,
+                    to,
+                ));
+            }
+
+            let point2 = curl_hit_point(hit_angle, point, rrotation);
+
+            if point2[0] < 0.0 || point2[1] < 0.0 || point2[0] > 1.0 || point2[1] > 1.0 {
+                return Some(curl_see_through_with_shadow(
+                    yc,
+                    uv,
+                    point2,
+                    rotation,
+                    rrotation,
+                    amount,
+                    cylinder_angle,
+                    from,
+                    to,
+                ));
+            }
+
+            let mut color = curl_backside(yc, point2, from);
+
+            let other_color = if yc < 0.0 {
+                let dx = point2[0] - 0.5;
+                let dy = point2[1] - 0.5;
+                let mut shado = 1.0 - (len2([dx, dy]) / 0.71);
+                let nyc = -yc / CURL_CYLINDER_RADIUS;
+                shado *= nyc * nyc * nyc;
+                shado *= 0.5;
+                [0.0, 0.0, 0.0, shado * sample(to, uv)[3]]
+            } else {
+                sample(from, uv)
+            };
+
+            color = curl_anti_alias(color, other_color, CURL_CYLINDER_RADIUS - yc.abs());
+
+            let cl = curl_see_through_with_shadow(
+                yc,
+                uv,
+                point2,
+                rotation,
+                rrotation,
+                amount,
+                cylinder_angle,
+                from,
+                to,
+            );
+            let dist = curl_distance_to_edge(point2);
+
+            curl_anti_alias(color, cl, dist)
+        }
+        "window-blinds" => {
+            let mut t = progress;
+            let stripes = (uv[1] * 100.0 * progress).floor();
+            // GLSL mod(stripes, 2.0) = stripes - 2.0 * floor(stripes / 2.0).
+            if stripes - 2.0 * (stripes / 2.0).floor() == 0.0 {
+                t *= 2.0 - 0.5;
+            }
+            mix4(
+                sample(from, uv),
+                sample(to, uv),
+                mix1(t, progress, smoothstep(0.8, 1.0, progress)),
+            )
+        }
+        "wind" => {
+            let size = f1(param("size"));
+            let reversed = f1(param("reversed")) != 0.0;
+            let x = if reversed { 1.0 - uv[0] } else { uv[0] };
+            let r = rand([0.0, uv[1]]);
+            let m = smoothstep(
+                0.0,
+                -size,
+                x * (1.0 - size) + size * r - (progress * (1.0 + size)),
+            );
+            mix4(sample(from, uv), sample(to, uv), m)
+        }
+        "clock-wipe" => {
+            let starting_angle = f1(param("startingAngle"));
+            let offset = starting_angle * PI / 180.0;
+            let angle = (uv[1] - 0.5).atan2(uv[0] - 0.5) + offset;
+            let mut normalized_angle = (angle + PI) / (2.0 * PI);
+            normalized_angle -= normalized_angle.floor();
+            mix4(
+                sample(from, uv),
+                sample(to, uv),
+                step(normalized_angle, progress),
+            )
+        }
+        "heart-wipe" => {
+            let center = v2(param("center"));
+            let smoothness = f1(param("smoothness"));
+            let pulse = f1(param("pulse"));
+            let glow_color = &param("glowColor")[..3];
+            let glow = f1(param("glow"));
+            let a = sample(from, uv);
+            let b = sample(to, uv);
+            let asp = [ratio, 1.0];
+            let c = [center[0] * asp[0], center[1] * asp[1]];
+            let cx = center[0].clamp(0.0, 1.0) * ratio;
+            let full = heart_scale([0.0 - c[0], 0.0 - c[1]])
+                .max(heart_scale([ratio - c[0], 0.0 - c[1]]))
+                .max(heart_scale([0.0 - c[0], 1.0 - c[1]]))
+                .max(heart_scale([ratio - c[0], 1.0 - c[1]]))
+                .max(heart_scale([cx - c[0], 1.0 - c[1]]));
+            let sm = smoothness.max(0.001);
+            let full_margin = full + 4.0 * sm;
+
+            let p = progress;
+            let e = p * p * (2.0 - p);
+            let env = (HEART_PI * p).sin().max(0.0);
+            let beat = (HEART_TAU * 2.0 * p).sin() * env * env;
+            let s = full_margin * (e + 0.09 * pulse * beat).clamp(0.0, 1.0);
+            if s <= 0.0 {
+                return Some(a);
+            }
+
+            let q = [uv[0] * asp[0] - c[0], uv[1] * asp[1] - c[1]];
+            let d = s * sd_heart([q[0] / s + HEART_O[0], q[1] / s + HEART_O[1]]);
+            let m = smoothstep(0.0, sm, -d);
+            let col = mix4(a, b, m);
+            let light =
+                (-(d.max(0.0)) / (0.008 + sm)).exp() * (1.0 - m) * glow * (4.0 * env).min(1.0);
+            [
+                col[0] + glow_color[0] * light,
+                col[1] + glow_color[1] * light,
+                col[2] + glow_color[2] * light,
+                col[3],
+            ]
+        }
+        "star-wipe" => {
+            let border_thickness = f1(param("border_thickness"));
+            let star_rotation = f1(param("star_rotation"));
+            let border_color = v4(param("border_color"));
+            let star_center = v2(param("star_center"));
+            let progress_scaled = (2.0 * border_thickness + 1.0) * progress - border_thickness;
+            if star_in_star(uv, star_center, progress_scaled, star_rotation) {
+                sample(to, uv)
+            } else if star_in_star(
+                uv,
+                star_center,
+                progress_scaled + border_thickness,
+                star_rotation,
+            ) {
+                border_color
+            } else {
+                sample(from, uv)
+            }
+        }
+        "diamond-wipe" => {
+            let center = v2(param("center"));
+            let smoothness = f1(param("smoothness"));
+            let d = [(uv[0] - center[0]).abs() * ratio, (uv[1] - center[1]).abs()];
+            let far = [
+                center[0].max(1.0 - center[0]) * ratio,
+                center[1].max(1.0 - center[1]),
+            ];
+            let dist = (d[0] + d[1]) / (far[0] + far[1]);
+            let s = smoothness.max(0.001);
+            let m = smoothstep(0.0, s, progress * (1.0 + s) - dist);
+            mix4(sample(from, uv), sample(to, uv), m)
+        }
+        "hexagonalize" => {
+            let steps = f1(param("steps")) as i32;
+            let horizontal_hexagons = f1(param("horizontalHexagons"));
+            let mut dist = 2.0 * progress.min(1.0 - progress);
+            if steps > 0 {
+                dist = (dist * steps as f32).ceil() / steps as f32;
+            }
+            let size = (SQRT_3 / 3.0) * dist / horizontal_hexagons;
+            let point = if dist > 0.0 {
+                hex_point_from(hex_from_point(uv, size, ratio), size, ratio)
+            } else {
+                uv
+            };
+            mix4(sample(from, point), sample(to, point), progress)
+        }
+        "glitch-memories" => {
+            let block = [(uv[0] / 16.0).floor(), (uv[1] / 16.0).floor()];
+            let noise_offset = [
+                (progress * 1200.0).floor() / 64.0,
+                (progress * 3500.0).floor() / 64.0,
+            ];
+            let noise = [
+                block[0] / 64.0 + noise_offset[0],
+                block[1] / 64.0 + noise_offset[1],
+            ];
+            let amount = 0.3 * (1.0 - progress) * smoothstep(0.0, 0.05, progress);
+            let dist = [
+                (fract(noise[0]) - 0.5) * amount,
+                (fract(noise[1]) - 0.5) * amount,
+            ];
+            let red = [uv[0] + dist[0] * 0.2, uv[1] + dist[1] * 0.2];
+            let green = [uv[0] + dist[0] * 0.3, uv[1] + dist[1] * 0.3];
+            let blue = [uv[0] + dist[0] * 0.5, uv[1] + dist[1] * 0.5];
+            let center = mix4(sample(from, green), sample(to, green), progress);
+            [
+                mix4(sample(from, red), sample(to, red), progress)[0],
+                center[1],
+                mix4(sample(from, blue), sample(to, blue), progress)[2],
+                center[3],
+            ]
+        }
+        "film-burn" => {
+            let seed = f1(param("Seed"));
+            let mut p = uv;
+            let mut f = [0.0_f32; 3];
+            let mut i = 0.0_f32;
+            while i < 13.0 {
+                let horizontal = ((p[0] * fb_rand1(i, seed) * 6.0 + progress * 8.0)
+                    + fb_rand1(i + 1.43, seed))
+                .sin();
+                let vertical = ((p[1] * fb_rand1(i + 4.4, seed) * 6.0 + progress * 6.0)
+                    + fb_rand1(i + 2.4, seed))
+                .sin();
+                for value in f.iter_mut() {
+                    *value += horizontal * vertical;
+                }
+                let x = p[0]
+                    - fb_bilinear(
+                        fb_corners([progress * 1.3, progress * 1.3], i + 1.0, seed),
+                        [progress * 1.3, progress * 1.3],
+                    );
+                let sharp = mix1(20.0, 70.0, fb_rand1(i, seed));
+                if (x * sharp).abs() < 1.0 {
+                    let streak = 1.0
+                        - fb_clamps(
+                            len2([
+                                x,
+                                p[1] - fb_smooth_random(
+                                    [progress * 0.5, progress * 0.5],
+                                    i + 6.25,
+                                    seed,
+                                ),
+                            ]) * sharp,
+                        );
+                    for value in f.iter_mut() {
+                        *value += streak;
+                    }
+                }
+                i += 1.0;
+            }
+            for value in f.iter_mut() {
+                *value += 4.0;
+                *value /= 11.0;
+            }
+            let tint = [1.0, 0.7, 0.6];
+            let exponent = [1.0, 2.0 - (progress * PI).sin(), 1.3];
+            f = fb_pow3([f[0] * tint[0], f[1] * tint[1], f[2] * tint[2]], exponent);
+            let fade = (progress * PI).sin();
+            for value in f.iter_mut() {
+                *value *= fade;
+            }
+
+            p[0] -= 0.5;
+            p[1] -= 0.5;
+            let stretch = 1.0
+                + (fb_smooth_random([progress * 5.0, progress * 5.0], 6.3, seed)
+                    * (progress * PI).sin()
+                    * 0.05);
+            p[0] *= stretch;
+            p[1] *= stretch;
+            p[0] += 0.5;
+            p[1] += 0.5;
+
+            let bluramount = (progress * PI).sin() * 0.03;
+            let repeats = 50.0;
+            let turned = fb_sigmoid(progress, 10.0);
+            let mut blurred = [0.0_f32; 4];
+            let mut dir = [1.0_f32, 0.0];
+            let turn = [FB_TURN_ANGLE.cos(), FB_TURN_ANGLE.sin()];
+            let mut i = 0.0_f32;
+            while i < repeats {
+                let q = [
+                    dir[0] * (fb_rand2([i, p[0] + p[1]]) + bluramount),
+                    dir[1] * (fb_rand2([i, p[0] + p[1]]) + bluramount),
+                ];
+                let uv2 = [p[0] + q[0] * bluramount, p[1] + q[1] * bluramount];
+                let c = mix4(sample(from, uv2), sample(to, uv2), turned);
+                for (channel, value) in blurred.iter_mut().enumerate() {
+                    *value += c[channel];
+                }
+                dir = [
+                    dir[0] * turn[0] - dir[1] * turn[1],
+                    dir[0] * turn[1] + dir[1] * turn[0],
+                ];
+                i += 1.0;
+            }
+            for value in blurred.iter_mut() {
+                *value /= repeats;
+            }
+            [
+                blurred[0] + f[0],
+                blurred[1] + f[1],
+                blurred[2] + f[2],
+                blurred[3],
+            ]
+        }
+        "light-streaks" => {
+            let reach = f1(param("reach"));
+            let threshold = f1(param("threshold"));
+            let intensity = f1(param("intensity"));
+            let tint = &param("tint")[..3];
+            let blur = f1(param("blur"));
+            let vertical = f1(param("vertical")) != 0.0;
+            let p = progress;
+            let amount = if p < 0.5 {
+                smoothstep(0.0, 0.5, p)
+            } else {
+                (2.0 - 2.0 * p).powf(3.0)
+            };
+            let peak = amount * amount * amount;
+            let m = smoothstep(0.44, 0.56, p);
+            let axis = if vertical { [0.0, 1.0] } else { [1.0, 0.0] };
+            let jitter =
+                ls_hash12([(uv[0] * ratio * 997.0).floor(), (uv[1] * 997.0).floor()]) - 0.5;
+
+            let smear = blur * amount;
+            let mut base = [0.0_f32; 3];
+            let mut alpha = 0.0_f32;
+            let mut total = 0.0_f32;
+            for i in 0..6 {
+                let t = (i as f32 + 0.5 + jitter) / 6.0 - 0.5;
+                let mut w = 1.0 - t.abs();
+                total += w;
+                let incoming = (i % 2) == 1;
+                w *= ls_light_weight(m, incoming);
+                let c = ls_light(
+                    mirrored([uv[0] + axis[0] * t * smear, uv[1] + axis[1] * t * smear]),
+                    m,
+                    incoming,
+                    from,
+                    to,
+                );
+                for channel in 0..3 {
+                    base[channel] += w * c[channel] * c[3];
+                }
+                alpha += w * c[3];
+            }
+            for value in base.iter_mut() {
+                *value /= total;
+            }
+            alpha /= total;
+
+            let falloff = 0.25 * reach * amount;
+            let knee = mix1(threshold, 0.8 * threshold, peak);
+            let mut streak = ls_glow(ls_frame(uv, m, from, to), knee);
+            let mut weights = 1.0_f32;
+            for k in 1..=11 {
+                let d = (0.14 * (k as f32 + 0.8 * jitter)).exp() - 1.0;
+                let span = 0.14 * (d + 1.0);
+                let hue_mix = smoothstep(0.0, 0.8, d);
+                let hue_exp = [(-d * 0.6).exp(), (-d * 0.2).exp(), (-d * -0.15).exp()];
+                let w = (-d).exp() * span * 4.0;
+                let incoming = (k % 2) == 1;
+                let ahead = ls_light(
+                    mirrored([uv[0] + axis[0] * d * falloff, uv[1] + axis[1] * d * falloff]),
+                    m,
+                    incoming,
+                    from,
+                    to,
+                );
+                let behind = ls_light(
+                    mirrored([uv[0] - axis[0] * d * falloff, uv[1] - axis[1] * d * falloff]),
+                    m,
+                    !incoming,
+                    from,
+                    to,
+                );
+                let ahead_glow = ls_glow(ahead, knee);
+                let behind_glow = ls_glow(behind, knee);
+                let ahead_weight = ls_light_weight(m, incoming);
+                let behind_weight = ls_light_weight(m, !incoming);
+                for channel in 0..3 {
+                    let hue = mix1(1.0, tint[channel], hue_mix) * hue_exp[channel];
+                    streak[channel] += w
+                        * hue
+                        * (ahead_glow[channel] * ahead_weight
+                            + behind_glow[channel] * behind_weight);
+                }
+                weights += 2.0 * w;
+            }
+            let compress = intensity * amount * (0.6 + 2.4 * peak) * 2.0 / weights;
+            for value in streak.iter_mut() {
+                *value = 0.85 * (1.0 - (-(*value * compress)).exp());
+            }
+
+            let boost = 1.0 + 0.2 * peak;
+            for value in base.iter_mut() {
+                *value = (*value * boost).min(alpha);
+            }
+            let color = [
+                base[0] + streak[0] - base[0] * streak[0],
+                base[1] + streak[1] - base[1] * streak[1],
+                base[2] + streak[2] - base[2] * streak[2],
+            ];
+            let a = alpha + streak[0].max(streak[1].max(streak[2])) * (1.0 - alpha);
+            let divisor = a.max(1e-5);
+            [
+                (color[0] / divisor).clamp(0.0, 1.0),
+                (color[1] / divisor).clamp(0.0, 1.0),
+                (color[2] / divisor).clamp(0.0, 1.0),
+                a,
+            ]
+        }
+        "tv-off" => {
+            let screen_color = v4(param("color"));
+            let glow = f1(param("glow"));
+            let (t, is_from) = if progress < 0.5 {
+                (2.0 * progress, true)
+            } else {
+                (2.0 - 2.0 * progress, false)
+            };
+            tv_screen(uv, t, is_from, screen_color, glow, ratio, from, to)
+        }
         _ => return None,
     })
 }
@@ -1134,4 +1960,588 @@ fn fbm(st: [f32; 2]) -> f32 {
         amplitude *= 0.5;
     }
     value
+}
+
+// ---- Stage 1 order B5 helpers -------------------------------------------------------------
+
+/// The hashed vec3 the newer motion-blur presets use. `fract(vec3(p.xyx) * k)` with the
+/// multipliers of each preset folded into the caller.
+fn whip_hash(p: [f32; 2]) -> f32 {
+    let mut p3 = [
+        fract(p[0] * 0.1031),
+        fract(p[1] * 0.1030),
+        fract(p[0] * 0.0973),
+    ];
+    let spread = p3[0] * (p3[1] + 33.33) + p3[1] * (p3[2] + 33.33) + p3[2] * (p3[0] + 33.33);
+    for value in p3.iter_mut() {
+        *value += spread;
+    }
+    fract((p3[0] + p3[1]) * p3[2])
+}
+
+/// LightStreaks' tap hash is the same formula.
+fn ls_hash12(v: [f32; 2]) -> f32 {
+    whip_hash(v)
+}
+
+/// WhipSpin's camera roll at time t.
+fn roll_angle(t: f32, turns: f32) -> f32 {
+    let half_turn = PI * turns;
+    if t < 0.5 {
+        let x = 2.0 * t;
+        return half_turn * x * x * x;
+    }
+    let x = 2.0 - 2.0 * t;
+    -half_turn * x * x * x
+}
+
+/// WhipTilt's tilt at time t: slow start, whip in the middle, slow landing.
+fn tilt(t: f32) -> f32 {
+    let h = 1.0 - (2.0 * t - 1.0).abs();
+    let e = 0.5 * h * h * h * h;
+    if t < 0.5 { e } else { 1.0 - e }
+}
+
+/// fold the coordinates back into the image: GLSL `mirror` on the whip presets.
+fn fold_mirror(v: [f32; 2]) -> [f32; 2] {
+    let m = [
+        v[0] - 2.0 * (v[0] / 2.0).floor(),
+        v[1] - 2.0 * (v[1] / 2.0).floor(),
+    ];
+    [
+        mix1(m[0], 2.0 - m[0], step(1.0, m[0])),
+        mix1(m[1], 2.0 - m[1], step(1.0, m[1])),
+    ]
+}
+
+const GF_EDGE: f32 = 0.0012;
+const GF_EYE: f32 = 2.2;
+const GF_STAGGER: f32 = 0.55;
+const GF_LIGHT: [f32; 2] = [-0.45, 0.3];
+
+fn gf_hash12(v: [f32; 2]) -> f32 {
+    let mut v3 = [
+        fract(v[0] * 0.1031),
+        fract(v[1] * 0.1031),
+        fract(v[0] * 0.1031),
+    ];
+    let spread = v3[0] * (v3[1] + 33.33) + v3[1] * (v3[2] + 33.33) + v3[2] * (v3[0] + 33.33);
+    for value in v3.iter_mut() {
+        *value += spread;
+    }
+    fract((v3[0] + v3[1]) * v3[2])
+}
+
+fn gf_ease_in_out(t: f32) -> f32 {
+    mix1(t, t * t * (3.0 - 2.0 * t), 0.7)
+}
+
+fn gf_pause_part(pause: f32) -> f32 {
+    pause.clamp(0.05, 0.4)
+}
+
+fn gf_flip_time(cell: [f32; 2], grid: [f32; 2], q: f32, stagger: f32, randomness: f32) -> f32 {
+    let wave = (cell[0] + (grid[1] - 1.0 - cell[1])) / (grid[0] + grid[1] - 2.0).max(1.0);
+    let order = mix1(
+        wave,
+        gf_hash12([cell[0] + 7.31, cell[1] + 7.31]),
+        randomness.clamp(0.0, 1.0),
+    );
+    gf_ease_in_out(((q - order * stagger) / (1.0 - stagger)).clamp(0.0, 1.0))
+}
+
+fn gf_gap_amount(progress: f32, pause: f32) -> f32 {
+    let pp = gf_pause_part(pause);
+    smoothstep(0.0, pp, progress) * (1.0 - smoothstep(1.0 - pp, 1.0, progress))
+}
+
+fn gf_aa(d: f32, e: f32) -> f32 {
+    (d / (2.0 * e).max(1e-6) + 0.5).clamp(0.0, 1.0)
+}
+
+fn gf_box_shadow(p: [f32; 2], half_size: [f32; 2], blur: f32) -> f32 {
+    let d = [p[0].abs() - half_size[0], p[1].abs() - half_size[1]];
+    let dist = len2([d[0].max(0.0), d[1].max(0.0)]) + d[0].max(d[1]).min(0.0);
+    1.0 - smoothstep(-blur, blur, dist)
+}
+
+const CURL_MIN_AMOUNT: f32 = -0.4;
+const CURL_MAX_AMOUNT: f32 = 1.5;
+const CURL_SCALE: f32 = 512.0;
+const CURL_SHARPNESS: f32 = 3.0;
+const CURL_CYLINDER_RADIUS: f32 = 1.0 / PI / 2.0;
+
+type Mat3 = [[f32; 3]; 3];
+
+/// Column-major, like the GLSL `mat3 * vec3`.
+fn mat3_mul(m: Mat3, v: [f32; 3]) -> [f32; 3] {
+    [
+        m[0][0] * v[0] + m[1][0] * v[1] + m[2][0] * v[2],
+        m[0][1] * v[0] + m[1][1] * v[1] + m[2][1] * v[2],
+        m[0][2] * v[0] + m[1][2] * v[1] + m[2][2] * v[2],
+    ]
+}
+
+fn curl_radius() -> f32 {
+    1.0 / PI / 2.0
+}
+
+fn clamp_unit(x: f32) -> f32 {
+    x.clamp(-1.0, 1.0)
+}
+
+fn curl_hit_point(hit_angle: f32, point: [f32; 3], rrotation: Mat3) -> [f32; 3] {
+    mat3_mul(rrotation, [point[0], hit_angle / (2.0 * PI), point[2]])
+}
+
+fn curl_anti_alias(color1: [f32; 4], color2: [f32; 4], distanc: f32) -> [f32; 4] {
+    let scaled = distanc * CURL_SCALE;
+    if scaled < 0.0 {
+        return color2;
+    }
+    if scaled > 2.0 {
+        return color1;
+    }
+    let dd = (1.0 - scaled / 2.0).powf(CURL_SHARPNESS);
+    [
+        (color2[0] - color1[0]) * dd + color1[0],
+        (color2[1] - color1[1]) * dd + color1[1],
+        (color2[2] - color1[2]) * dd + color1[2],
+        (color2[3] - color1[3]) * dd + color1[3],
+    ]
+}
+
+fn curl_distance_to_edge(point: [f32; 3]) -> f32 {
+    let mut dx = (if point[0] > 0.5 {
+        1.0 - point[0]
+    } else {
+        point[0]
+    })
+    .abs();
+    let mut dy = (if point[1] > 0.5 {
+        1.0 - point[1]
+    } else {
+        point[1]
+    })
+    .abs();
+    if point[0] < 0.0 {
+        dx = -point[0];
+    }
+    if point[0] > 1.0 {
+        dx = point[0] - 1.0;
+    }
+    if point[1] < 0.0 {
+        dy = -point[1];
+    }
+    if point[1] > 1.0 {
+        dy = point[1] - 1.0;
+    }
+    if (point[0] < 0.0 || point[0] > 1.0) && (point[1] < 0.0 || point[1] > 1.0) {
+        return len2([dx, dy]);
+    }
+    dx.min(dy)
+}
+
+fn curl_see_through(
+    yc: f32,
+    p: [f32; 2],
+    rotation: Mat3,
+    rrotation: Mat3,
+    cylinder_angle: f32,
+    from: &Sample<'_>,
+    to: &Sample<'_>,
+) -> [f32; 4] {
+    let radius = curl_radius();
+    let hit_angle = PI - (clamp_unit(yc / radius).acos() - cylinder_angle);
+    let point = curl_hit_point(hit_angle, mat3_mul(rotation, [p[0], p[1], 1.0]), rrotation);
+    if yc <= 0.0 && (point[0] < 0.0 || point[1] < 0.0 || point[0] > 1.0 || point[1] > 1.0) {
+        return sample(to, p);
+    }
+    if yc > 0.0 {
+        return sample(from, p);
+    }
+    let color = sample(from, [point[0], point[1]]);
+    curl_anti_alias(color, [0.0; 4], curl_distance_to_edge(point))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn curl_see_through_with_shadow(
+    yc: f32,
+    p: [f32; 2],
+    point: [f32; 3],
+    rotation: Mat3,
+    rrotation: Mat3,
+    amount: f32,
+    cylinder_angle: f32,
+    from: &Sample<'_>,
+    to: &Sample<'_>,
+) -> [f32; 4] {
+    let mut shadow = curl_distance_to_edge(point) * 30.0;
+    shadow = (1.0 - shadow) / 3.0;
+    if shadow < 0.0 {
+        shadow = 0.0;
+    } else {
+        shadow *= amount;
+    }
+    let shadow_color = curl_see_through(yc, p, rotation, rrotation, cylinder_angle, from, to);
+    [
+        shadow_color[0] - shadow,
+        shadow_color[1] - shadow,
+        shadow_color[2] - shadow,
+        shadow_color[3],
+    ]
+}
+
+fn curl_backside(yc: f32, point: [f32; 3], from: &Sample<'_>) -> [f32; 4] {
+    let color = sample(from, [point[0], point[1]]);
+    let radius = curl_radius();
+    let mut gray = (color[0] + color[2] + color[1]) / 15.0;
+    gray +=
+        (8.0 / 10.0) * ((1.0 - (yc / radius).abs()).max(0.0).powf(2.0 / 10.0) / 2.0 + (5.0 / 10.0));
+    [gray, gray, gray, color[3]]
+}
+
+#[allow(clippy::too_many_arguments)]
+#[allow(unused_assignments)]
+fn curl_behind_surface(
+    p: [f32; 2],
+    yc_in: f32,
+    point_in: [f32; 3],
+    rrotation: Mat3,
+    amount: f32,
+    cylinder_angle: f32,
+    _from: &Sample<'_>,
+    to: &Sample<'_>,
+) -> [f32; 4] {
+    let radius = curl_radius();
+    let safe_amount = if amount >= 0.0 {
+        amount.max(1e-4)
+    } else {
+        amount.min(-1e-4)
+    };
+    let mut shado = (1.0 - ((-radius - yc_in) / safe_amount * 7.0)) / 6.0;
+    shado *= 1.0 - (point_in[0] - 0.5).abs();
+
+    let yc = -radius - radius - yc_in;
+
+    let hit_angle = (clamp_unit(yc / radius).acos() + cylinder_angle) - PI;
+    let point = curl_hit_point(hit_angle, point_in, rrotation);
+
+    if yc < 0.0
+        && point[0] >= 0.0
+        && point[1] >= 0.0
+        && point[0] <= 1.0
+        && point[1] <= 1.0
+        && (hit_angle < PI || amount > 0.5)
+    {
+        let dx = point[0] - 0.5;
+        let dy = point[1] - 0.5;
+        shado = 1.0 - (len2([dx, dy]) / (71.0 / 100.0));
+        let nyc = -yc / radius;
+        shado *= nyc * nyc * nyc;
+        shado *= 0.5;
+    } else {
+        shado = 0.0;
+    }
+    let to_color = sample(to, p);
+    [
+        to_color[0] - shado,
+        to_color[1] - shado,
+        to_color[2] - shado,
+        to_color[3],
+    ]
+}
+
+/// HeartWipe's phase and beat are the literals 3.14159265 and 6.28318531 in the original GLSL,
+/// not PI and TAU; kept exact so the port matches.
+#[allow(clippy::approx_constant)]
+const HEART_PI: f32 = 3.14159265;
+#[allow(clippy::approx_constant)]
+const HEART_TAU: f32 = 6.28318531;
+
+const HEART_O: [f32; 2] = [0.0, 0.55];
+const LOBE: [f32; 2] = [0.25, 0.75];
+const LOBE_R: f32 = 0.35355339;
+
+fn dot2(v: [f32; 2]) -> f32 {
+    v[0] * v[0] + v[1] * v[1]
+}
+
+fn sd_heart(p_in: [f32; 2]) -> f32 {
+    let p = [p_in[0].abs(), p_in[1]];
+    if p[0] + p[1] > 1.0 {
+        return len2([p[0] - LOBE[0], p[1] - LOBE[1]]) - LOBE_R;
+    }
+    let half = 0.5 * (p[0] + p[1]).max(0.0);
+    let to_notch = dot2([p[0] - 0.0, p[1] - 1.0]);
+    let to_side = dot2([p[0] - half, p[1] - half]);
+    to_notch.min(to_side).sqrt() * sign(p[0] - p[1])
+}
+
+fn heart_scale(p: [f32; 2]) -> f32 {
+    let l = len2(p);
+    if l < 1e-6 {
+        return 0.0;
+    }
+    let d = [p[0].abs() / l, p[1] / l];
+    let m = [HEART_O[0] - LOBE[0], HEART_O[1] - LOBE[1]];
+    let b = m[0] * d[0] + m[1] * d[1];
+    let t_disk = -b + (b * b - dot2(m) + LOBE_R * LOBE_R).sqrt();
+    let t_side = if d[0] > d[1] {
+        HEART_O[1] / (d[0] - d[1])
+    } else {
+        1e6
+    };
+    let t_top = if d[0] + d[1] > 0.0 {
+        (1.0 - HEART_O[1]) / (d[0] + d[1])
+    } else {
+        1e6
+    };
+    l / t_disk.max(t_side.min(t_top))
+}
+
+const STAR_ANGLE: f32 = 1.2566370614359172;
+
+fn star_rotate(v: [f32; 2], theta: f32) -> [f32; 2] {
+    let (c, s) = (theta.cos(), theta.sin());
+    [c * v[0] - s * v[1], s * v[0] + c * v[1]]
+}
+
+fn star_in_star(uv: [f32; 2], center: [f32; 2], radius: f32, star_rotation: f32) -> bool {
+    let mut uv_centered = [uv[0] - center[0], uv[1] - center[1]];
+    uv_centered = star_rotate(uv_centered, star_rotation * STAR_ANGLE);
+    let theta = uv_centered[1].atan2(uv_centered[0]) + PI;
+    let uv_rotated = star_rotate(
+        uv_centered,
+        -STAR_ANGLE * ((theta / STAR_ANGLE).floor() + 0.5),
+    );
+    let slope = 0.3;
+    if uv_rotated[1] > 0.0 {
+        radius + uv_rotated[0] * slope > uv_rotated[1]
+    } else {
+        -radius - uv_rotated[0] * slope < uv_rotated[1]
+    }
+}
+
+const SQRT_3: f32 = 1.7320508075688772;
+
+#[derive(Clone, Copy)]
+struct Hex {
+    q: f32,
+    r: f32,
+    s: f32,
+}
+
+fn hex_create(q: f32, r: f32) -> Hex {
+    Hex { q, r, s: -q - r }
+}
+
+fn hex_round(hex: Hex) -> Hex {
+    let mut q = (hex.q + 0.5).floor();
+    let mut r = (hex.r + 0.5).floor();
+    // The third branch only rewrites `s`, which hex_create recomputes as -q - r.
+    let s = (hex.s + 0.5).floor();
+    let delta_q = (q - hex.q).abs();
+    let delta_r = (r - hex.r).abs();
+    let delta_s = (s - hex.s).abs();
+    if delta_q > delta_r && delta_q > delta_s {
+        q = -r - s;
+    } else if delta_r > delta_s {
+        r = -q - s;
+    }
+    hex_create(q, r)
+}
+
+fn hex_from_point(point_in: [f32; 2], size: f32, ratio: f32) -> Hex {
+    let point = [
+        (point_in[0] - 0.5) / size,
+        (point_in[1] / ratio - 0.5) / size,
+    ];
+    let q = (SQRT_3 / 3.0) * point[0] + (-1.0 / 3.0) * point[1];
+    let r = 0.0 * point[0] + (2.0 / 3.0) * point[1];
+    hex_round(hex_create(q, r))
+}
+
+fn hex_point_from(hex: Hex, size: f32, ratio: f32) -> [f32; 2] {
+    let x = (SQRT_3 * hex.q + (SQRT_3 / 2.0) * hex.r) * size + 0.5;
+    let y = (0.0 * hex.q + (3.0 / 2.0) * hex.r) * size + 0.5;
+    [x, y * ratio]
+}
+
+/// FilmBurn turns its taps by degrees(360 / 50) radians, written out in the original.
+#[allow(clippy::excessive_precision)]
+const FB_TURN_ANGLE: f32 = 412.5296125;
+
+fn fb_sigmoid(x: f32, a: f32) -> f32 {
+    let mut b = (x * 2.0).powf(a) / 2.0;
+    if x > 0.5 {
+        b = 1.0 - (2.0 - (x * 2.0)).powf(a) / 2.0;
+    }
+    b
+}
+
+fn fb_rand1(co: f32, seed: f32) -> f32 {
+    fract(((co * 24.9898) + seed).sin() * 43758.5453)
+}
+
+fn fb_rand2(co: [f32; 2]) -> f32 {
+    fract((co[0] * 12.9898 + co[1] * 78.233).sin() * 43758.5453)
+}
+
+fn fb_apow(a: f32, b: f32) -> f32 {
+    a.abs().powf(b) * sign(b)
+}
+
+fn fb_pow3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [
+        fb_apow(a[0], b[0]),
+        fb_apow(a[1], b[1]),
+        fb_apow(a[2], b[2]),
+    ]
+}
+
+fn fb_ease(x: f32) -> f32 {
+    if x > 0.5 {
+        1.0 - 2.0 * (1.0 - x) * (1.0 - x)
+    } else {
+        2.0 * x * x
+    }
+}
+
+fn fb_random(co: [f32; 2], k: f32, seed: f32) -> f32 {
+    fract(
+        (((co[0] + 10.0) * (12.9898 + (k * 0.5))) + ((co[1] + 10.0) * (78.233 + seed))).sin()
+            * 43758.5453,
+    )
+}
+
+fn fb_corners(co: [f32; 2], k: f32, seed: f32) -> [f32; 4] {
+    let c = [co[0].floor(), co[1].floor()];
+    [
+        fb_random(c, k, seed),
+        fb_random([c[0] + 1.0, c[1]], k, seed),
+        fb_random([c[0], c[1] + 1.0], k, seed),
+        fb_random([c[0] + 1.0, c[1] + 1.0], k, seed),
+    ]
+}
+
+fn fb_bilinear(v: [f32; 4], co: [f32; 2]) -> f32 {
+    let x = fb_ease(fract(co[0]));
+    mix1(
+        mix1(v[0], v[1], x),
+        mix1(v[2], v[3], x),
+        fb_ease(fract(co[1])),
+    )
+}
+
+fn fb_smooth_random(co: [f32; 2], shft: f32, seed: f32) -> f32 {
+    let lower = fb_corners(co, shft.floor(), seed);
+    let upper = fb_corners(co, (shft + 1.0).floor(), seed);
+    let mixed = [
+        mix1(lower[0], upper[0], fb_ease(fract(shft))),
+        mix1(lower[1], upper[1], fb_ease(fract(shft))),
+        mix1(lower[2], upper[2], fb_ease(fract(shft))),
+        mix1(lower[3], upper[3], fb_ease(fract(shft))),
+    ];
+    fb_bilinear(mixed, co)
+}
+
+fn fb_clamps(x: f32) -> f32 {
+    x.clamp(0.0, 1.0)
+}
+
+fn ls_frame(st: [f32; 2], m: f32, from: &Sample<'_>, to: &Sample<'_>) -> [f32; 4] {
+    if m <= 0.0 {
+        return sample(from, st);
+    }
+    if m >= 1.0 {
+        return sample(to, st);
+    }
+    mix4(sample(from, st), sample(to, st), m)
+}
+
+fn ls_glow(c: [f32; 4], knee: f32) -> [f32; 3] {
+    let lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    let amount = smoothstep(knee, knee + 0.2, lum);
+    [
+        c[0] * c[3] * amount,
+        c[1] * c[3] * amount,
+        c[2] * c[3] * amount,
+    ]
+}
+
+fn ls_light(st: [f32; 2], m: f32, incoming: bool, from: &Sample<'_>, to: &Sample<'_>) -> [f32; 4] {
+    if m <= 0.0 {
+        return sample(from, st);
+    }
+    if m >= 1.0 {
+        return sample(to, st);
+    }
+    if incoming {
+        sample(to, st)
+    } else {
+        sample(from, st)
+    }
+}
+
+fn ls_light_weight(m: f32, incoming: bool) -> f32 {
+    if m <= 0.0 || m >= 1.0 {
+        return 1.0;
+    }
+    if incoming { 2.0 * m } else { 2.0 * (1.0 - m) }
+}
+
+fn tv_get_color(uv: [f32; 2], is_from: bool, from: &Sample<'_>, to: &Sample<'_>) -> [f32; 4] {
+    if is_from {
+        sample(from, uv)
+    } else {
+        sample(to, uv)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn tv_screen(
+    uv: [f32; 2],
+    t: f32,
+    is_from: bool,
+    screen_color: [f32; 4],
+    glow: f32,
+    ratio: f32,
+    from: &Sample<'_>,
+    to: &Sample<'_>,
+) -> [f32; 4] {
+    let collapse = smoothstep(0.0, 0.4, t);
+    let shrink = smoothstep(0.3, 0.65, t);
+    let fade = 0.4 * smoothstep(0.75, 1.0, t);
+    let radius = 0.01 * (1.0 - fade);
+    let size = [
+        mix1(0.5 * ratio, radius, shrink),
+        mix1(0.5, radius, collapse),
+    ];
+    let p = [(uv[0] - 0.5) * ratio, uv[1] - 0.5];
+    let q = [
+        (0.5 + 0.5 * p[0] / size[0]).clamp(0.0, 1.0),
+        (0.5 + 0.5 * p[1] / size[1]).clamp(0.0, 1.0),
+    ];
+    let c = tv_get_color(q, is_from, from, to);
+    let white = smoothstep(0.4, 1.0, collapse);
+    let light = [
+        mix1((c[0] * (1.0 + 2.0 * collapse)).min(1.0), 1.0, white),
+        mix1((c[1] * (1.0 + 2.0 * collapse)).min(1.0), 1.0, white),
+        mix1((c[2] * (1.0 + 2.0 * collapse)).min(1.0), 1.0, white),
+        c[3],
+    ];
+    let d = [p[0].abs() - size[0], p[1].abs() - size[1]];
+    let dist = len2([d[0].max(0.0), d[1].max(0.0)]) + d[0].max(d[1]).min(0.0);
+    let inside = (1.0 - dist / 0.004).clamp(0.0, 1.0);
+    let mid = tv_get_color([0.5, 0.5], is_from, from, to);
+    let halo = [
+        mix1(mix1(mid[0], 1.0, 0.7), 1.0, shrink),
+        mix1(mix1(mid[1], 1.0, 0.7), 0.92, shrink),
+        mix1(mix1(mid[2], 1.0, 0.7), 0.8, shrink),
+        mid[3],
+    ];
+    let h = 1.0 - (-2.0 * glow * white * (-(dist.max(0.0)) / (0.02 + 0.04 * shrink)).exp()).exp();
+    let col = mix4(screen_color, halo, h * (1.0 - fade));
+    mix4(col, light, inside * (1.0 - fade))
 }

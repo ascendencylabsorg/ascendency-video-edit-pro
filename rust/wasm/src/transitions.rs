@@ -110,6 +110,7 @@ fn param_kind_name(kind: ParamKind) -> &'static str {
     match kind {
         ParamKind::Float => "float",
         ParamKind::Vec2 => "vec2",
+        ParamKind::Ivec2 => "ivec2",
         ParamKind::Vec3 => "vec3",
         ParamKind::Vec4 => "vec4",
     }
@@ -152,7 +153,7 @@ fn read_optional_params(object: &Object) -> Result<Vec<TransitionParamInput>, Js
 
 #[cfg(test)]
 mod tests {
-    const EXPECTED_IDS: [&str; 32] = [
+    const EXPECTED_IDS: [&str; 52] = [
         "fade",
         "fade-color",
         "fade-grayscale",
@@ -185,6 +186,26 @@ mod tests {
         "swap",
         "squeeze",
         "fly-eye",
+        "whip-pan",
+        "whip-spin",
+        "whip-tilt",
+        "bounce",
+        "zoom-in-out",
+        "rotate-scale-fade",
+        "simple-flip",
+        "grid-flip",
+        "page-curl",
+        "window-blinds",
+        "wind",
+        "clock-wipe",
+        "heart-wipe",
+        "star-wipe",
+        "diamond-wipe",
+        "hexagonalize",
+        "glitch-memories",
+        "film-burn",
+        "light-streaks",
+        "tv-off",
     ];
 
     #[test]
@@ -200,6 +221,21 @@ mod tests {
             .collect();
         assert_eq!(ids, EXPECTED_IDS);
 
+        // grid-flip's tile count is an ivec2 in the original GLSL, so it must not be flattened
+        // into a plain vec2 for the frontend.
+        let grid_flip = presets
+            .iter()
+            .find(|preset| preset["id"] == "grid-flip")
+            .unwrap();
+        let size = grid_flip["params"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|param| param["name"] == "size")
+            .unwrap();
+        assert_eq!(size["kind"], "ivec2");
+        assert_eq!(size["default"].as_array().unwrap().len(), 2);
+
         for preset in presets {
             assert!(preset["name"].as_str().is_some());
             assert!(preset["category"].as_str().is_some());
@@ -208,6 +244,7 @@ mod tests {
                 let expected = match param["kind"].as_str().unwrap() {
                     "float" => 1,
                     "vec2" => 2,
+                    "ivec2" => 2,
                     "vec3" => 3,
                     "vec4" => 4,
                     other => panic!("unexpected param kind '{other}'"),
