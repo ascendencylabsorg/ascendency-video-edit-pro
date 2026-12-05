@@ -13,6 +13,7 @@ pub const EFFECT_SHADERS: &[(&str, &str)] = &[
     ("colour-grade", include_str!("shaders/colour_grade.wgsl")),
     ("finishing", include_str!("shaders/finishing.wgsl")),
     ("hsl", include_str!("shaders/hsl.wgsl")),
+    ("curves", include_str!("shaders/curves.wgsl")),
 ];
 
 pub struct ApplyEffectsOptions<'a> {
@@ -482,6 +483,49 @@ fn pack_effect_uniforms(
                     });
                 }
                 packed[slot * 8..slot * 8 + 8].copy_from_slice(values);
+            }
+            Ok(bytemuck::bytes_of(&packed).to_vec())
+        }
+        "curves" => {
+            const NAMES: [&str; 4] = ["u_master", "u_red", "u_green", "u_blue"];
+            for name in pass.uniforms.keys() {
+                if !NAMES.contains(&name.as_str()) {
+                    return Err(EffectsError::UnsupportedUniform {
+                        shader: pass.shader.clone(),
+                        uniform: name.clone(),
+                    });
+                }
+            }
+            let mut packed = [0.0_f32; 32];
+            for (slot, name) in NAMES.iter().enumerate() {
+                let value =
+                    pass.uniforms
+                        .get(*name)
+                        .ok_or_else(|| EffectsError::MissingUniform {
+                            shader: pass.shader.clone(),
+                            uniform: name.to_string(),
+                        })?;
+                let UniformValue::Vector(values) = value else {
+                    return Err(EffectsError::InvalidVectorUniform {
+                        shader: pass.shader.clone(),
+                        uniform: name.to_string(),
+                        expected_length: 5,
+                    });
+                };
+                if values.len() != 5 {
+                    return Err(EffectsError::InvalidVectorUniform {
+                        shader: pass.shader.clone(),
+                        uniform: name.to_string(),
+                        expected_length: 5,
+                    });
+                }
+                if values.iter().any(|value| !value.is_finite()) {
+                    return Err(EffectsError::NonFiniteUniform {
+                        shader: pass.shader.clone(),
+                        uniform: name.to_string(),
+                    });
+                }
+                packed[slot * 8..slot * 8 + 5].copy_from_slice(values);
             }
             Ok(bytemuck::bytes_of(&packed).to_vec())
         }
