@@ -279,6 +279,11 @@ const toolSchemas: Record<AgentTool, object> = {
 		properties: {},
 		additionalProperties: false,
 	},
+	list_transitions: {
+		type: "object",
+		properties: {},
+		additionalProperties: false,
+	},
 };
 
 const write = (message: object) =>
