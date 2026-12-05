@@ -1,5 +1,8 @@
 import type { FrameRate } from "opencut-wasm";
 import { EXPORT_MIME_TYPES } from "./mime-types";
+import type { ExportResolution } from "./resolution";
+
+export * from "./resolution";
 
 export const EXPORT_QUALITY_VALUES = [
 	"low",
@@ -16,6 +19,7 @@ export type ExportQuality = (typeof EXPORT_QUALITY_VALUES)[number];
 export interface ExportOptions {
 	format: ExportFormat;
 	quality: ExportQuality;
+	resolution?: ExportResolution;
 	fps?: FrameRate;
 	includeAudio?: boolean;
 	reduceHiss?: boolean;
