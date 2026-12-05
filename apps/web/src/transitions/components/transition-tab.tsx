@@ -22,7 +22,11 @@ import {
 	RemoveTransitionCommand,
 	UpdateTransitionCommand,
 } from "@/commands/timeline/element/transitions";
-import { transitionCount, transitionCountLabel } from "@/transitions/count";
+import {
+	appliedToAllLabel,
+	transitionCount,
+	transitionCountLabel,
+} from "@/transitions/count";
 import {
 	durationLimits,
 	nextClipOf,
@@ -111,7 +115,10 @@ function TransitionTabBody({
 			toast.error(TRANSITION_MESSAGES[command.refusal]);
 			return;
 		}
-		toast.success("Applied to all clips");
+		const count = transitionCount({
+			elements: editor.scenes.getActiveScene().tracks.main.elements,
+		});
+		toast.success(appliedToAllLabel({ count, presetName: preset.name }));
 	};
 
 	const handleRemove = () => {
