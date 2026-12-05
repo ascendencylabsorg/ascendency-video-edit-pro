@@ -53,8 +53,7 @@ export function AnimationsTab({
 	const [loopSpeed, setLoopSpeed] = useState<LoopSpeedId>("normal");
 	const [kenBurnsStrength, setKenBurnsStrength] =
 		useState<KenBurnsStrengthId>("normal");
-	const [kenBurnsScope, setKenBurnsScope] =
-		useState<KenBurnsScopeId>("clip");
+	const [kenBurnsScope, setKenBurnsScope] = useState<KenBurnsScopeId>("clip");
 
 	const apply = ({
 		presetId,

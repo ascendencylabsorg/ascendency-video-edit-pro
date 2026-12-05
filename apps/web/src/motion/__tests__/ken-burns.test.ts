@@ -79,7 +79,10 @@ describe("ken burns presets", () => {
 
 describe("KEN_BURNS_SCOPES", () => {
 	test("offers the clip and track scopes in display order", () => {
-		expect(KEN_BURNS_SCOPES.map((scope) => scope.id)).toEqual(["clip", "track"]);
+		expect(KEN_BURNS_SCOPES.map((scope) => scope.id)).toEqual([
+			"clip",
+			"track",
+		]);
 	});
 });
 
