@@ -176,6 +176,41 @@ impl TransitionPipeline {
         progress: f32,
         params: &[(&str, &[f32])],
     ) -> Result<wgpu::Texture, TransitionError> {
+        let mut encoder =
+            context
+                .device()
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("transitions-command-encoder"),
+                });
+        let output = self.render_with_encoder(
+            context,
+            &mut encoder,
+            from,
+            to,
+            width,
+            height,
+            preset_id,
+            progress,
+            params,
+        )?;
+        context.queue().submit([encoder.finish()]);
+        Ok(output)
+    }
+
+    /// Records the transition pass on `encoder` without submitting it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn render_with_encoder(
+        &self,
+        context: &GpuContext,
+        encoder: &mut wgpu::CommandEncoder,
+        from: &wgpu::Texture,
+        to: &wgpu::Texture,
+        width: u32,
+        height: u32,
+        preset_id: &str,
+        progress: f32,
+        params: &[(&str, &[f32])],
+    ) -> Result<wgpu::Texture, TransitionError> {
         let preset = TRANSITION_PRESETS
             .iter()
             .find(|preset| preset.id == preset_id)
@@ -237,9 +272,6 @@ impl TransitionPipeline {
             }],
         });
 
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("transitions-command-encoder"),
-        });
         {
             let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("transitions-render-pass"),
@@ -263,7 +295,6 @@ impl TransitionPipeline {
             render_pass.set_bind_group(1, &uniform_bind_group, &[]);
             render_pass.draw(0..6, 0..1);
         }
-        context.queue().submit([encoder.finish()]);
 
         Ok(output)
     }
