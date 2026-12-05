@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { safeFileBase } from "@/interchange/timeline-file";
-import { transcriptFileName, transcriptToText } from "..";
+import {
+	transcriptFileName,
+	transcriptSrtFileName,
+	transcriptToCaptionLines,
+	transcriptToText,
+} from "..";
 
 const spoken = [
 	{ text: " Hello", start: 0, end: 0.4 },
@@ -82,5 +87,90 @@ describe("transcriptFileName", () => {
 		expect(transcriptFileName({ clipName: "a/b:c.wav" })).toBe(
 			`${safeFileBase("a/b:c")} transcript.txt`,
 		);
+	});
+});
+
+describe("transcriptSrtFileName", () => {
+	test("uses the transcript base with an srt suffix", () => {
+		expect(transcriptSrtFileName({ clipName: "talk.mp4" })).toBe(
+			"talk transcript.srt",
+		);
+	});
+});
+
+/** `count` short words, 0.3 s each, back to back with no gaps. */
+function shortWords({ count }: { count: number }) {
+	return Array.from({ length: count }, (_, index) => ({
+		text: "a",
+		start: index * 0.3,
+		end: (index + 1) * 0.3,
+	}));
+}
+
+describe("transcriptToCaptionLines", () => {
+	test("splits after seven words", () => {
+		const lines = transcriptToCaptionLines({ words: shortWords({ count: 9 }) });
+
+		expect(lines.map((line) => line.text)).toEqual(["a a a a a a a", "a a"]);
+		expect(lines[0]?.start).toBeCloseTo(0);
+		expect(lines[0]?.end).toBeCloseTo(2.1);
+		expect(lines[1]?.start).toBeCloseTo(2.1);
+		expect(lines[1]?.end).toBeCloseTo(2.7);
+	});
+
+	test("splits on a long gap between kept words", () => {
+		const lines = transcriptToCaptionLines({
+			words: [
+				{ text: "Hi", start: 0, end: 0.3 },
+				{ text: "there", start: 0.4, end: 0.7 },
+				{ text: "after", start: 1.3, end: 1.6 },
+			],
+		});
+
+		expect(lines.map((line) => line.text)).toEqual(["Hi there", "after"]);
+		expect(lines[1]?.start).toBeCloseTo(1.3);
+	});
+
+	test("splits after a word that ends a sentence", () => {
+		const lines = transcriptToCaptionLines({
+			words: [
+				{ text: "Done.", start: 0, end: 0.3 },
+				{ text: "Next", start: 0.35, end: 0.6 },
+			],
+		});
+
+		expect(lines.map((line) => line.text)).toEqual(["Done.", "Next"]);
+	});
+
+	test("skips a deleted word without splitting the line", () => {
+		const lines = transcriptToCaptionLines({
+			words: [
+				{ text: "one", start: 0, end: 0.3 },
+				{ text: "two", start: 0.35, end: 0.6 },
+				{ text: "three", start: 0.65, end: 0.9 },
+			],
+			deleted: new Set([1]),
+		});
+
+		expect(lines).toHaveLength(1);
+		expect(lines[0]?.text).toBe("one three");
+		expect(lines[0]?.start).toBeCloseTo(0);
+		expect(lines[0]?.end).toBeCloseTo(0.9);
+	});
+
+	test("caps each line at the character budget", () => {
+		const words = Array.from({ length: 7 }, (_, index) => ({
+			text: "abcdefghij",
+			start: index * 0.3,
+			end: (index + 1) * 0.3,
+		}));
+
+		const lines = transcriptToCaptionLines({ words });
+
+		expect(lines.map((line) => line.text.split(" ").length)).toEqual([3, 3, 1]);
+	});
+
+	test("returns nothing for empty input", () => {
+		expect(transcriptToCaptionLines({ words: [] })).toEqual([]);
 	});
 });
