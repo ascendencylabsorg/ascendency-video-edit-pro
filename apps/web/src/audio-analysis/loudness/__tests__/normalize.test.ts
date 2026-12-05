@@ -6,6 +6,7 @@ import {
 	planLoudnessNormalization,
 	resetVolumeChange,
 	resetVolumeChanges,
+	trackLoudnessMeasurements,
 } from "..";
 
 function measurement({
@@ -160,6 +161,47 @@ describe("resetVolumeChange", () => {
 
 	it("uses unity gain as the reset volume", () => {
 		expect(UNITY_VOLUME_DB).toBe(0);
+	});
+});
+
+describe("trackLoudnessMeasurements", () => {
+	it("pairs each clip's lufs with the track id", () => {
+		expect(
+			trackLoudnessMeasurements({
+				trackId: "t",
+				clips: [
+					{ elementId: "a", name: "A", lufs: -20 },
+					{ elementId: "b", name: "B", lufs: -12 },
+				],
+			}),
+		).toEqual([
+			{ trackId: "t", elementId: "a", name: "A", measuredLufs: -20 },
+			{ trackId: "t", elementId: "b", name: "B", measuredLufs: -12 },
+		]);
+	});
+
+	it("returns no measurements for an empty list", () => {
+		expect(trackLoudnessMeasurements({ trackId: "t", clips: [] })).toEqual(
+			[],
+		);
+	});
+
+	it("feeds planLoudnessNormalization for the whole tracked set", () => {
+		const measurements = trackLoudnessMeasurements({
+			trackId: "t",
+			clips: [
+				{ elementId: "a", name: "A", lufs: -20 },
+				{ elementId: "b", name: "B", lufs: -12 },
+			],
+		});
+
+		const { changes } = planLoudnessNormalization({
+			measurements,
+			targetLufs: -14,
+		});
+
+		expect(changes).toHaveLength(2);
+		expect(changes.map((change) => change.elementId)).toEqual(["a", "b"]);
 	});
 });
 

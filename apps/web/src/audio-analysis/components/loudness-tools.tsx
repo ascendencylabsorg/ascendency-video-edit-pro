@@ -25,6 +25,7 @@ import {
 	planLoudnessNormalization,
 	resetVolumeChange,
 	resetVolumeChanges,
+	trackLoudnessMeasurements,
 } from "@/audio-analysis/loudness/normalize";
 import {
 	LOUDNESS_TARGETS,
@@ -91,23 +92,34 @@ export function LoudnessTools({
 			? null
 			: playedPeakDb({ sourcePeakDb: measured.truePeakDb, volumeDb });
 
+	// The measurement of one clip's source media, cached; null when the media is gone.
+	const loudnessOf = async ({
+		target: clip,
+	}: {
+		target: AudioElement | VideoElement;
+	}): Promise<MeasuredLoudness | null> => {
+		const cached = measuredLoudnessCache.get(clip.id);
+		if (cached !== undefined) return cached;
+
+		const asset = hasMediaId(clip)
+			? editor.media
+					.getAssets()
+					.find((candidate) => candidate.id === clip.mediaId)
+			: undefined;
+		if (!asset || !asset.file) return null;
+
+		const loudness = await measureLoudness({ file: asset.file });
+		measuredLoudnessCache.set(clip.id, loudness);
+		return loudness;
+	};
+
 	const run = async () => {
 		setBusy(true);
 		try {
-			let loudness = measuredLoudnessCache.get(element.id);
-			if (loudness === undefined) {
-				const asset = hasMediaId(element)
-					? editor.media
-							.getAssets()
-							.find((candidate) => candidate.id === element.mediaId)
-					: undefined;
-				if (!asset || !asset.file) {
-					toast.error("The media for this clip is not available.");
-					return;
-				}
-
-				loudness = await measureLoudness({ file: asset.file });
-				measuredLoudnessCache.set(element.id, loudness);
+			const loudness = await loudnessOf({ target: element });
+			if (loudness === null) {
+				toast.error("The media for this clip is not available.");
+				return;
 			}
 			setMeasured(loudness);
 
@@ -143,6 +155,71 @@ export function LoudnessTools({
 		} catch (error) {
 			toast.error("Could not measure this clip's loudness.");
 			console.error(error);
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	const matchTrack = async () => {
+		setBusy(true);
+		try {
+			const track = findTrackInSceneTracks({
+				tracks: editor.scenes.getActiveScene().tracks,
+				trackId,
+			});
+			const ids = fadeTargetIds({ elements: track?.elements ?? [] });
+			if (ids.length === 0) {
+				toast.info("No sound clips on this track.");
+				return;
+			}
+
+			let skipped = 0;
+			const clips: { elementId: string; name: string; lufs: number }[] = [];
+			// Sequential on purpose: one decode at a time keeps memory flat.
+			for (const id of ids) {
+				const clip = track?.elements.find((candidate) => candidate.id === id);
+				if (!clip) continue;
+				if (clip.type !== "audio" && clip.type !== "video") continue;
+
+				const loudness = await loudnessOf({ target: clip });
+				if (loudness === null) {
+					skipped += 1;
+					continue;
+				}
+				clips.push({
+					elementId: clip.id,
+					name: clip.name,
+					lufs: loudness.lufs,
+				});
+			}
+
+			if (clips.length === 0) {
+				toast.error("The media for these clips is not available.");
+				return;
+			}
+
+			const targetLufs =
+				LOUDNESS_TARGETS.find((option) => option.id === target)?.lufs ??
+				LOUDNESS_TARGETS[0].lufs;
+			const { changes, warnings } = planLoudnessNormalization({
+				measurements: trackLoudnessMeasurements({ trackId, clips }),
+				targetLufs,
+			});
+			if (changes.length === 0) {
+				toast.info(warnings[0] ?? "Nothing to change.");
+				return;
+			}
+
+			editor.command.execute({
+				command: new NormalizeLoudnessCommand({ changes }),
+			});
+			toast.success(
+				`Matched ${changes.length} clip${changes.length === 1 ? "" : "s"} to ${targetLufs} LUFS` +
+					(skipped > 0 ? `, ${skipped} skipped` : ""),
+			);
+		} catch (error) {
+			console.error(error);
+			toast.error("Could not match the loudness.");
 		} finally {
 			setBusy(false);
 		}
@@ -282,6 +359,14 @@ export function LoudnessTools({
 							onClick={resetTrackVolume}
 						>
 							Reset every clip on this track
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={() => void matchTrack()}
+						>
+							{busy ? "Measuring…" : "Match every clip on this track"}
 						</Button>
 					</div>
 				</SectionFields>
