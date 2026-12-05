@@ -23,11 +23,14 @@ import {
 	CLIP_BOOKMARK_NOTE,
 	SHOT_BOOKMARK_COLOR,
 	SHOT_BOOKMARK_NOTE,
+	TRANSITION_BOOKMARK_COLOR,
+	TRANSITION_BOOKMARK_NOTE,
 	bookmarkSourceSeconds,
 	clipStartTicks,
 	INTERVAL_BOOKMARK_NOTE,
 	intervalBookmarkTicks,
 	shotTimesOnTimeline,
+	transitionCutTicks,
 } from "@/timeline/bookmarks";
 import { clipJumpTarget } from "@/timeline/bookmarks/clip-bookmarks";
 import {
@@ -260,6 +263,31 @@ export function ScenesTab({
 		}
 	};
 
+	const bookmarkEveryTransition = () => {
+		try {
+			const times = transitionCutTicks({
+				elements: editor.scenes.getActiveScene().tracks.main.elements,
+			});
+			if (times.length === 0) {
+				toast.info("No transitions on the main track.");
+				return;
+			}
+			editor.command.execute({
+				command: new AddBeatBookmarksCommand({
+					times,
+					note: TRANSITION_BOOKMARK_NOTE,
+					color: TRANSITION_BOOKMARK_COLOR,
+				}),
+			});
+			toast.success(
+				`Bookmarked ${times.length} transition${times.length === 1 ? "" : "s"}`,
+			);
+		} catch (error) {
+			toast.error("Could not bookmark the transitions.");
+			console.error(error);
+		}
+	};
+
 	const bookmarkEveryInterval = () => {
 		try {
 			const times = intervalBookmarkTicks({
@@ -430,6 +458,14 @@ export function ScenesTab({
 							onClick={bookmarkEveryInterval}
 						>
 							Bookmark every 10 s
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={bookmarkEveryTransition}
+						>
+							Bookmark every transition
 						</Button>
 						<Button
 							variant="ghost"
