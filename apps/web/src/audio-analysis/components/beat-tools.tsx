@@ -12,7 +12,10 @@ import {
 	SectionHeader,
 	SectionTitle,
 } from "@/components/section";
-import { beatPlanForElement, describeTempo } from "@/audio-analysis/beat-actions";
+import {
+	beatPlanForElement,
+	describeTempo,
+} from "@/audio-analysis/beat-actions";
 import { detectBeats, type BeatAnalysis } from "@/audio-analysis/detect";
 import { decodeAudioToFloat32 } from "@/media/audio";
 import type { BeatEvery } from "@/timeline/bookmarks/beat-bookmarks";

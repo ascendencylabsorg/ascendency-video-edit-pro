@@ -44,13 +44,7 @@ describe("beatPlanForElement", () => {
 			fps: fps30,
 		});
 
-		expect(markTimes).toEqual([
-			0,
-			s(2),
-			s(4),
-			s(6),
-			s(8),
-		]);
+		expect(markTimes).toEqual([0, s(2), s(4), s(6), s(8)]);
 	});
 
 	test("shifts marks earlier by the trim and drops beats before the clip", () => {
