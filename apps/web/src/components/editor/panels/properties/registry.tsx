@@ -28,6 +28,7 @@ import {
 import { ElementParamsTab } from "./components/element-params-tab";
 import { TypewriterSection } from "@/text/components/typewriter-section";
 import { StyleApplyAllSection } from "@/text/components/style-apply-all-section";
+import { TextClipSpeechSection } from "@/speech/components/text-clip-speech-section";
 import {
 	ClipEffectsTab,
 	StandaloneEffectTab,
@@ -38,12 +39,14 @@ import { TransitionTab } from "@/transitions/components/transition-tab";
 import { AnimationsTab } from "@/motion/components/animations-tab";
 import { SilenceTools } from "@/audio-analysis/components/silence-tools";
 import { ScenesTab } from "@/media-index/components/scenes-tab";
+import { StabiliseSection } from "@/stabilise/components/stabilise-section";
 import { FadeTools } from "@/audio-analysis/components/fade-tools";
 import { DuckingTools } from "@/audio-analysis/components/ducking-tools";
 import { BeatTools } from "@/audio-analysis/components/beat-tools";
 import { TranscriptTab } from "@/transcript-edit/components/transcript-tab";
 import { LoudnessTools } from "@/audio-analysis/components/loudness-tools";
 import { GraphicTab } from "@/graphics/components/graphic-tab";
+import { ReframeSection } from "@/reframe/components/reframe-section";
 import { UpscaleSection } from "@/upscale/components/upscale-section";
 import { OcShapesIcon } from "@/components/icons";
 
@@ -116,8 +119,10 @@ export type ElementPropertiesConfig = {
 
 function buildTransformTab({
 	element,
+	after,
 }: {
 	element: VisualElement;
+	after?: (props: TabContentProps) => ReactNode;
 }): PropertiesTabDef {
 	return {
 		id: "transform",
@@ -131,6 +136,10 @@ function buildTransformTab({
 					paramKeys={TRANSFORM_PARAM_KEYS}
 					sectionKey="transform"
 				/>
+				{element.type === "video" && (
+					<StabiliseSection element={element} trackId={trackId} />
+				)}
+				{after?.({ trackId })}
 				{(element.type === "image" || element.type === "video") && (
 					<UpscaleSection element={element} trackId={trackId} />
 				)}
@@ -300,6 +309,7 @@ function buildTextTab({ element }: { element: TextElement }): PropertiesTabDef {
 				/>
 				<TypewriterSection element={element} trackId={trackId} />
 				<StyleApplyAllSection element={element} trackId={trackId} />
+				<TextClipSpeechSection element={element} trackId={trackId} />
 			</>
 		),
 	};
@@ -362,7 +372,12 @@ function getVideoConfig({
 	return {
 		defaultTab: "transform",
 		tabs: [
-			buildTransformTab({ element }),
+			buildTransformTab({
+				element,
+				after: ({ trackId }) => (
+					<ReframeSection element={element} trackId={trackId} />
+				),
+			}),
 			buildAnimationsTab({ element }),
 			...(showAudioTab ? [buildAudioTab({ element })] : []),
 			...(showAudioTab ? [buildTranscriptTab({ element })] : []),

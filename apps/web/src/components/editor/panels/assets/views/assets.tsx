@@ -11,6 +11,7 @@ import {
 	ContextMenu,
 	ContextMenuContent,
 	ContextMenuItem,
+	ContextMenuSeparator,
 	ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import {
@@ -36,6 +37,7 @@ import {
 	shotSummary,
 } from "@/media-index";
 import { showMediaUploadToast } from "@/media/upload-toast";
+import { overlayPlacement } from "@/media/add-as-overlay";
 import {
 	SelectableItem,
 	SelectableSurface,
@@ -151,6 +153,24 @@ export function MediaView() {
 		}
 	};
 
+	const handleAddToTimeline = ({
+		asset,
+		asOverlay,
+	}: {
+		asset: MediaAsset;
+		asOverlay: boolean;
+	}) => {
+		addAssetToTimeline({
+			editor,
+			asset,
+			startTime: editor.playback.getCurrentTime(),
+			placement: asOverlay ? overlayPlacement() : { mode: "auto" },
+		});
+		if (asOverlay) {
+			toast.success("Added as overlay");
+		}
+	};
+
 	const filteredMediaItems = useMemo(() => {
 		const filtered = mediaFiles.filter((item) => !item.ephemeral);
 
@@ -230,6 +250,7 @@ export function MediaView() {
 							items={filteredMediaItems}
 							mode={mediaViewMode}
 							onRemove={handleRemove}
+							onAdd={handleAddToTimeline}
 						/>
 					</SelectableSurface>
 				)}
@@ -283,6 +304,7 @@ function MediaItemWithContextMenu({
 	item,
 	children,
 	onRemove,
+	onAdd,
 }: {
 	item: MediaAsset;
 	children: React.ReactNode;
@@ -293,6 +315,7 @@ function MediaItemWithContextMenu({
 		event: React.MouseEvent;
 		ids: string[];
 	}) => void;
+	onAdd: ({ asOverlay }: { asOverlay: boolean }) => void;
 }) {
 	const editor = useEditor();
 	const { isSelected, selectedIds } = useSelection();
@@ -323,6 +346,15 @@ function MediaItemWithContextMenu({
 		<ContextMenu>
 			<ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
 			<ContextMenuContent>
+				<ContextMenuItem onClick={() => onAdd({ asOverlay: false })}>
+					Add to main track
+				</ContextMenuItem>
+				{item.type !== "audio" && (
+					<ContextMenuItem onClick={() => onAdd({ asOverlay: true })}>
+						Add as overlay
+					</ContextMenuItem>
+				)}
+				<ContextMenuSeparator />
 				<ContextMenuItem>Export clips</ContextMenuItem>
 				{item.type === "video" && (
 					<ContextMenuItem
@@ -350,6 +382,7 @@ function MediaItemList({
 	items,
 	mode,
 	onRemove,
+	onAdd,
 }: {
 	items: MediaAsset[];
 	mode: MediaViewMode;
@@ -359,6 +392,13 @@ function MediaItemList({
 	}: {
 		event: React.MouseEvent;
 		ids: string[];
+	}) => void;
+	onAdd: ({
+		asset,
+		asOverlay,
+	}: {
+		asset: MediaAsset;
+		asOverlay: boolean;
 	}) => void;
 }) {
 	const isGrid = mode === "grid";
@@ -371,7 +411,12 @@ function MediaItemList({
 			}
 		>
 			{items.map((item) => (
-				<MediaItemWithContextMenu item={item} onRemove={onRemove} key={item.id}>
+				<MediaItemWithContextMenu
+					item={item}
+					onRemove={onRemove}
+					onAdd={({ asOverlay }) => onAdd({ asset: item, asOverlay })}
+					key={item.id}
+				>
 					<SelectableItem className={cn(!isGrid && "w-full")} id={item.id}>
 						<MediaAssetDraggable
 							item={item}

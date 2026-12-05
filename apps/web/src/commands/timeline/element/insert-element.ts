@@ -21,9 +21,15 @@ import {
 } from "@/timeline/placement";
 import { roundMediaTime } from "@/wasm";
 
-type InsertElementPlacement =
+export type InsertElementPlacement =
 	| { mode: "explicit"; trackId: string }
-	| { mode: "auto"; trackType?: TrackType; insertIndex?: number };
+	| { mode: "auto"; trackType?: TrackType; insertIndex?: number }
+	/**
+	 * Always creates a new overlay track at `index` of `tracks.overlay` (`0` is
+	 * the top, drawn above the main track) instead of reusing one. Used for
+	 * picture-in-picture clips, which must never land on the main track.
+	 */
+	| { mode: "new-overlay-track"; trackType?: TrackType; index?: number };
 
 export interface InsertElementParams {
 	element: CreateTimelineElement;
@@ -219,25 +225,28 @@ export class InsertElementCommand extends Command {
 		element: TimelineElement;
 	}): { updatedTracks: SceneTracks; targetTrackId: string } | null {
 		const placement = this.placement;
+		const requestedTrackType =
+			placement.mode === "auto" || placement.mode === "new-overlay-track"
+				? placement.trackType
+				: undefined;
 
 		if (
-			placement.mode === "auto" &&
-			placement.trackType &&
+			requestedTrackType &&
 			!canElementGoOnTrack({
 				elementType: element.type,
-				trackType: placement.trackType,
+				trackType: requestedTrackType,
 			})
 		) {
 			console.error(
-				`${element.type} elements cannot be placed on ${placement.trackType} tracks`,
+				`${element.type} elements cannot be placed on ${requestedTrackType} tracks`,
 			);
 			return null;
 		}
 
 		const placementResult = resolveTrackPlacement({
 			tracks,
-			...(placement.mode === "auto" && placement.trackType
-				? { trackType: placement.trackType }
+			...(requestedTrackType
+				? { trackType: requestedTrackType }
 				: { elementType: element.type }),
 			timeSpans: [
 				{
@@ -248,7 +257,9 @@ export class InsertElementCommand extends Command {
 			strategy:
 				placement.mode === "explicit"
 					? { type: "explicit", trackId: placement.trackId }
-					: { type: "firstAvailable" },
+					: placement.mode === "new-overlay-track"
+						? { type: "alwaysNew", position: "highest" }
+						: { type: "firstAvailable" },
 		});
 		if (!placementResult) {
 			if (placement.mode === "explicit") {
@@ -289,10 +300,9 @@ export class InsertElementCommand extends Command {
 			tracks,
 			placementResult,
 			elements: [elementToPlace],
-			newTrackInsertIndexOverride:
-				placement.mode === "auto" && typeof placement.insertIndex === "number"
-					? placement.insertIndex
-					: undefined,
+			newTrackInsertIndexOverride: this.newTrackInsertIndexOverride({
+				tracks,
+			}),
 		});
 		if (!appliedPlacement) {
 			return null;
@@ -302,5 +312,31 @@ export class InsertElementCommand extends Command {
 			updatedTracks: appliedPlacement.updatedTracks,
 			targetTrackId: appliedPlacement.targetTrackId,
 		};
+	}
+
+	/**
+	 * Integer position the new track is spliced into, when the placement names
+	 * one. `auto.insertIndex` is already a position in the ordered track list;
+	 * `new-overlay-track.index` counts overlay tracks from the top (0 = above
+	 * everything), so audio tracks — which sit after the main track — shift past it.
+	 */
+	private newTrackInsertIndexOverride({
+		tracks,
+	}: {
+		tracks: SceneTracks;
+	}): number | undefined {
+		const placement = this.placement;
+		if (placement.mode === "auto") {
+			return placement.insertIndex;
+		}
+		if (
+			placement.mode !== "new-overlay-track" ||
+			typeof placement.index !== "number"
+		) {
+			return undefined;
+		}
+		return placement.trackType === "audio"
+			? tracks.overlay.length + 1 + placement.index
+			: placement.index;
 	}
 }

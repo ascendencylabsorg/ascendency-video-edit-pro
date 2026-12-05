@@ -2,6 +2,7 @@ import { effectsRegistry } from "../registry";
 import { blurEffectDefinition } from "./blur";
 import { cinematicLookEffectDefinition } from "./cinematic-look";
 import { backgroundEffectDefinition } from "./background";
+import { relightEffectDefinition } from "./relight";
 import { finishingEffectDefinition } from "./finishing";
 import { hslEffectDefinition } from "./hsl";
 import { curvesEffectDefinition } from "./curves";
@@ -18,6 +19,7 @@ const defaultEffects = [
 	blurEffectDefinition,
 	cinematicLookEffectDefinition,
 	backgroundEffectDefinition,
+	relightEffectDefinition,
 	finishingEffectDefinition,
 	hslEffectDefinition,
 	curvesEffectDefinition,

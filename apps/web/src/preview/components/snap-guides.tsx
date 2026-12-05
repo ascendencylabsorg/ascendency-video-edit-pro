@@ -2,11 +2,13 @@
 
 import { usePreviewViewport } from "@/preview/components/preview-viewport";
 import type { SnapLine } from "@/preview/preview-snap";
+import { usePreviewStore } from "@/preview/preview-store";
 
 export function SnapGuides({ lines }: { lines: SnapLine[] }) {
 	const viewport = usePreviewViewport();
+	const snapToAxis = usePreviewStore((state) => state.snapToAxis);
 
-	if (lines.length === 0) {
+	if (!snapToAxis || lines.length === 0) {
 		return null;
 	}
 

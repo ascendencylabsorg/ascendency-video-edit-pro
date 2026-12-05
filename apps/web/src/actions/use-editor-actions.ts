@@ -51,6 +51,7 @@ export function useEditorActions() {
 	const rippleEditingEnabled = useTimelineStore((s) => s.rippleEditingEnabled);
 	const toggleRippleEditing = useTimelineStore((s) => s.toggleRippleEditing);
 	const setCanvasTool = usePreviewStore((s) => s.setCanvasTool);
+	const toggleSnapToAxis = usePreviewStore((s) => s.toggleSnapToAxis);
 	const hasTimelineSelection =
 		selectedElements.length > 0 ||
 		selectedKeyframes.length > 0 ||
@@ -427,6 +428,14 @@ export function useEditorActions() {
 		"canvas-tool-hand",
 		() => {
 			setCanvasTool({ tool: "hand" });
+		},
+		undefined,
+	);
+
+	useActionHandler(
+		"toggle-preview-axis",
+		() => {
+			toggleSnapToAxis();
 		},
 		undefined,
 	);

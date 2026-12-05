@@ -14,6 +14,7 @@ interface PersistedPreviewState {
 	};
 	overlays?: PreviewOverlaysState;
 	gridConfig?: GridConfig;
+	snapToAxis?: boolean;
 }
 
 interface PreviewState {
@@ -22,10 +23,12 @@ interface PreviewState {
 	gridConfig: GridConfig;
 	showOriginal: boolean;
 	canvasTool: CanvasTool;
+	snapToAxis: boolean;
 	toggleGuide: (guideId: GuideId) => void;
 	setGridConfig: (config: Partial<GridConfig>) => void;
 	setShowOriginal: ({ value }: { value: boolean }) => void;
 	setCanvasTool: ({ tool }: { tool: CanvasTool }) => void;
+	toggleSnapToAxis: () => void;
 	setOverlayVisibility: ({
 		overlayId,
 		isVisible,
@@ -54,13 +57,17 @@ function getPersistedActiveGuide(
 export function selectPersistedPreviewState({
 	state,
 }: {
-	state: Pick<PreviewState, "activeGuide" | "overlays" | "gridConfig">;
+	state: Pick<
+		PreviewState,
+		"activeGuide" | "overlays" | "gridConfig" | "snapToAxis"
+	>;
 }): PersistedPreviewState {
 	// canvasTool is session-only: it is intentionally never written to storage.
 	return {
 		activeGuide: state.activeGuide,
 		overlays: state.overlays,
 		gridConfig: state.gridConfig,
+		snapToAxis: state.snapToAxis,
 	};
 }
 
@@ -72,6 +79,7 @@ export const usePreviewStore = create<PreviewState>()(
 			gridConfig: DEFAULT_GRID_CONFIG,
 			showOriginal: false,
 			canvasTool: "move",
+			snapToAxis: true,
 			toggleGuide: (guideId) => {
 				set((state) => ({
 					activeGuide: state.activeGuide === guideId ? null : guideId,
@@ -87,6 +95,9 @@ export const usePreviewStore = create<PreviewState>()(
 			},
 			setCanvasTool: ({ tool }) => {
 				set({ canvasTool: tool });
+			},
+			toggleSnapToAxis: () => {
+				set((state) => ({ snapToAxis: !state.snapToAxis }));
 			},
 			setOverlayVisibility: ({ overlayId, isVisible }) => {
 				set((state) => ({
@@ -107,7 +118,7 @@ export const usePreviewStore = create<PreviewState>()(
 		}),
 		{
 			name: "preview-settings",
-			version: 6,
+			version: 7,
 			migrate: (persistedState) => {
 				const state = persistedState as PersistedPreviewState | undefined;
 
@@ -118,6 +129,7 @@ export const usePreviewStore = create<PreviewState>()(
 						rows: state?.gridConfig?.rows ?? DEFAULT_GRID_CONFIG.rows,
 						cols: state?.gridConfig?.cols ?? DEFAULT_GRID_CONFIG.cols,
 					},
+					snapToAxis: state?.snapToAxis ?? true,
 				};
 			},
 			partialize: (state) => selectPersistedPreviewState({ state }),

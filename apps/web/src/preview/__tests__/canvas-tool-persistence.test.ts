@@ -9,15 +9,18 @@ describe("preview store persistence", () => {
 			overlays: { safeZones: true },
 			gridConfig: DEFAULT_GRID_CONFIG,
 			canvasTool: "hand" as const,
+			snapToAxis: false,
 		};
 
 		const persisted = selectPersistedPreviewState({ state });
 
 		expect(persisted).not.toHaveProperty("canvasTool");
+		expect(persisted.snapToAxis).toBe(false);
 		expect(Object.keys(persisted).sort()).toEqual([
 			"activeGuide",
 			"gridConfig",
 			"overlays",
+			"snapToAxis",
 		]);
 	});
 });

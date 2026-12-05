@@ -1,10 +1,14 @@
 import type { FrameRate } from "opencut-wasm";
 import { EXPORT_MIME_TYPES } from "./mime-types";
 import type { ExportResolution } from "./resolution";
+import type { ExportRange } from "./range";
 
 export * from "./resolution";
 export * from "./frame-rate";
 export * from "./cover";
+export * from "./zip";
+export * from "./project-pack";
+export * from "./range";
 
 export const EXPORT_QUALITY_VALUES = [
 	"low",
@@ -26,6 +30,7 @@ export interface ExportOptions {
 	includeAudio?: boolean;
 	reduceHiss?: boolean;
 	evenOutVolume?: boolean;
+	range?: ExportRange;
 }
 
 export interface ExportResult {

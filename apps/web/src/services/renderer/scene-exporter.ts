@@ -15,10 +15,11 @@ import {
 } from "mediabunny";
 import type { FrameRate } from "opencut-wasm";
 import { mediaTimeToSeconds } from "opencut-wasm";
-import { TICKS_PER_SECOND } from "@/wasm";
+import { TICKS_PER_SECOND, mediaTime, type MediaTime } from "@/wasm";
 import { frameRateToFloat } from "@/fps/utils";
 import type { RootNode } from "./nodes/root-node";
-import type { ExportFormat, ExportQuality } from "@/export";
+import type { ExportFormat, ExportQuality, ExportRange } from "@/export";
+import { frameTimes } from "@/export/range";
 import {
 	canFallBackToOpus,
 	preferredAudioCodecFor,
@@ -36,6 +37,7 @@ type ExportParams = {
 	quality: ExportQuality;
 	shouldIncludeAudio?: boolean;
 	audioBuffer?: AudioBuffer;
+	range?: ExportRange;
 };
 
 const qualityMap = {
@@ -60,6 +62,7 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 	private quality: ExportQuality;
 	private shouldIncludeAudio: boolean;
 	private audioBuffer?: AudioBuffer;
+	private range?: ExportRange;
 
 	private isCancelled = false;
 
@@ -73,6 +76,7 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 		quality,
 		shouldIncludeAudio,
 		audioBuffer,
+		range,
 	}: ExportParams) {
 		super();
 		this.renderer = new CanvasRenderer({
@@ -87,6 +91,7 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 		this.quality = quality;
 		this.shouldIncludeAudio = shouldIncludeAudio ?? false;
 		this.audioBuffer = audioBuffer;
+		this.range = range;
 	}
 
 	cancel(): void {
@@ -178,14 +183,21 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 			audioSource.close();
 		}
 
-		for (let i = 0; i < frameCount; i++) {
+		const rangeFrameTimes = this.range
+			? frameTimes({ range: this.range, ticksPerFrame })
+			: null;
+		const totalFrames = rangeFrameTimes ? rangeFrameTimes.length : frameCount;
+
+		for (let i = 0; i < totalFrames; i++) {
 			if (this.isCancelled) {
 				await output.cancel();
 				this.emit("cancelled");
 				return null;
 			}
 
-			const timeTicks = i * ticksPerFrame;
+			const timeTicks: MediaTime = rangeFrameTimes
+				? rangeFrameTimes[i]
+				: mediaTime({ ticks: i * ticksPerFrame });
 			const timeSeconds = mediaTimeToSeconds({ time: timeTicks });
 			await this.renderer.render({ node: rootNode, time: timeTicks });
 			if (scaledCtx) {
@@ -199,7 +211,7 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 			}
 			await videoSource.add(timeSeconds, 1 / fpsFloat);
 
-			this.emit("progress", i / frameCount);
+			this.emit("progress", i / totalFrames);
 		}
 
 		if (this.isCancelled) {
