@@ -41,12 +41,9 @@ import {
 	TIMELINE_FILE_LABELS,
 	type TimelineFileKind,
 } from "@/interchange/timeline-file";
-import {
-	captionLinesFromTracks,
-	writeSrt,
-	writeVtt,
-} from "@/subtitles/write";
+import { captionLinesFromTracks, writeSrt, writeVtt } from "@/subtitles/write";
 import { chaptersFromBookmarks } from "@/timeline/bookmarks";
+import { chaptersFileName } from "@/timeline/bookmarks/chapters";
 
 function isExportFormat(value: string): value is ExportFormat {
 	return EXPORT_FORMAT_VALUES.some((formatValue) => formatValue === value);
@@ -204,8 +201,7 @@ function ExportPopover({
 				return;
 			}
 
-			const text =
-				kind === "srt" ? writeSrt({ lines }) : writeVtt({ lines });
+			const text = kind === "srt" ? writeSrt({ lines }) : writeVtt({ lines });
 
 			downloadBuffer({
 				buffer: new TextEncoder().encode(text).buffer as ArrayBuffer,
@@ -222,17 +218,21 @@ function ExportPopover({
 		}
 	};
 
+	const buildChapters = () => {
+		const scene = editor.scenes.getActiveScene();
+		const totalSeconds = editor.timeline.getTotalDuration() / 120_000;
+		return chaptersFromBookmarks({
+			bookmarks: scene.bookmarks.map((bookmark) => ({
+				time: bookmark.time / 120_000,
+				note: bookmark.note,
+			})),
+			totalSeconds,
+		});
+	};
+
 	const handleCopyChapters = async () => {
 		try {
-			const scene = editor.scenes.getActiveScene();
-			const totalSeconds = editor.timeline.getTotalDuration() / 120_000;
-			const { lines, warnings } = chaptersFromBookmarks({
-				bookmarks: scene.bookmarks.map((bookmark) => ({
-					time: bookmark.time / 120_000,
-					note: bookmark.note,
-				})),
-				totalSeconds,
-			});
+			const { lines, warnings } = buildChapters();
 
 			if (lines.length === 0) {
 				toast.info(warnings[0]);
@@ -246,6 +246,36 @@ function ExportPopover({
 			}
 		} catch (error) {
 			toast.error("Could not copy the chapters.");
+			console.error(error);
+		}
+	};
+
+	const handleDownloadChapters = () => {
+		if (!activeProject) return;
+
+		try {
+			const { lines, warnings } = buildChapters();
+
+			if (lines.length === 0) {
+				toast.info(warnings[0]);
+				return;
+			}
+
+			downloadBuffer({
+				buffer: new TextEncoder().encode(`${lines.join("\n")}\n`)
+					.buffer as ArrayBuffer,
+				filename: chaptersFileName({
+					base: safeFileBase(activeProject.metadata.name),
+				}),
+				mimeType: "text/plain",
+			});
+
+			toast.success(`Saved ${lines.length} chapters`);
+			if (warnings.length > 0) {
+				toast.warning(warnings.join(" "));
+			}
+		} catch (error) {
+			toast.error("Could not save the chapters.");
 			console.error(error);
 		}
 	};
@@ -432,8 +462,8 @@ function ExportPopover({
 										<SectionContent>
 											<div className="flex flex-col gap-2">
 												<p className="text-muted-foreground text-xs">
-													Save the captions as a subtitle file for YouTube, players
-													and other editors.
+													Save the captions as a subtitle file for YouTube,
+													players and other editors.
 												</p>
 												<div className="flex gap-2">
 													<Button
@@ -467,14 +497,24 @@ function ExportPopover({
 													Copy the bookmarks as YouTube chapters for the video
 													description.
 												</p>
-												<Button
-													variant="outline"
-													size="sm"
-													className="h-8 w-full text-xs"
-													onClick={handleCopyChapters}
-												>
-													Copy chapters
-												</Button>
+												<div className="flex gap-2">
+													<Button
+														variant="outline"
+														size="sm"
+														className="h-8 flex-1 text-xs"
+														onClick={handleCopyChapters}
+													>
+														Copy chapters
+													</Button>
+													<Button
+														variant="outline"
+														size="sm"
+														className="h-8 flex-1 text-xs"
+														onClick={handleDownloadChapters}
+													>
+														Download .txt
+													</Button>
+												</div>
 											</div>
 										</SectionContent>
 									</Section>

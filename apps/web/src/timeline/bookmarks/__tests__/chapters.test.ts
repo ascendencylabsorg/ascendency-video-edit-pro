@@ -1,5 +1,19 @@
 import { describe, expect, test } from "bun:test";
-import { chaptersFromBookmarks, formatChapterTime } from "../chapters";
+import {
+	chaptersFileName,
+	chaptersFromBookmarks,
+	formatChapterTime,
+} from "../chapters";
+
+describe("chaptersFileName", () => {
+	test("suffixes the project base with -chapters.txt", () => {
+		expect(chaptersFileName({ base: "My Film" })).toBe("My Film-chapters.txt");
+	});
+
+	test("falls back to chapters.txt for an empty base", () => {
+		expect(chaptersFileName({ base: "" })).toBe("chapters.txt");
+	});
+});
 
 describe("formatChapterTime", () => {
 	test("formats under an hour as MM:SS with two-digit minutes", () => {
