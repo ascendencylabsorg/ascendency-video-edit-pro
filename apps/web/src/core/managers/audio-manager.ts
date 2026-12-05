@@ -1,16 +1,17 @@
 import type { EditorCore } from "@/core";
 import { TICKS_PER_SECOND } from "@/wasm";
 import { clampRetimeRate, shouldMaintainPitch } from "@/retime/rate";
+import { retimeHasUsableCurve } from "@/retime/curve";
 import type { AudioClipSource } from "@/media/audio";
 import { createAudioContext, collectAudioClips } from "@/media/audio";
 import { hasAnimatedVolume } from "@/timeline/audio-state";
 import { createAudioMasteringChain } from "@/media/audio-mastering";
-import {
-	getClipTimeAtSourceTime,
-	getSourceTimeAtClipTime,
-} from "@/retime";
+import { getClipTimeAtSourceTime, getSourceTimeAtClipTime } from "@/retime";
 import type { WrappedAudioBuffer } from "mediabunny";
-import { AudioPlaybackSources, scheduleClipGainAutomation } from "./audio-playback-sources";
+import {
+	AudioPlaybackSources,
+	scheduleClipGainAutomation,
+} from "./audio-playback-sources";
 
 export class AudioManager {
 	private audioContext: AudioContext | null = null;
@@ -21,7 +22,9 @@ export class AudioManager {
 	private lookaheadSeconds = 2;
 	private scheduleIntervalMs = 500;
 	private clips: AudioClipSource[] = [];
-	private readonly sources = new AudioPlaybackSources({ getAudioContext: () => this.ensureAudioContext() });
+	private readonly sources = new AudioPlaybackSources({
+		getAudioContext: () => this.ensureAudioContext(),
+	});
 	private activeClipIds = new Set<string>();
 	private clipIterators = new Map<
 		string,
@@ -138,10 +141,16 @@ export class AudioManager {
 		this.playbackSessionId++;
 		this.playbackLatencyCompensationSeconds = 0;
 
-		const tracks = this.editor.timeline.getPreviewTracks() ?? this.editor.scenes.getActiveScene().tracks;
+		const tracks =
+			this.editor.timeline.getPreviewTracks() ??
+			this.editor.scenes.getActiveScene().tracks;
 		const mediaAssets = this.editor.editing.previewMediaAssets();
-		const duration = Math.max(0, ...[tracks.main, ...tracks.overlay, ...tracks.audio]
-			.flatMap((track) => track.elements.map((element) => element.startTime + element.duration)));
+		const duration = Math.max(
+			0,
+			...[tracks.main, ...tracks.overlay, ...tracks.audio].flatMap((track) =>
+				track.elements.map((element) => element.startTime + element.duration),
+			),
+		);
 
 		if (duration <= 0) return;
 
@@ -453,8 +462,6 @@ export class AudioManager {
 	}
 
 	private hasCurveRetime({ clip }: { clip: AudioClipSource }): boolean {
-		const mode = clip.retime && "mode" in clip.retime ? clip.retime.mode : undefined;
-		return mode === "curve";
+		return retimeHasUsableCurve({ retime: clip.retime });
 	}
-
 }

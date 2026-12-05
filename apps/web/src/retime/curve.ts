@@ -1,4 +1,4 @@
-import type { SpeedCurve } from "@/timeline";
+import type { RetimeConfig, SpeedCurve } from "@/timeline";
 import { clampRetimeRate } from "@/retime/rate";
 
 export const CURVE_TABLE_STEPS = 256;
@@ -9,6 +9,15 @@ interface CurveTable {
 }
 
 const curveTables = new WeakMap<SpeedCurve, CurveTable>();
+
+/** True when a retime config carries a curve that should drive time mapping. */
+export function retimeHasUsableCurve({
+	retime,
+}: {
+	retime?: RetimeConfig;
+}): boolean {
+	return isUsableCurve({ curve: retime?.curve });
+}
 
 /**
  * A curve is usable when it has 2-10 finite positive speed points over a
