@@ -68,7 +68,8 @@ export function compositeBackgroundPixels({
 				const subject = clamp({ value: (source[i + c] / 255 * exposure - 0.5) * contrast + 0.5 }) * 255;
 				output[i + c] = subject * alpha + background * (1 - alpha);
 			}
-			output[i + 3] = source[i + 3];
+			// Person mask as alpha matte: remove 1 drops background pixels, remove 0 keeps the source alpha.
+			output[i + 3] = source[i + 3] * (1 - params.remove * (1 - alpha));
 		}
 	}
 	return output;
