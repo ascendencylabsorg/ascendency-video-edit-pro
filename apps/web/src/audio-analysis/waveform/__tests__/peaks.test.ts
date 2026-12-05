@@ -1,10 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import {
-	BASE_BUCKET,
-	buildPeakPyramid,
-	peaksInRange,
-	pickLevel,
-} from "..";
+import { BASE_BUCKET, buildPeakPyramid, peaksInRange, pickLevel } from "..";
 
 function squareWave(samples: number, halfPeriod = 10): Float32Array {
 	const data = new Float32Array(samples);
