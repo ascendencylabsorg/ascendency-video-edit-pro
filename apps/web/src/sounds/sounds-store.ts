@@ -228,19 +228,8 @@ export const useSoundsStore = create<SoundsStore>((set, get) => ({
 
 	removeSavedSound: async ({ soundId }) => {
 		try {
-			// storageService still declares saved-sound ids as numbers. Old saved
-			// sounds use numeric ids, which are converted back to numbers here;
-			// new Openverse ids are non-numeric strings and are passed through so
-			// they still match the stored sound.
-			const numericId = Number(soundId);
-			if (!Number.isNaN(numericId)) {
-				await storageService.removeSavedSound({ soundId: numericId });
-			} else {
-				await storageService.removeSavedSound({
-					// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- storage still types saved-sound ids as numbers, but it only compares the id against the stored sound and Openverse ids are strings.
-					soundId: soundId as unknown as number,
-				});
-			}
+			// Ids are compared as text, so old numeric ids and Openverse ids both match.
+			await storageService.removeSavedSound({ soundId });
 
 			set((state) => ({
 				savedSounds: state.savedSounds.filter(
