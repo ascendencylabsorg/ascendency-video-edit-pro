@@ -11,6 +11,7 @@ import { useTimelineStore } from "@/timeline/timeline-store";
 import { useEditorActions } from "@/actions/use-editor-actions";
 import { loadFontAtlas } from "@/fonts/google-fonts";
 import { FIRST_PROJECT_ID, FIRST_PROJECT_NAME, editorHref } from "@/editor/routes";
+import { defaultProjectName } from "@/project/default-name";
 import {
 	initializeGpuRenderer,
 	isGpuAvailable,
@@ -73,7 +74,7 @@ export function EditorProvider({ projectId, children }: EditorProviderProps) {
 				if (isNotFound) {
 					try {
 						const newProjectId = await editor.project.createNewProject({
-							name: "Untitled Project",
+							name: defaultProjectName({ at: new Date() }),
 						});
 						router.replace(editorHref(newProjectId));
 					} catch (_createErr) {
