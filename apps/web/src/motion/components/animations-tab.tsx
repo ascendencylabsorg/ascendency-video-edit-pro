@@ -1,11 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { toast } from "sonner";
 import { useEditor } from "@/editor/use-editor";
 import { Button } from "@/components/ui/button";
 import {
 	Section,
 	SectionContent,
+	SectionField,
 	SectionFields,
 	SectionHeader,
 	SectionTitle,
@@ -16,7 +18,9 @@ import { hasMotion } from "@/motion/clear";
 import {
 	KEN_BURNS_PRESETS,
 	LOOP_PRESETS,
+	LOOP_SPEEDS,
 	MOTION_PRESETS,
+	loopPeriodTicks,
 	planKenBurns,
 	planLoop,
 	planMotion,
@@ -24,6 +28,7 @@ import {
 import type {
 	KenBurnsPresetId,
 	LoopPresetId,
+	LoopSpeedId,
 	MotionPhase,
 	MotionPresetId,
 } from "@/motion";
@@ -38,6 +43,7 @@ export function AnimationsTab({
 	trackId: string;
 }) {
 	const editor = useEditor();
+	const [loopSpeed, setLoopSpeed] = useState<LoopSpeedId>("normal");
 
 	const apply = ({
 		presetId,
@@ -81,6 +87,7 @@ export function AnimationsTab({
 				presetId,
 				elementDuration: element.duration,
 				resting: restingValuesOf({ params: element.params }),
+				periodTicks: loopPeriodTicks({ presetId, speed: loopSpeed }),
 			});
 			editor.command.execute({
 				command: new ApplyMotionCommand({
@@ -195,6 +202,20 @@ export function AnimationsTab({
 				</SectionHeader>
 				<SectionContent>
 					<SectionFields>
+						<SectionField label="Speed">
+							<div className="flex flex-wrap gap-1">
+								{LOOP_SPEEDS.map((speed) => (
+									<Button
+										key={speed.id}
+										variant={loopSpeed === speed.id ? "secondary" : "ghost"}
+										size="sm"
+										onClick={() => setLoopSpeed(speed.id)}
+									>
+										{speed.label}
+									</Button>
+								))}
+							</div>
+						</SectionField>
 						<div className="grid grid-cols-2 gap-2">
 							{LOOP_PRESETS.map((preset) => (
 								<Button
