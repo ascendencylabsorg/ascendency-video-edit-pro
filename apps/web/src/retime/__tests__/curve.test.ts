@@ -15,7 +15,14 @@ import {
 } from "@/retime";
 import type { RetimeConfig, SpeedCurve } from "@/timeline";
 
-const PRESET_IDS = Object.keys(SPEED_CURVE_PRESETS) as SpeedCurvePresetId[];
+const PRESET_IDS: SpeedCurvePresetId[] = [
+	"ramp-up",
+	"ramp-down",
+	"hero",
+	"bullet-time",
+	"flash-in",
+	"flash-out",
+];
 
 function curveRetime({
 	preset,
