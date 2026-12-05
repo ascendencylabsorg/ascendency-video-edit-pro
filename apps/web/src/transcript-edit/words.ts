@@ -7,16 +7,54 @@
  */
 import type {
 	TranscriptionResult,
+	TranscriptionSegment,
 	TranscriptionWord,
 } from "@/transcription/types";
 
-/** Every spoken word in the result, in time order, with blank entries dropped. */
+/**
+ * A phrase-only segment (the transcription service falls back to phrases when
+ * the model cannot time single words) split on spaces, sharing the phrase's
+ * time between its words by character count. Approximate, but it keeps every
+ * cut inside the phrase it belongs to.
+ */
+function approximateWords({
+	segment,
+}: {
+	segment: TranscriptionSegment;
+}): TranscriptionWord[] {
+	const pieces = segment.text.split(/\s+/u).filter((piece) => piece.length > 0);
+	const totalChars = pieces.reduce((sum, piece) => sum + piece.length, 0);
+	const span = segment.end - segment.start;
+	if (totalChars === 0 || !(span > 0)) return [];
+
+	let charsSoFar = 0;
+	return pieces.map((piece) => {
+		const start = segment.start + (span * charsSoFar) / totalChars;
+		charsSoFar += piece.length;
+		const end = segment.start + (span * charsSoFar) / totalChars;
+		return { text: ` ${piece}`, start, end };
+	});
+}
+
+/**
+ * Every spoken word in the result, in time order, with blank entries dropped.
+ * When no segment carries word timings (phrase fallback), words are estimated
+ * from each phrase's text and time span.
+ */
 export function wordsFromResult({
 	result,
 }: {
 	result: TranscriptionResult;
 }): TranscriptionWord[] {
 	const words: TranscriptionWord[] = [];
+	const hasWordTimings = result.segments.some(
+		(segment) => (segment.words?.length ?? 0) > 0,
+	);
+	if (!hasWordTimings) {
+		return result.segments
+			.flatMap((segment) => approximateWords({ segment }))
+			.sort((left, right) => left.start - right.start);
+	}
 
 	for (const segment of result.segments) {
 		if (!segment.words) continue;

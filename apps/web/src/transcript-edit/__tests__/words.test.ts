@@ -93,6 +93,40 @@ describe("wordsFromResult", () => {
 		expect(out).toEqual([word({ text: " today", start: 1, end: 1.4 })]);
 	});
 
+	test("estimates words from phrases when no segment has word timings", () => {
+		const out = wordsFromResult({
+			result: result({
+				segments: [
+					{ text: " cut the banana", start: 2, end: 3.2 },
+					{ text: " Hello there.", start: 0, end: 1.2 },
+				],
+			}),
+		});
+
+		expect(out.map((entry) => entry.text)).toEqual([
+			" Hello",
+			" there.",
+			" cut",
+			" the",
+			" banana",
+		]);
+		// "Hello" is 5 of 11 characters of a 1.2 s phrase.
+		expect(out[0]?.start).toBeCloseTo(0, 6);
+		expect(out[0]?.end).toBeCloseTo((1.2 * 5) / 11, 6);
+		expect(out[1]?.end).toBeCloseTo(1.2, 6);
+		// "banana" is the last 6 of 12 characters of the 2.0-3.2 s phrase.
+		expect(out[4]?.start).toBeCloseTo(2 + (1.2 * 6) / 12, 6);
+		expect(out[4]?.end).toBeCloseTo(3.2, 6);
+	});
+
+	test("estimates nothing from a phrase with no duration", () => {
+		expect(
+			wordsFromResult({
+				result: result({ segments: [{ text: " hi", start: 1, end: 1 }] }),
+			}),
+		).toEqual([]);
+	});
+
 	test("returns nothing for a result with no speech", () => {
 		expect(wordsFromResult({ result: result({ segments: [] }) })).toEqual([]);
 	});
