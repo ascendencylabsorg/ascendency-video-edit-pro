@@ -32,13 +32,7 @@ export const LOOP_PERIOD_SECONDS: Partial<Record<LoopPresetId, number>> = {
 export const EASE_IN_OUT_SINE: NormalizedCubicBezier = [0.37, 0, 0.63, 1];
 
 export type LoopPresetId =
-	| "pulse"
-	| "sway"
-	| "float"
-	| "wobble"
-	| "shake"
-	| "bounce"
-	| "breathe";
+	"pulse" | "sway" | "float" | "wobble" | "shake" | "bounce" | "breathe";
 
 export interface LoopPreset {
 	id: LoopPresetId;
