@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 import { useEditor } from "@/editor/use-editor";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,8 @@ import {
 import { findSceneCuts, loadVideoElement } from "@/media-index/analyse-video";
 import { sampleSize } from "@/media-index/sample-times";
 import { videoFrameSource } from "@/media-index/sample-frames";
+import { planPacing, shotLengths, summary } from "@/pacing/plan";
+import { buildPacingCommand } from "@/pacing/apply";
 import { SplitAtCutsCommand } from "@/commands/timeline/element/split-at-cuts";
 import { AddBeatBookmarksCommand } from "@/commands/scene/add-beat-bookmarks";
 import { ClearBookmarksCommand } from "@/commands/scene/clear-bookmarks";
@@ -44,8 +46,10 @@ import { downloadBuffer } from "@/export";
 import { safeFileBase } from "@/interchange/timeline-file";
 import { hasMediaId } from "@/timeline/element-utils";
 import { planCloseGaps, planCloseGapsAllTracks } from "@/timeline/close-gaps";
-import { mediaTime } from "@/wasm";
+import { findTrackInSceneTracks } from "@/timeline/track-element-update";
+import { mediaTime, mediaTimeToSeconds } from "@/wasm";
 import type { VideoElement } from "@/timeline";
+import type { PacingClip } from "@/pacing/plan";
 
 export function ScenesTab({
 	element,
@@ -58,6 +62,103 @@ export function ScenesTab({
 	const [busy, setBusy] = useState(false);
 	const [progress, setProgress] = useState(0);
 	const [shots, setShots] = useState<ShotRow[]>([]);
+	const fileInputRef = useRef<HTMLInputElement>(null);
+	const [referenceBusy, setReferenceBusy] = useState(false);
+	const [referenceProgress, setReferenceProgress] = useState(0);
+	/** Shot lengths of the reference video, or null until one is analysed. */
+	const [referenceShots, setReferenceShots] = useState<number[] | null>(null);
+
+	/** The video clips this track holds, in timeline order, for the pacing plan. */
+	const trackVideoClips = (): PacingClip[] => {
+		const track = findTrackInSceneTracks({
+			tracks: editor.scenes.getActiveScene().tracks,
+			trackId,
+		});
+		return (track?.elements ?? [])
+			.filter((clip) => clip.type === "video")
+			.map((clip) => ({
+				id: clip.id,
+				duration: mediaTimeToSeconds({ time: clip.duration }),
+			}));
+	};
+
+	/**
+	 * The chosen reference video's shot lengths, found with the same detector
+	 * "Detect scenes" runs. Only the cut times are kept: the file stays out of
+	 * the media library.
+	 */
+	const analyseReference = async ({
+		event,
+	}: {
+		event: ChangeEvent<HTMLInputElement>;
+	}) => {
+		const file = event.target.files?.[0];
+		if (event.target) {
+			event.target.value = "";
+		}
+		if (!file) {
+			return;
+		}
+
+		setReferenceBusy(true);
+		setReferenceProgress(0);
+		setReferenceShots(null);
+		try {
+			const { video, dispose } = await loadVideoElement({ file });
+			try {
+				const size = sampleSize({
+					videoWidth: video.videoWidth,
+					videoHeight: video.videoHeight,
+				});
+				const source = videoFrameSource({ video, ...size });
+				const cuts = await findSceneCuts({
+					source,
+					duration: video.duration,
+					videoWidth: video.videoWidth,
+					videoHeight: video.videoHeight,
+					onProgress: setReferenceProgress,
+				});
+				setReferenceShots(
+					shotLengths({
+						cuts: cuts.map((cut) => cut.time),
+						duration: video.duration,
+					}),
+				);
+			} finally {
+				// Drops the video element and revokes the object URL it was read from.
+				dispose();
+			}
+		} catch (error) {
+			toast.error("Could not analyse this video.");
+			console.error(error);
+		} finally {
+			setReferenceBusy(false);
+		}
+	};
+
+	const recutToPacing = () => {
+		if (!referenceShots) {
+			return;
+		}
+		try {
+			const plan = planPacing({
+				shots: referenceShots,
+				clips: trackVideoClips(),
+			});
+			const command = buildPacingCommand({ editor, trackId, plan });
+			editor.command.execute({ command });
+			toast.success(`Recut to ${plan.length} shots`);
+		} catch (error) {
+			toast.error("Could not recut the clips.");
+			console.error(error);
+		}
+	};
+
+	const referenceSummary = referenceShots
+		? summary({ shots: referenceShots })
+		: null;
+	const canRecut =
+		!referenceBusy && referenceShots !== null && trackVideoClips().length > 0;
 
 	/** Source seconds where the shot changes, or null once an error was shown. */
 	const findCuts = async (): Promise<number[] | null> => {
@@ -423,233 +524,281 @@ export function ScenesTab({
 	};
 
 	return (
-		<Section collapsible sectionKey={`${element.id}:scene-cuts`}>
-			<SectionHeader>
-				<SectionTitle>Shot changes</SectionTitle>
-			</SectionHeader>
-			<SectionContent>
-				<SectionFields>
-					<p className="text-muted-foreground text-xs">
-						Finds where the shot changes, then cuts the clip there or marks each
-						change with a bookmark.
-					</p>
-					<div className="flex items-center gap-2">
-						<Button
-							variant="secondary"
-							size="sm"
-							disabled={busy}
-							onClick={() => void run()}
-						>
-							{busy
-								? `Looking… ${Math.round(progress * 100)}%`
-								: "Split at shot changes"}
-						</Button>
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busy}
-							onClick={() => void mark()}
-						>
-							Mark shot changes
-						</Button>
-					</div>
-					<div className="flex items-center gap-2">
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busy}
-							onClick={splitAtBookmarks}
-						>
-							Split at bookmarks
-						</Button>
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busy}
-							onClick={closeGaps}
-						>
-							Close gaps
-						</Button>
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busy}
-							onClick={closeGapsOnEveryTrack}
-						>
-							Close gaps on every track
-						</Button>
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busy}
-							onClick={bookmarkEveryClip}
-						>
-							Bookmark every clip
-						</Button>
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busy}
-							onClick={bookmarkEveryInterval}
-						>
-							Bookmark every 10 s
-						</Button>
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busy}
-							onClick={bookmarkEveryTransition}
-						>
-							Bookmark every transition
-						</Button>
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busy}
-							onClick={clearBookmarks}
-						>
-							Clear bookmarks
-						</Button>
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busy}
-							onClick={clearIntervalBookmarks}
-						>
-							Clear 10 s bookmarks
-						</Button>
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busy}
-							onClick={clearClipBookmarks}
-						>
-							Clear clip bookmarks
-						</Button>
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busy}
-							onClick={clearTransitionBookmarks}
-						>
-							Clear transition bookmarks
-						</Button>
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busy}
-							onClick={() => jumpToBookmark({ direction: "previous" })}
-						>
-							Previous bookmark
-						</Button>
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busy}
-							onClick={() => jumpToBookmark({ direction: "next" })}
-						>
-							Next bookmark
-						</Button>
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busy}
-							onClick={() => jumpToClip({ direction: "previous" })}
-						>
-							Previous clip
-						</Button>
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busy}
-							onClick={() => jumpToClip({ direction: "next" })}
-						>
-							Next clip
-						</Button>
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busy}
-							onClick={() => jumpToTransition({ direction: "previous" })}
-						>
-							Previous transition
-						</Button>
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busy}
-							onClick={() => jumpToTransition({ direction: "next" })}
-						>
-							Next transition
-						</Button>
-					</div>
-					{shots.length > 0 && (
-						<>
-							<div className="flex flex-col gap-1">
-								{shots.map((row) => (
+		<>
+			<Section collapsible sectionKey={`${element.id}:scene-cuts`}>
+				<SectionHeader>
+					<SectionTitle>Shot changes</SectionTitle>
+				</SectionHeader>
+				<SectionContent>
+					<SectionFields>
+						<p className="text-muted-foreground text-xs">
+							Finds where the shot changes, then cuts the clip there or marks
+							each change with a bookmark.
+						</p>
+						<div className="flex items-center gap-2">
+							<Button
+								variant="secondary"
+								size="sm"
+								disabled={busy}
+								onClick={() => void run()}
+							>
+								{busy
+									? `Looking… ${Math.round(progress * 100)}%`
+									: "Split at shot changes"}
+							</Button>
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={busy}
+								onClick={() => void mark()}
+							>
+								Mark shot changes
+							</Button>
+						</div>
+						<div className="flex items-center gap-2">
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={busy}
+								onClick={splitAtBookmarks}
+							>
+								Split at bookmarks
+							</Button>
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={busy}
+								onClick={closeGaps}
+							>
+								Close gaps
+							</Button>
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={busy}
+								onClick={closeGapsOnEveryTrack}
+							>
+								Close gaps on every track
+							</Button>
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={busy}
+								onClick={bookmarkEveryClip}
+							>
+								Bookmark every clip
+							</Button>
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={busy}
+								onClick={bookmarkEveryInterval}
+							>
+								Bookmark every 10 s
+							</Button>
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={busy}
+								onClick={bookmarkEveryTransition}
+							>
+								Bookmark every transition
+							</Button>
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={busy}
+								onClick={clearBookmarks}
+							>
+								Clear bookmarks
+							</Button>
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={busy}
+								onClick={clearIntervalBookmarks}
+							>
+								Clear 10 s bookmarks
+							</Button>
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={busy}
+								onClick={clearClipBookmarks}
+							>
+								Clear clip bookmarks
+							</Button>
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={busy}
+								onClick={clearTransitionBookmarks}
+							>
+								Clear transition bookmarks
+							</Button>
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={busy}
+								onClick={() => jumpToBookmark({ direction: "previous" })}
+							>
+								Previous bookmark
+							</Button>
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={busy}
+								onClick={() => jumpToBookmark({ direction: "next" })}
+							>
+								Next bookmark
+							</Button>
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={busy}
+								onClick={() => jumpToClip({ direction: "previous" })}
+							>
+								Previous clip
+							</Button>
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={busy}
+								onClick={() => jumpToClip({ direction: "next" })}
+							>
+								Next clip
+							</Button>
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={busy}
+								onClick={() => jumpToTransition({ direction: "previous" })}
+							>
+								Previous transition
+							</Button>
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={busy}
+								onClick={() => jumpToTransition({ direction: "next" })}
+							>
+								Next transition
+							</Button>
+						</div>
+						{shots.length > 0 && (
+							<>
+								<div className="flex flex-col gap-1">
+									{shots.map((row) => (
+										<Button
+											key={row.index}
+											variant="ghost"
+											size="sm"
+											className="h-7 justify-start text-xs"
+											onClick={() =>
+												editor.playback.seek({
+													time: mediaTime({ ticks: row.start }),
+												})
+											}
+										>
+											{row.label}
+										</Button>
+									))}
+								</div>
+								<div className="flex gap-1">
 									<Button
-										key={row.index}
 										variant="ghost"
 										size="sm"
 										className="h-7 justify-start text-xs"
-										onClick={() =>
-											editor.playback.seek({
-												time: mediaTime({ ticks: row.start }),
-											})
-										}
+										onClick={async () => {
+											try {
+												await navigator.clipboard.writeText(
+													shotListText({ rows: shots }),
+												);
+												toast.success(`Copied ${shots.length} shots`);
+											} catch {
+												toast.error("Could not copy the shot list.");
+											}
+										}}
 									>
-										{row.label}
+										Copy shot list
 									</Button>
-								))}
-							</div>
-							<div className="flex gap-1">
-								<Button
-									variant="ghost"
-									size="sm"
-									className="h-7 justify-start text-xs"
-									onClick={async () => {
-										try {
-											await navigator.clipboard.writeText(
-												shotListText({ rows: shots }),
-											);
-											toast.success(`Copied ${shots.length} shots`);
-										} catch {
-											toast.error("Could not copy the shot list.");
-										}
-									}}
-								>
-									Copy shot list
-								</Button>
-								<Button
-									variant="ghost"
-									size="sm"
-									className="h-7 justify-start text-xs"
-									onClick={() => {
-										try {
-											downloadBuffer({
-												buffer: new TextEncoder().encode(
-													shotListText({ rows: shots }) + "\n",
-												).buffer as ArrayBuffer,
-												filename: shotListFileName({
-													base: safeFileBase(
-														editor.project.getActive().metadata.name,
-													),
-												}),
-												mimeType: "text/plain",
-											});
-											toast.success(`Saved ${shots.length} shots`);
-										} catch {
-											toast.error("Could not save the shot list.");
-										}
-									}}
-								>
-									Download shot list
-								</Button>
-							</div>
-						</>
-					)}
-				</SectionFields>
-			</SectionContent>
-		</Section>
+									<Button
+										variant="ghost"
+										size="sm"
+										className="h-7 justify-start text-xs"
+										onClick={() => {
+											try {
+												downloadBuffer({
+													buffer: new TextEncoder().encode(
+														shotListText({ rows: shots }) + "\n",
+													).buffer as ArrayBuffer,
+													filename: shotListFileName({
+														base: safeFileBase(
+															editor.project.getActive().metadata.name,
+														),
+													}),
+													mimeType: "text/plain",
+												});
+												toast.success(`Saved ${shots.length} shots`);
+											} catch {
+												toast.error("Could not save the shot list.");
+											}
+										}}
+									>
+										Download shot list
+									</Button>
+								</div>
+							</>
+						)}
+					</SectionFields>
+				</SectionContent>
+			</Section>
+			<Section collapsible sectionKey={`${element.id}:match-pacing`}>
+				<SectionHeader>
+					<SectionTitle>Match pacing</SectionTitle>
+				</SectionHeader>
+				<SectionContent>
+					<SectionFields>
+						<p className="text-muted-foreground text-xs">
+							Cuts this track to the pacing of a reference video. Only its shot
+							changes are used; its picture and sound stay out of the project.
+						</p>
+						<div className="flex items-center gap-2">
+							<Button
+								variant="secondary"
+								size="sm"
+								disabled={referenceBusy}
+								onClick={() => fileInputRef.current?.click()}
+							>
+								{referenceBusy
+									? `Looking… ${Math.round(referenceProgress * 100)}%`
+									: "Choose a reference video"}
+							</Button>
+							<input
+								ref={fileInputRef}
+								type="file"
+								accept="video/*"
+								className="hidden"
+								onChange={(event) => void analyseReference({ event })}
+							/>
+						</div>
+						{referenceSummary && (
+							<p className="text-muted-foreground text-xs">
+								{referenceSummary.count} shots, average{" "}
+								{referenceSummary.average} s
+							</p>
+						)}
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={!canRecut}
+							onClick={recutToPacing}
+						>
+							Recut my clips to this pacing
+						</Button>
+					</SectionFields>
+				</SectionContent>
+			</Section>
+		</>
 	);
 }
