@@ -51,19 +51,55 @@ interface LoopWave {
 
 const LOOP_WAVES: Record<LoopPresetId, readonly LoopWave[]> = {
 	pulse: [
-		{ path: "transform.scaleX", shape: "one-sided", kind: "scale", peak: 1.08, trough: 1.08 },
-		{ path: "transform.scaleY", shape: "one-sided", kind: "scale", peak: 1.08, trough: 1.08 },
+		{
+			path: "transform.scaleX",
+			shape: "one-sided",
+			kind: "scale",
+			peak: 1.08,
+			trough: 1.08,
+		},
+		{
+			path: "transform.scaleY",
+			shape: "one-sided",
+			kind: "scale",
+			peak: 1.08,
+			trough: 1.08,
+		},
 	],
 	sway: [
-		{ path: "transform.rotate", shape: "two-sided", kind: "offset", peak: 6, trough: -6 },
+		{
+			path: "transform.rotate",
+			shape: "two-sided",
+			kind: "offset",
+			peak: 6,
+			trough: -6,
+		},
 	],
 	float: [
 		// Positive Y is DOWN on this canvas, so the peak moves the clip up.
-		{ path: "transform.positionY", shape: "two-sided", kind: "offset", peak: -14, trough: 14 },
+		{
+			path: "transform.positionY",
+			shape: "two-sided",
+			kind: "offset",
+			peak: -14,
+			trough: 14,
+		},
 	],
 	wobble: [
-		{ path: "transform.scaleX", shape: "one-sided", kind: "scale", peak: 1.04, trough: 1.04 },
-		{ path: "transform.rotate", shape: "two-sided", kind: "offset", peak: 4, trough: -4 },
+		{
+			path: "transform.scaleX",
+			shape: "one-sided",
+			kind: "scale",
+			peak: 1.04,
+			trough: 1.04,
+		},
+		{
+			path: "transform.rotate",
+			shape: "two-sided",
+			kind: "offset",
+			peak: 4,
+			trough: -4,
+		},
 	],
 };
 

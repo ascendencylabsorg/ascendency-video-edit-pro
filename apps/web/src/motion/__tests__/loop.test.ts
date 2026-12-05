@@ -81,7 +81,12 @@ describe("planLoop", () => {
 			"transform.scaleY",
 		]);
 		expect(timesOf({ plans, path: "transform.scaleX" })).toEqual([
-			0, 60_000, 120_000, 180_000, 240_000, CLIP,
+			0,
+			60_000,
+			120_000,
+			180_000,
+			240_000,
+			CLIP,
 		]);
 		expect(valuesOf({ plans, path: "transform.scaleX" })).toEqual([
 			1, 1.08, 1, 1.08, 1, 1.08,
@@ -96,8 +101,17 @@ describe("planLoop", () => {
 
 		expect(plans.map((plan) => plan.path)).toEqual(["transform.rotate"]);
 		expect(timesOf({ plans, path: "transform.rotate" })).toEqual([
-			0, 30_000, 60_000, 90_000, 120_000, 150_000, 180_000, 210_000, 240_000,
-			270_000, CLIP,
+			0,
+			30_000,
+			60_000,
+			90_000,
+			120_000,
+			150_000,
+			180_000,
+			210_000,
+			240_000,
+			270_000,
+			CLIP,
 		]);
 		expect(valuesOf({ plans, path: "transform.rotate" })).toEqual([
 			0, 6, 0, -6, 0, 6, 0, -6, 0, 6, 0,
@@ -142,16 +156,16 @@ describe("planLoop", () => {
 		expect(times[0]).toBe(0);
 		expect(times[times.length - 1]).toBe(48_000);
 		expect(times).toEqual([0, 24_000, 48_000]);
-		expect(valuesOf({ plans, path: "transform.scaleX" })).toEqual([
-			1, 1.08, 1,
-		]);
+		expect(valuesOf({ plans, path: "transform.scaleX" })).toEqual([1, 1.08, 1]);
 	});
 
 	test("a longer period is clamped down to the clip", () => {
 		const plans = planFor({ presetId: "pulse", periodTicks: 600_000 });
 
 		expect(timesOf({ plans, path: "transform.scaleX" })).toEqual([
-			0, 150_000, CLIP,
+			0,
+			150_000,
+			CLIP,
 		]);
 	});
 
