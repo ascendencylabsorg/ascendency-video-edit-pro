@@ -29,6 +29,7 @@ import { ElementParamsTab } from "./components/element-params-tab";
 import { TypewriterSection } from "@/text/components/typewriter-section";
 import { StyleApplyAllSection } from "@/text/components/style-apply-all-section";
 import { TextClipSpeechSection } from "@/speech/components/text-clip-speech-section";
+import { FollowSection } from "@/tracking/components/follow-section";
 import {
 	ClipEffectsTab,
 	StandaloneEffectTab,
@@ -314,6 +315,7 @@ function buildTextTab({ element }: { element: TextElement }): PropertiesTabDef {
 				<TypewriterSection element={element} trackId={trackId} />
 				<StyleApplyAllSection element={element} trackId={trackId} />
 				<TextClipSpeechSection element={element} trackId={trackId} />
+				<FollowSection element={element} trackId={trackId} />
 			</>
 		),
 	};
