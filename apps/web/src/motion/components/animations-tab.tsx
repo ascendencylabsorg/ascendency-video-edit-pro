@@ -20,16 +20,21 @@ import { findTrackInSceneTracks } from "@/timeline/track-element-update";
 import {
 	COMBO_PRESETS,
 	COMBO_SCOPES,
+	DEFAULT_MOTION_SECONDS,
 	KEN_BURNS_PRESETS,
 	KEN_BURNS_SCOPES,
 	KEN_BURNS_STRENGTHS,
 	LOOP_PRESETS,
 	LOOP_SCOPES,
 	LOOP_SPEEDS,
+	MOTION_LENGTH_SECONDS,
 	MOTION_PRESETS,
 	MOTION_SCOPES,
+	formatMotionSeconds,
 	kenBurnsImageIds,
 	loopPeriodTicks,
+	motionLengthHint,
+	motionTicksForLength,
 	planCombo,
 	planKenBurns,
 	planLoop,
@@ -67,6 +72,9 @@ export function AnimationsTab({
 	const [kenBurnsScope, setKenBurnsScope] = useState<KenBurnsScopeId>("clip");
 	const [comboScope, setComboScope] = useState<ComboScopeId>("clip");
 	const [motionScope, setMotionScope] = useState<MotionScopeId>("clip");
+	const [motionSeconds, setMotionSeconds] = useState<number>(
+		DEFAULT_MOTION_SECONDS,
+	);
 
 	const apply = ({
 		presetId,
@@ -94,6 +102,7 @@ export function AnimationsTab({
 						presetId,
 						phase,
 						elementDuration: target.duration,
+						motionTicks: motionTicksForLength({ seconds: motionSeconds }),
 						resting: restingValuesOf({ params: target.params }),
 						canvas,
 					});
@@ -123,6 +132,7 @@ export function AnimationsTab({
 				presetId,
 				phase,
 				elementDuration: element.duration,
+				motionTicks: motionTicksForLength({ seconds: motionSeconds }),
 				resting: restingValuesOf({ params: element.params }),
 				canvas,
 			});
@@ -422,6 +432,20 @@ export function AnimationsTab({
 								))}
 							</div>
 						</SectionField>
+						<SectionField label="Length">
+							<div className="flex flex-wrap gap-1">
+								{MOTION_LENGTH_SECONDS.map((seconds) => (
+									<Button
+										key={seconds}
+										variant={motionSeconds === seconds ? "secondary" : "ghost"}
+										size="sm"
+										onClick={() => setMotionSeconds(seconds)}
+									>
+										{`${formatMotionSeconds({ seconds })} s`}
+									</Button>
+								))}
+							</div>
+						</SectionField>
 						<div className="grid grid-cols-2 gap-2">
 							{MOTION_PRESETS.map((preset) => (
 								<Button
@@ -436,7 +460,7 @@ export function AnimationsTab({
 							))}
 						</div>
 						<p className="text-muted-foreground text-xs">
-							Plays over the first half second of the clip.
+							{motionLengthHint({ seconds: motionSeconds, phase: "in" })}
 						</p>
 					</SectionFields>
 				</SectionContent>
@@ -461,6 +485,20 @@ export function AnimationsTab({
 								))}
 							</div>
 						</SectionField>
+						<SectionField label="Length">
+							<div className="flex flex-wrap gap-1">
+								{MOTION_LENGTH_SECONDS.map((seconds) => (
+									<Button
+										key={seconds}
+										variant={motionSeconds === seconds ? "secondary" : "ghost"}
+										size="sm"
+										onClick={() => setMotionSeconds(seconds)}
+									>
+										{`${formatMotionSeconds({ seconds })} s`}
+									</Button>
+								))}
+							</div>
+						</SectionField>
 						<div className="grid grid-cols-2 gap-2">
 							{MOTION_PRESETS.map((preset) => (
 								<Button
@@ -475,7 +513,7 @@ export function AnimationsTab({
 							))}
 						</div>
 						<p className="text-muted-foreground text-xs">
-							Plays over the last half second of the clip.
+							{motionLengthHint({ seconds: motionSeconds, phase: "out" })}
 						</p>
 					</SectionFields>
 				</SectionContent>
