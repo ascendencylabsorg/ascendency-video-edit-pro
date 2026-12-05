@@ -1,5 +1,3 @@
-/* eslint-disable opencut/prefer-object-params -- public API is positional by design. */
-
 export const BASE_BUCKET = 256;
 
 export interface PeakLevel {
@@ -20,10 +18,13 @@ export interface PeakPyramid {
  * Level 0 buckets BASE_BUCKET samples; every level above merges pairs of the
  * level below, so `samplesPerBucket` doubles.
  */
-export function buildPeakPyramid(
-	channels: Float32Array[],
-	sampleRate: number,
-): PeakPyramid {
+export function buildPeakPyramid({
+	channels,
+	sampleRate,
+}: {
+	channels: Float32Array[];
+	sampleRate: number;
+}): PeakPyramid {
 	if (!Number.isFinite(sampleRate) || sampleRate <= 0) {
 		throw new RangeError("sampleRate must be a positive number");
 	}
@@ -119,10 +120,13 @@ export function buildPeakPyramid(
  * Level whose bucket is the closest fit to `samplesPerPixel` without exceeding
  * it. Zoomed in past level 0 falls back to level 0; an empty pyramid has none.
  */
-export function pickLevel(
-	pyramid: PeakPyramid,
-	samplesPerPixel: number,
-): PeakLevel | undefined {
+export function pickLevel({
+	pyramid,
+	samplesPerPixel,
+}: {
+	pyramid: PeakPyramid;
+	samplesPerPixel: number;
+}): PeakLevel | undefined {
 	let picked: PeakLevel | undefined;
 	for (const level of pyramid.levels) {
 		if (level.samplesPerBucket > samplesPerPixel) break;
@@ -132,11 +136,15 @@ export function pickLevel(
 }
 
 /** Min/max over the buckets overlapping the sample range [start, end). */
-export function peaksInRange(
-	level: PeakLevel,
-	startSample: number,
-	endSample: number,
-): { min: number; max: number } {
+export function peaksInRange({
+	level,
+	startSample,
+	endSample,
+}: {
+	level: PeakLevel;
+	startSample: number;
+	endSample: number;
+}): { min: number; max: number } {
 	const count = level.min.length;
 	if (count === 0 || endSample <= startSample) return { min: 0, max: 0 };
 

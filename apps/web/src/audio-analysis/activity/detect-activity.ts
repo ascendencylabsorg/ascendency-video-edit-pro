@@ -1,4 +1,3 @@
-/* eslint-disable opencut/prefer-object-params -- the signal-processing API is positional by design. */
 /**
  * Energy-based activity detection with hysteresis and hangover.
  *
@@ -53,10 +52,13 @@ const resolveOptions = (options: ActivityOptions) => ({
  * `frameSize` is rounded from ACTIVITY_FRAME_SECONDS, and the partial tail of
  * the buffer is dropped, so every returned level covers a whole frame.
  */
-export function frameLevelsDb(
-	samples: Float32Array,
-	sampleRate: number,
-): Float32Array {
+export function frameLevelsDb({
+	samples,
+	sampleRate,
+}: {
+	samples: Float32Array;
+	sampleRate: number;
+}): Float32Array {
 	if (!Number.isFinite(sampleRate) || sampleRate <= 0) {
 		throw new RangeError("sampleRate must be a positive number");
 	}
@@ -150,11 +152,15 @@ const mergeByGap = ({
 	return merged;
 };
 
-export function detectActivity(
-	channels: Float32Array[],
-	sampleRate: number,
-	options: ActivityOptions = {},
-): { active: TimeRange[]; silent: TimeRange[]; duration: number } {
+export function detectActivity({
+	channels,
+	sampleRate,
+	options = {},
+}: {
+	channels: Float32Array[];
+	sampleRate: number;
+	options?: ActivityOptions;
+}): { active: TimeRange[]; silent: TimeRange[]; duration: number } {
 	if (!Number.isFinite(sampleRate) || sampleRate <= 0) {
 		throw new RangeError("sampleRate must be a positive number");
 	}
@@ -171,7 +177,7 @@ export function detectActivity(
 
 	const frameSeconds = frameSize / sampleRate;
 	const duration = frameCount * frameSeconds;
-	const levels = frameLevelsDb(mono, sampleRate);
+	const levels = frameLevelsDb({ samples: mono, sampleRate });
 
 	const {
 		thresholdDb,

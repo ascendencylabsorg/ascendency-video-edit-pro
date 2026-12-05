@@ -1,4 +1,3 @@
-/* eslint-disable opencut/prefer-object-params -- the test helpers mirror the positional signal API. */
 import { describe, expect, test } from "bun:test";
 import {
 	ACTIVITY_FRAME_SECONDS,
@@ -17,7 +16,13 @@ const sampleCount = (seconds: number): number =>
 const silence = (seconds: number): Float32Array =>
 	new Float32Array(sampleCount(seconds));
 
-const tone = (seconds: number, amplitude: number): Float32Array => {
+const tone = ({
+	seconds,
+	amplitude,
+}: {
+	seconds: number;
+	amplitude: number;
+}): Float32Array => {
 	const samples = silence(seconds);
 	for (let i = 0; i < samples.length; i++) {
 		samples[i] =
@@ -27,11 +32,15 @@ const tone = (seconds: number, amplitude: number): Float32Array => {
 };
 
 /** A sine at a frequency that divides the frame, for exact per-frame levels. */
-const sineAt = (
-	frequency: number,
-	seconds: number,
-	amplitude: number,
-): Float32Array => {
+const sineAt = ({
+	frequency,
+	seconds,
+	amplitude,
+}: {
+	frequency: number;
+	seconds: number;
+	amplitude: number;
+}): Float32Array => {
 	const samples = silence(seconds);
 	for (let i = 0; i < samples.length; i++) {
 		samples[i] =
@@ -56,7 +65,15 @@ const concat = (...parts: Float32Array[]): Float32Array => {
 const amplitudeForDb = (db: number): number => Math.SQRT2 * 10 ** (db / 20);
 
 /** Seeded LCG white noise, scaled to a target RMS in dBFS. */
-const noiseAtDb = (seconds: number, db: number, seed = 1): Float32Array => {
+const noiseAtDb = ({
+	seconds,
+	db,
+	seed = 1,
+}: {
+	seconds: number;
+	db: number;
+	seed?: number;
+}): Float32Array => {
 	const samples = silence(seconds);
 	let state = seed >>> 0;
 	let sum = 0;
@@ -74,11 +91,15 @@ const noiseAtDb = (seconds: number, db: number, seed = 1): Float32Array => {
 	return samples;
 };
 
-const expectRanges = (
-	actual: TimeRange[],
-	expected: Array<[number, number]>,
+const expectRanges = ({
+	actual,
+	expected,
 	tolerance = 0.005,
-) => {
+}: {
+	actual: TimeRange[];
+	expected: Array<[number, number]>;
+	tolerance?: number;
+}) => {
 	expect(actual.length).toBe(expected.length);
 	for (let i = 0; i < expected.length; i++) {
 		const [start, end] = expected[i] as [number, number];
@@ -90,7 +111,10 @@ const expectRanges = (
 
 describe("frameLevelsDb", () => {
 	test("gives roughly -3 dB per frame for a full-scale sine", () => {
-		const levels = frameLevelsDb(sineAt(50, 0.5, 1), SAMPLE_RATE);
+		const levels = frameLevelsDb({
+			samples: sineAt({ frequency: 50, seconds: 0.5, amplitude: 1 }),
+			sampleRate: SAMPLE_RATE,
+		});
 		expect(levels.length).toBe(
 			Math.floor(
 				sampleCount(0.5) / Math.round(ACTIVITY_FRAME_SECONDS * SAMPLE_RATE),
@@ -102,7 +126,10 @@ describe("frameLevelsDb", () => {
 	});
 
 	test("reports digital silence as -200 dB", () => {
-		const levels = frameLevelsDb(silence(0.2), SAMPLE_RATE);
+		const levels = frameLevelsDb({
+			samples: silence(0.2),
+			sampleRate: SAMPLE_RATE,
+		});
 		expect(levels.length).toBe(10);
 		for (const level of levels) {
 			expect(level).toBeCloseTo(-200, 5);
@@ -111,41 +138,62 @@ describe("frameLevelsDb", () => {
 
 	test("drops the partial tail frame", () => {
 		// 0.2 s = 10 frames; 300 extra samples are not a whole frame.
-		const levels = frameLevelsDb(
-			new Float32Array(sampleCount(0.2) + 300),
-			SAMPLE_RATE,
-		);
+		const levels = frameLevelsDb({
+			samples: new Float32Array(sampleCount(0.2) + 300),
+			sampleRate: SAMPLE_RATE,
+		});
 		expect(levels.length).toBe(10);
 	});
 });
 
 describe("detectActivity", () => {
 	test("finds a tone between two silences and pads it", () => {
-		const samples = concat(silence(1), tone(1, 0.5), silence(1));
-		const result = detectActivity([samples], SAMPLE_RATE);
+		const samples = concat(
+			silence(1),
+			tone({ seconds: 1, amplitude: 0.5 }),
+			silence(1),
+		);
+		const result = detectActivity({
+			channels: [samples],
+			sampleRate: SAMPLE_RATE,
+		});
 
 		expect(result.duration).toBeCloseTo(3, 6);
-		expectRanges(result.active, [[0.92, 2.08]], 0.021);
-		expectRanges(
-			result.silent,
-			[
+		expectRanges({
+			actual: result.active,
+			expected: [[0.92, 2.08]],
+			tolerance: 0.021,
+		});
+		expectRanges({
+			actual: result.silent,
+			expected: [
 				[0, 0.92],
 				[2.08, 3],
 			],
-			0.021,
-		);
+			tolerance: 0.021,
+		});
 	});
 
 	test("uses 20 ms frames and ignores the partial tail", () => {
 		expect(ACTIVITY_FRAME_SECONDS).toBe(0.02);
 		const samples = concat(silence(0.5), new Float32Array(17));
-		const result = detectActivity([samples], SAMPLE_RATE);
+		const result = detectActivity({
+			channels: [samples],
+			sampleRate: SAMPLE_RATE,
+		});
 		expect(result.duration).toBeCloseTo(0.5, 6);
 	});
 
 	test("merges two bursts separated by less than the hangover", () => {
-		const samples = concat(tone(0.5, 0.5), silence(0.2), tone(0.5, 0.5));
-		const result = detectActivity([samples], SAMPLE_RATE);
+		const samples = concat(
+			tone({ seconds: 0.5, amplitude: 0.5 }),
+			silence(0.2),
+			tone({ seconds: 0.5, amplitude: 0.5 }),
+		);
+		const result = detectActivity({
+			channels: [samples],
+			sampleRate: SAMPLE_RATE,
+		});
 		expect(result.active.length).toBe(1);
 		const range = result.active[0] as TimeRange;
 		expect(range.start).toBeCloseTo(0, 6);
@@ -154,35 +202,58 @@ describe("detectActivity", () => {
 
 	test("keeps two bursts separated by more than the hangover", () => {
 		const samples = concat(
-			tone(0.5, 0.5),
+			tone({ seconds: 0.5, amplitude: 0.5 }),
 			silence(0.6),
-			tone(0.5, 0.5),
+			tone({ seconds: 0.5, amplitude: 0.5 }),
 			silence(0.2),
 		);
-		const result = detectActivity([samples], SAMPLE_RATE);
-		expectRanges(result.active, [
-			[0, 0.58],
-			[1.02, 1.68],
-		]);
-		expectRanges(result.silent, [
-			[0.58, 1.02],
-			[1.68, 1.8],
-		]);
+		const result = detectActivity({
+			channels: [samples],
+			sampleRate: SAMPLE_RATE,
+		});
+		expectRanges({
+			actual: result.active,
+			expected: [
+				[0, 0.58],
+				[1.02, 1.68],
+			],
+		});
+		expectRanges({
+			actual: result.silent,
+			expected: [
+				[0.58, 1.02],
+				[1.68, 1.8],
+			],
+		});
 	});
 
 	test("drops a blip shorter than minActiveSeconds", () => {
-		const samples = concat(silence(1), tone(0.04, 0.9), silence(0.96));
-		const result = detectActivity([samples], SAMPLE_RATE);
+		const samples = concat(
+			silence(1),
+			tone({ seconds: 0.04, amplitude: 0.9 }),
+			silence(0.96),
+		);
+		const result = detectActivity({
+			channels: [samples],
+			sampleRate: SAMPLE_RATE,
+		});
 		expect(result.active).toEqual([]);
-		expectRanges(result.silent, [[0, 2]], 0.005);
+		expectRanges({
+			actual: result.silent,
+			expected: [[0, 2]],
+			tolerance: 0.005,
+		});
 	});
 
 	test("stays active through a dip above threshold minus hysteresis", () => {
 		const samples = concat(
-			tone(0.3, amplitudeForDb(-30)),
-			tone(0.3, amplitudeForDb(-43)),
+			tone({ seconds: 0.3, amplitude: amplitudeForDb(-30) }),
+			tone({ seconds: 0.3, amplitude: amplitudeForDb(-43) }),
 		);
-		const result = detectActivity([samples], SAMPLE_RATE);
+		const result = detectActivity({
+			channels: [samples],
+			sampleRate: SAMPLE_RATE,
+		});
 		expect(result.active.length).toBe(1);
 		const range = result.active[0] as TimeRange;
 		expect(range.start).toBeCloseTo(0, 6);
@@ -192,27 +263,37 @@ describe("detectActivity", () => {
 
 	test("closes the run once the level falls below threshold minus hysteresis", () => {
 		const samples = concat(
-			tone(0.3, amplitudeForDb(-30)),
-			tone(0.3, amplitudeForDb(-50)),
+			tone({ seconds: 0.3, amplitude: amplitudeForDb(-30) }),
+			tone({ seconds: 0.3, amplitude: amplitudeForDb(-50) }),
 		);
-		const result = detectActivity([samples], SAMPLE_RATE);
+		const result = detectActivity({
+			channels: [samples],
+			sampleRate: SAMPLE_RATE,
+		});
 		expect(result.active.length).toBe(1);
 		const range = result.active[0] as TimeRange;
 		expect(range.start).toBeCloseTo(0, 6);
 		expect(range.end).toBeCloseTo(0.38, 6);
-		expectRanges(result.silent, [[0.38, 0.6]]);
+		expectRanges({ actual: result.silent, expected: [[0.38, 0.6]] });
 	});
 
 	test("ignores a quiet room floor at -60 dBFS", () => {
-		const samples = noiseAtDb(1, -60);
-		const result = detectActivity([samples], SAMPLE_RATE);
+		const samples = noiseAtDb({ seconds: 1, db: -60 });
+		const result = detectActivity({
+			channels: [samples],
+			sampleRate: SAMPLE_RATE,
+		});
 		expect(result.active).toEqual([]);
-		expectRanges(result.silent, [[0, 1]]);
+		expectRanges({ actual: result.silent, expected: [[0, 1]] });
 	});
 
 	test("honours a lower threshold override", () => {
-		const samples = noiseAtDb(1, -60);
-		const result = detectActivity([samples], SAMPLE_RATE, { thresholdDb: -70 });
+		const samples = noiseAtDb({ seconds: 1, db: -60 });
+		const result = detectActivity({
+			channels: [samples],
+			sampleRate: SAMPLE_RATE,
+			options: { thresholdDb: -70 },
+		});
 		expect(result.active.length).toBe(1);
 		const range = result.active[0] as TimeRange;
 		expect(range.start).toBeCloseTo(0, 6);
@@ -220,33 +301,53 @@ describe("detectActivity", () => {
 	});
 
 	test("mixes channels over the shortest channel", () => {
-		const result = detectActivity([tone(1, 0.5), tone(0.5, 0.5)], SAMPLE_RATE);
+		const result = detectActivity({
+			channels: [
+				tone({ seconds: 1, amplitude: 0.5 }),
+				tone({ seconds: 0.5, amplitude: 0.5 }),
+			],
+			sampleRate: SAMPLE_RATE,
+		});
 		expect(result.duration).toBeCloseTo(0.5, 6);
 		expect(result.active.length).toBe(1);
 	});
 
 	test("averages channels when mixing to mono", () => {
-		const left = tone(1, 0.5);
+		const left = tone({ seconds: 1, amplitude: 0.5 });
 		const right = left.map((sample) => -sample) as Float32Array;
-		const result = detectActivity([left, right], SAMPLE_RATE);
+		const result = detectActivity({
+			channels: [left, right],
+			sampleRate: SAMPLE_RATE,
+		});
 		expect(result.active).toEqual([]);
-		expectRanges(result.silent, [[0, 1]]);
+		expectRanges({ actual: result.silent, expected: [[0, 1]] });
 	});
 
 	test("rejects a non-positive or non-finite sample rate", () => {
-		expect(() => detectActivity([tone(1, 0.5)], 0)).toThrow(RangeError);
-		expect(() => detectActivity([tone(1, 0.5)], Number.NaN)).toThrow(
-			RangeError,
-		);
+		expect(() =>
+			detectActivity({
+				channels: [tone({ seconds: 1, amplitude: 0.5 })],
+				sampleRate: 0,
+			}),
+		).toThrow(RangeError);
+		expect(() =>
+			detectActivity({
+				channels: [tone({ seconds: 1, amplitude: 0.5 })],
+				sampleRate: Number.NaN,
+			}),
+		).toThrow(RangeError);
 	});
 
 	test("returns an empty result for no channels", () => {
-		const result = detectActivity([], SAMPLE_RATE);
+		const result = detectActivity({ channels: [], sampleRate: SAMPLE_RATE });
 		expect(result).toEqual({ active: [], silent: [], duration: 0 });
 	});
 
 	test("returns an empty result for no full frame", () => {
-		const result = detectActivity([new Float32Array(100)], SAMPLE_RATE);
+		const result = detectActivity({
+			channels: [new Float32Array(100)],
+			sampleRate: SAMPLE_RATE,
+		});
 		expect(result).toEqual({ active: [], silent: [], duration: 0 });
 	});
 

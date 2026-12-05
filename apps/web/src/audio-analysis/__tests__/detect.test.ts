@@ -21,7 +21,7 @@ describe("detectBeats", () => {
 			seconds: 20,
 			sampleRate: SAMPLE_RATE,
 		});
-		const result = detectBeats(samples, SAMPLE_RATE);
+		const result = detectBeats({ samples, sampleRate: SAMPLE_RATE });
 		expect(Math.abs(result.bpm - 120)).toBeLessThanOrEqual(1);
 
 		const clickTimes: number[] = [];
@@ -38,7 +38,7 @@ describe("detectBeats", () => {
 			seconds: 20,
 			sampleRate: SAMPLE_RATE,
 		});
-		const result = detectBeats(samples, SAMPLE_RATE);
+		const result = detectBeats({ samples, sampleRate: SAMPLE_RATE });
 		expect(Math.abs(result.bpm - 90)).toBeLessThanOrEqual(1);
 	});
 
@@ -48,34 +48,48 @@ describe("detectBeats", () => {
 			seconds: 20,
 			sampleRate: SAMPLE_RATE,
 		});
-		const result = detectBeats(samples, SAMPLE_RATE);
+		const result = detectBeats({ samples, sampleRate: SAMPLE_RATE });
 		expect(Math.abs(result.bpm - 150)).toBeLessThanOrEqual(1.5);
 	});
 
 	test("reports silence as no beats", () => {
-		const result = detectBeats(new Float32Array(SAMPLE_RATE * 5), SAMPLE_RATE);
+		const result = detectBeats({
+			samples: new Float32Array(SAMPLE_RATE * 5),
+			sampleRate: SAMPLE_RATE,
+		});
 		expect(result).toEqual({ bpm: 0, confidence: 0, beats: [] });
 	});
 
 	test("reports a too-short buffer as no beats", () => {
-		const result = detectBeats(new Float32Array(1000), SAMPLE_RATE);
+		const result = detectBeats({
+			samples: new Float32Array(1000),
+			sampleRate: SAMPLE_RATE,
+		});
 		expect(result.bpm).toBe(0);
 		expect(result.beats).toEqual([]);
 	});
 
 	test("rejects a non-positive or non-finite sample rate", () => {
-		expect(() => detectBeats(new Float32Array(4096), 0)).toThrow(RangeError);
-		expect(() => detectBeats(new Float32Array(4096), Number.NaN)).toThrow(
-			RangeError,
-		);
+		expect(() =>
+			detectBeats({ samples: new Float32Array(4096), sampleRate: 0 }),
+		).toThrow(RangeError);
+		expect(() =>
+			detectBeats({
+				samples: new Float32Array(4096),
+				sampleRate: Number.NaN,
+			}),
+		).toThrow(RangeError);
 	});
 
 	test("is more confident on clicks than on white noise", () => {
-		const clicks = detectBeats(
-			clickTrack({ bpm: 120, seconds: 20, sampleRate: SAMPLE_RATE }),
-			SAMPLE_RATE,
-		);
-		const noise = detectBeats(whiteNoise(20, SAMPLE_RATE, 7), SAMPLE_RATE);
+		const clicks = detectBeats({
+			samples: clickTrack({ bpm: 120, seconds: 20, sampleRate: SAMPLE_RATE }),
+			sampleRate: SAMPLE_RATE,
+		});
+		const noise = detectBeats({
+			samples: whiteNoise({ seconds: 20, sampleRate: SAMPLE_RATE, seed: 7 }),
+			sampleRate: SAMPLE_RATE,
+		});
 		expect(clicks.confidence).toBeGreaterThan(noise.confidence);
 	});
 
@@ -86,7 +100,7 @@ describe("detectBeats", () => {
 			sampleRate: SAMPLE_RATE,
 		});
 		const startedAt = performance.now();
-		const result = detectBeats(samples, SAMPLE_RATE);
+		const result = detectBeats({ samples, sampleRate: SAMPLE_RATE });
 		const elapsed = performance.now() - startedAt;
 		expect(result.bpm).toBeGreaterThan(0);
 		expect(elapsed).toBeLessThan(1500);

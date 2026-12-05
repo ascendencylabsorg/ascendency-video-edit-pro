@@ -1,4 +1,3 @@
-/* eslint-disable opencut/prefer-object-params -- the signal-processing API is positional by design. */
 /**
  * Beat detection over mono float samples. Pure: no Web Audio, no workers.
  */
@@ -12,7 +11,13 @@ export interface BeatAnalysis {
 	beats: number[];
 }
 
-const roundTo = (value: number, decimals: number): number => {
+const roundTo = ({
+	value,
+	decimals,
+}: {
+	value: number;
+	decimals: number;
+}): number => {
 	const factor = 10 ** decimals;
 	return Math.round(value * factor) / factor;
 };
@@ -26,10 +31,13 @@ const maxOf = (values: Float32Array): number => {
 	return max;
 };
 
-export function detectBeats(
-	samples: Float32Array,
-	sampleRate: number,
-): BeatAnalysis {
+export function detectBeats({
+	samples,
+	sampleRate,
+}: {
+	samples: Float32Array;
+	sampleRate: number;
+}): BeatAnalysis {
 	if (!Number.isFinite(sampleRate) || sampleRate <= 0) {
 		throw new RangeError("sampleRate must be a positive number");
 	}
@@ -37,14 +45,14 @@ export function detectBeats(
 	const silent: BeatAnalysis = { bpm: 0, confidence: 0, beats: [] };
 	if (samples.length < FRAME_SIZE) return silent;
 
-	const { envelope, hopSeconds } = onsetEnvelope(samples, sampleRate);
+	const { envelope, hopSeconds } = onsetEnvelope({ samples, sampleRate });
 	if (maxOf(envelope) === 0) return silent;
 
-	const { bpm, confidence } = estimateTempo(envelope, hopSeconds);
+	const { bpm, confidence } = estimateTempo({ envelope, hopSeconds });
 	if (bpm <= 0) return { bpm: 0, confidence, beats: [] };
 
-	const beats = trackBeats(envelope, hopSeconds, bpm).map((time) =>
-		roundTo(time, 3),
+	const beats = trackBeats({ envelope, hopSeconds, bpm }).map((time) =>
+		roundTo({ value: time, decimals: 3 }),
 	);
 	return { bpm, confidence, beats };
 }
