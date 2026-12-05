@@ -14,7 +14,11 @@ import {
 	buildElementFromMedia,
 	buildEffectElement,
 } from "@/timeline/element-utils";
-import { AddTrackCommand, InsertElementCommand, UpdateElementsCommand } from "@/commands/timeline";
+import {
+	AddTrackCommand,
+	InsertElementCommand,
+	UpdateElementsCommand,
+} from "@/commands/timeline";
 import { BatchCommand } from "@/commands";
 import { findElement } from "@/editing/stage";
 import {

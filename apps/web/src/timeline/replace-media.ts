@@ -44,6 +44,7 @@ export function replacementPatch({
 				duration: newDuration,
 				trimStart: mediaTime({ ticks: 0 }),
 				trimEnd: mediaTime({ ticks: assetTicks - newDuration }),
+				sourceDuration: mediaTime({ ticks: assetTicks }),
 			},
 		};
 	}

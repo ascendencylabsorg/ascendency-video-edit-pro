@@ -12,7 +12,6 @@ import { mediaTime, TICKS_PER_SECOND, ZERO_MEDIA_TIME } from "@/wasm";
 const FIVE_SECONDS = mediaTime({ ticks: 5 * TICKS_PER_SECOND });
 const TWO_SECONDS = mediaTime({ ticks: 2 * TICKS_PER_SECOND });
 const THREE_SECONDS = mediaTime({ ticks: 3 * TICKS_PER_SECOND });
-const TEN_SECONDS = mediaTime({ ticks: 10 * TICKS_PER_SECOND });
 
 function buildEffect(): Effect {
 	return {
@@ -89,11 +88,13 @@ describe("replacementPatch", () => {
 			duration: FIVE_SECONDS,
 			trimStart: ZERO_MEDIA_TIME,
 			trimEnd: FIVE_SECONDS,
+			sourceDuration: mediaTime({ ticks: 10 * TICKS_PER_SECOND }),
 		});
 		expect(Object.keys(result.patch).sort()).toEqual([
 			"duration",
 			"mediaId",
 			"name",
+			"sourceDuration",
 			"trimEnd",
 			"trimStart",
 		]);
@@ -116,6 +117,7 @@ describe("replacementPatch", () => {
 			duration: THREE_SECONDS,
 			trimStart: ZERO_MEDIA_TIME,
 			trimEnd: ZERO_MEDIA_TIME,
+			sourceDuration: THREE_SECONDS,
 		});
 	});
 
