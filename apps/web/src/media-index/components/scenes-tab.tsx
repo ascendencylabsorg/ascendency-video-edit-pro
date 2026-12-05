@@ -16,6 +16,7 @@ import { sampleSize } from "@/media-index/sample-times";
 import { videoFrameSource } from "@/media-index/sample-frames";
 import { SplitAtCutsCommand } from "@/commands/timeline/element/split-at-cuts";
 import { AddBeatBookmarksCommand } from "@/commands/scene/add-beat-bookmarks";
+import { ClearBookmarksCommand } from "@/commands/scene/clear-bookmarks";
 import {
 	CLIP_BOOKMARK_COLOR,
 	CLIP_BOOKMARK_NOTE,
@@ -248,6 +249,17 @@ export function ScenesTab({
 		}
 	};
 
+	const clearBookmarks = () => {
+		const command = new ClearBookmarksCommand();
+		editor.command.execute({ command });
+		const n = command.getRemovedCount();
+		if (n === 0) {
+			toast.info("No bookmarks to clear.");
+			return;
+		}
+		toast.success(`Cleared ${n} bookmark${n === 1 ? "" : "s"}`);
+	};
+
 	return (
 		<Section collapsible sectionKey={`${element.id}:scene-cuts`}>
 			<SectionHeader>
@@ -311,6 +323,14 @@ export function ScenesTab({
 							onClick={bookmarkEveryClip}
 						>
 							Bookmark every clip
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={clearBookmarks}
+						>
+							Clear bookmarks
 						</Button>
 					</div>
 					{shots.length > 0 && (
