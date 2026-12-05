@@ -295,6 +295,17 @@ export function ScenesTab({
 		toast.success(`Cleared ${n} bookmark${n === 1 ? "" : "s"}`);
 	};
 
+	const clearIntervalBookmarks = () => {
+		const command = new ClearBookmarksCommand({ note: INTERVAL_BOOKMARK_NOTE });
+		editor.command.execute({ command });
+		const n = command.getRemovedCount();
+		if (n === 0) {
+			toast.info("No 10 s bookmarks to clear.");
+			return;
+		}
+		toast.success(`Cleared ${n} bookmark${n === 1 ? "" : "s"}`);
+	};
+
 	const jumpToBookmark = ({
 		direction,
 	}: {
@@ -398,6 +409,14 @@ export function ScenesTab({
 							onClick={clearBookmarks}
 						>
 							Clear bookmarks
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={clearIntervalBookmarks}
+						>
+							Clear 10 s bookmarks
 						</Button>
 						<Button
 							variant="ghost"
