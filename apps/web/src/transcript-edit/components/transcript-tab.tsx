@@ -31,8 +31,9 @@ import {
 	transcriptSrtFileName,
 	transcriptToCaptionLines,
 	transcriptToText,
+	transcriptVttFileName,
 } from "../text-export";
-import { writeSrt } from "@/subtitles/write";
+import { writeSrt, writeVtt } from "@/subtitles/write";
 import { toggleRange, toggleWord, wordsFromResult } from "../words";
 
 interface CachedTranscript {
@@ -216,6 +217,21 @@ function TranscriptTabBody({
 				type: "application/x-subrip;charset=utf-8",
 			}),
 			filename: transcriptSrtFileName({ clipName: element.name }),
+		});
+		toast.success("Subtitles downloaded");
+	};
+
+	const downloadSubtitlesVtt = () => {
+		const lines = transcriptToCaptionLines({ words: words ?? [], deleted });
+		if (lines.length === 0) {
+			toast.info("Nothing to download.");
+			return;
+		}
+		downloadBlob({
+			blob: new Blob([writeVtt({ lines })], {
+				type: "text/vtt;charset=utf-8",
+			}),
+			filename: transcriptVttFileName({ clipName: element.name }),
 		});
 		toast.success("Subtitles downloaded");
 	};
@@ -410,6 +426,14 @@ function TranscriptTabBody({
 									onClick={downloadSubtitles}
 								>
 									Download .srt
+								</Button>
+								<Button
+									variant="ghost"
+									size="sm"
+									disabled={busy}
+									onClick={downloadSubtitlesVtt}
+								>
+									Download .vtt
 								</Button>
 							</div>
 						</>

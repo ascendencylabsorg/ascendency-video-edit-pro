@@ -5,6 +5,7 @@ import {
 	transcriptSrtFileName,
 	transcriptToCaptionLines,
 	transcriptToText,
+	transcriptVttFileName,
 } from "..";
 
 const spoken = [
@@ -92,6 +93,23 @@ describe("transcriptFileName", () => {
 
 describe("transcriptSrtFileName", () => {
 	test("uses the transcript base with an srt suffix", () => {
+		expect(transcriptSrtFileName({ clipName: "talk.mp4" })).toBe(
+			"talk transcript.srt",
+		);
+	});
+});
+
+describe("transcriptVttFileName", () => {
+	test("uses the transcript base with a vtt suffix", () => {
+		expect(transcriptVttFileName({ clipName: "talk.mp4" })).toBe(
+			"talk transcript.vtt",
+		);
+	});
+
+	test("keeps the text and srt names unchanged", () => {
+		expect(transcriptFileName({ clipName: "talk.mp4" })).toBe(
+			"talk transcript.txt",
+		);
 		expect(transcriptSrtFileName({ clipName: "talk.mp4" })).toBe(
 			"talk transcript.srt",
 		);
