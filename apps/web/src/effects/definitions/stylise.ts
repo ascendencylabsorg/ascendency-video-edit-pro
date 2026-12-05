@@ -20,6 +20,25 @@ function amount({
 	return Math.min(100, Math.max(0, value)) / 100;
 }
 
+/** Reads a slider value, rounded and clamped to the shader's range, or the slider default. */
+function ranged({
+	effectParams,
+	key,
+	fallback,
+	min,
+	max,
+}: {
+	effectParams: ParamValues;
+	key: string;
+	fallback: number;
+	min: number;
+	max: number;
+}): number {
+	const value = effectParams[key];
+	if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+	return Math.min(max, Math.max(min, Math.round(value)));
+}
+
 /** Maps the mirror direction choice onto the shader's 0 horizontal / 1 vertical. */
 function mirrorDirection({
 	effectParams,
@@ -65,21 +84,84 @@ export function buildRgbSplitPasses({
 	];
 }
 
+/** Inverts every channel; there is nothing to tune. */
+export function buildInvertPasses(): EffectPass[] {
+	return [{ shader: STYLISE_SHADER, uniforms: { u_stylise: [3, 0, 0, 0] } }];
+}
+
+/** Maps the 2-16 level count onto one posterize pass. */
+export function buildPosterizePasses({
+	effectParams,
+}: {
+	effectParams: ParamValues;
+}): EffectPass[] {
+	const levels = ranged({
+		effectParams,
+		key: "levels",
+		fallback: 4,
+		min: 2,
+		max: 16,
+	});
+	return [
+		{ shader: STYLISE_SHADER, uniforms: { u_stylise: [4, levels, 0, 0] } },
+	];
+}
+
+/** Maps the 0-100 luma cutoff onto one threshold pass. */
+export function buildThresholdPasses({
+	effectParams,
+}: {
+	effectParams: ParamValues;
+}): EffectPass[] {
+	const level = ranged({
+		effectParams,
+		key: "level",
+		fallback: 50,
+		min: 0,
+		max: 100,
+	});
+	return [
+		{ shader: STYLISE_SHADER, uniforms: { u_stylise: [5, level, 0, 0] } },
+	];
+}
+
+/** Maps the 2-12 segment count onto one kaleidoscope pass. */
+export function buildKaleidoscopePasses({
+	effectParams,
+}: {
+	effectParams: ParamValues;
+}): EffectPass[] {
+	const segments = ranged({
+		effectParams,
+		key: "segments",
+		fallback: 6,
+		min: 2,
+		max: 12,
+	});
+	return [
+		{ shader: STYLISE_SHADER, uniforms: { u_stylise: [6, segments, 0, 0] } },
+	];
+}
+
 const slider = ({
 	key,
 	label,
 	defaultValue,
+	min = 0,
+	max = 100,
 }: {
 	key: string;
 	label: string;
 	defaultValue: number;
+	min?: number;
+	max?: number;
 }): EffectDefinition["params"][number] => ({
 	key,
 	label,
 	type: "number",
 	default: defaultValue,
-	min: 0,
-	max: 100,
+	min,
+	max,
 	step: 1,
 });
 
@@ -116,4 +198,52 @@ export const rgbSplitEffectDefinition: EffectDefinition = {
 	keywords: ["rgb", "split", "chromatic", "aberration", "glitch", "offset"],
 	params: [slider({ key: "amount", label: "Amount", defaultValue: 30 })],
 	renderer: { passes: [], buildPasses: buildRgbSplitPasses },
+};
+
+export const invertEffectDefinition: EffectDefinition = {
+	type: "invert",
+	name: "Invert",
+	keywords: ["invert", "negative", "flip", "colours", "photo negative"],
+	params: [],
+	renderer: { passes: [], buildPasses: buildInvertPasses },
+};
+
+export const posterizeEffectDefinition: EffectDefinition = {
+	type: "posterize",
+	name: "Posterize",
+	keywords: ["posterize", "posterise", "levels", "flat", "banding", "quantise"],
+	params: [
+		slider({
+			key: "levels",
+			label: "Levels",
+			defaultValue: 4,
+			min: 2,
+			max: 16,
+		}),
+	],
+	renderer: { passes: [], buildPasses: buildPosterizePasses },
+};
+
+export const thresholdEffectDefinition: EffectDefinition = {
+	type: "threshold",
+	name: "Threshold",
+	keywords: ["threshold", "black and white", "binary", "monochrome", "cutoff"],
+	params: [slider({ key: "level", label: "Level", defaultValue: 50 })],
+	renderer: { passes: [], buildPasses: buildThresholdPasses },
+};
+
+export const kaleidoscopeEffectDefinition: EffectDefinition = {
+	type: "kaleidoscope",
+	name: "Kaleidoscope",
+	keywords: ["kaleidoscope", "mirror", "symmetry", "prism", "segments"],
+	params: [
+		slider({
+			key: "segments",
+			label: "Segments",
+			defaultValue: 6,
+			min: 2,
+			max: 12,
+		}),
+	],
+	renderer: { passes: [], buildPasses: buildKaleidoscopePasses },
 };
