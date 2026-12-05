@@ -47,6 +47,7 @@ import { TranscriptTab } from "@/transcript-edit/components/transcript-tab";
 import { LoudnessTools } from "@/audio-analysis/components/loudness-tools";
 import { GraphicTab } from "@/graphics/components/graphic-tab";
 import { ReframeSection } from "@/reframe/components/reframe-section";
+import { UpscaleSection } from "@/upscale/components/upscale-section";
 import { OcShapesIcon } from "@/components/icons";
 
 const TRANSFORM_PARAM_KEYS = [
@@ -139,6 +140,9 @@ function buildTransformTab({
 					<StabiliseSection element={element} trackId={trackId} />
 				)}
 				{after?.({ trackId })}
+				{(element.type === "image" || element.type === "video") && (
+					<UpscaleSection element={element} trackId={trackId} />
+				)}
 			</>
 		),
 	};
