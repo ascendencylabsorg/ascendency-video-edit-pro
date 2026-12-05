@@ -435,12 +435,14 @@ impl Compositor {
         frame: &FrameDescriptor,
         layers: &[LayerDescriptor],
     ) -> Result<wgpu::Texture, CompositorError> {
+        // Transparent, so the transition result keeps whatever sits underneath it
+        // (a colour or blurred backdrop) visible where the clips do not cover the canvas.
         let mut scene = self.create_cleared_texture(
             context,
             encoder,
             frame.width,
             frame.height,
-            frame.clear.color,
+            [0.0, 0.0, 0.0, 0.0],
         );
         for layer in layers {
             let layer_texture = self.render_layer(context, encoder, frame, layer)?;
