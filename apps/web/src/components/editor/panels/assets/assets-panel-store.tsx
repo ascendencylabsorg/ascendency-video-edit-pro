@@ -7,6 +7,7 @@ import {
 	Folder03Icon,
 	Happy01Icon,
 	MagicWand05Icon,
+	MusicNote01Icon,
 	TextIcon,
 	Settings01Icon,
 	SlidersHorizontalIcon,
@@ -24,6 +25,7 @@ export const TAB_KEYS = [
 	"effects",
 	"transitions",
 	"captions",
+	"sounds",
 	"voice",
 	"adjustment",
 	"settings",
@@ -65,6 +67,10 @@ export const tabs = {
 	captions: {
 		icon: createHugeiconsIcon({ icon: ClosedCaptionIcon }),
 		label: "Captions",
+	},
+	sounds: {
+		icon: createHugeiconsIcon({ icon: MusicNote01Icon }),
+		label: "Sounds",
 	},
 	voice: {
 		icon: createHugeiconsIcon({ icon: VoiceIcon }),
