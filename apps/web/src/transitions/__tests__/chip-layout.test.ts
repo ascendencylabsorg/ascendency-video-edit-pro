@@ -7,21 +7,13 @@ const toPx = (time: number) => time / 1200;
 
 describe("chipLayout", () => {
 	test("keeps the window's own width when it is wide enough", () => {
-		const layout = chipLayout(
-			{ start: 9.5 * S, end: 10.5 * S },
-			1,
-			toPx,
-		);
+		const layout = chipLayout({ start: 9.5 * S, end: 10.5 * S }, 1, toPx);
 
 		expect(layout).toEqual({ left: 950, width: 100 });
 	});
 
 	test("widens a narrow window to the minimum chip width, centred on the cut", () => {
-		const layout = chipLayout(
-			{ start: 9.95 * S, end: 10.05 * S },
-			1,
-			toPx,
-		);
+		const layout = chipLayout({ start: 9.95 * S, end: 10.05 * S }, 1, toPx);
 
 		expect(layout).toEqual({ left: 992, width: CHIP_MIN_WIDTH_PX });
 	});
