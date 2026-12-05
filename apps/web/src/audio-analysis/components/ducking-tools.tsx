@@ -15,7 +15,10 @@ import {
 	DEFAULT_ACTIVITY_OPTIONS,
 	detectActivity,
 } from "@/audio-analysis/activity";
-import { planDuckingFromClips, type SpeechSource } from "@/audio-analysis/ducking";
+import {
+	planDuckingFromClips,
+	type SpeechSource,
+} from "@/audio-analysis/ducking";
 import {
 	clipTimingOf,
 	speechCandidates,
@@ -56,7 +59,8 @@ export function DuckingTools({
 				const candidateElement = candidate.element;
 				const asset = hasMediaId(candidateElement)
 					? assets.find(
-							(candidateAsset) => candidateAsset.id === candidateElement.mediaId,
+							(candidateAsset) =>
+								candidateAsset.id === candidateElement.mediaId,
 						)
 					: undefined;
 				if (!asset || !asset.file) continue;

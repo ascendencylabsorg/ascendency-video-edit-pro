@@ -8,10 +8,7 @@ import type {
 	VideoTrack,
 } from "@/timeline";
 import { clipTimingOf, speechCandidates } from "../speech-sources";
-import {
-	planDuckingFromClips,
-	type SpeechSource,
-} from "../from-clips";
+import { planDuckingFromClips, type SpeechSource } from "../from-clips";
 
 const s = 120_000;
 
@@ -96,13 +93,19 @@ const sceneWith = ({
 	audio: [musicTrack({ elements: music })],
 });
 
-const music20s = musicClip({ id: "music", startSeconds: 0, durationSeconds: 20 });
+const music20s = musicClip({
+	id: "music",
+	startSeconds: 0,
+	durationSeconds: 20,
+});
 
 describe("speechCandidates", () => {
 	test("finds a clip that plays under the music", () => {
 		const result = speechCandidates({
 			tracks: sceneWith({
-				main: [voiceClip({ id: "voice", startSeconds: 5, durationSeconds: 10 })],
+				main: [
+					voiceClip({ id: "voice", startSeconds: 5, durationSeconds: 10 }),
+				],
 				music: [music20s],
 			}),
 			musicTrackId: "music-track",
@@ -201,7 +204,9 @@ describe("speechCandidates", () => {
 	test("returns nothing when the music clip is not in the scene", () => {
 		const result = speechCandidates({
 			tracks: sceneWith({
-				main: [voiceClip({ id: "voice", startSeconds: 5, durationSeconds: 10 })],
+				main: [
+					voiceClip({ id: "voice", startSeconds: 5, durationSeconds: 10 }),
+				],
 				music: [music20s],
 			}),
 			musicTrackId: "music-track",
@@ -251,9 +256,7 @@ describe("clipTimingOf", () => {
 			{ clip, active: [{ start: 1, end: 3 }] },
 		];
 
-		expect(
-			planDuckingFromClips({ music, sources: sources(voice) }),
-		).toEqual(
+		expect(planDuckingFromClips({ music, sources: sources(voice) })).toEqual(
 			planDuckingFromClips({
 				music,
 				sources: sources({ ...voice, rate: 1 }),

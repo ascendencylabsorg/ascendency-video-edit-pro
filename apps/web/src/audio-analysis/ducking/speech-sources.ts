@@ -20,9 +20,9 @@ interface SpeechCandidate {
  * Type predicate, so the positional subject the language requires is allowed
  * (AGENTS.md carves type predicates out of `opencut/prefer-object-params`).
  */
-const isAudibleElement = (
-	element: { type: string },
-): element is AudioElement | VideoElement =>
+const isAudibleElement = (element: {
+	type: string;
+}): element is AudioElement | VideoElement =>
 	element.type === "audio" || element.type === "video";
 
 /**
