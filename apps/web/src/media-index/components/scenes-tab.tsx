@@ -210,7 +210,16 @@ export function ScenesTab({
 							Mark shot changes
 						</Button>
 					</div>
-<<<<<<< HEAD
+					<div className="flex items-center gap-2">
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={splitAtBookmarks}
+						>
+							Split at bookmarks
+						</Button>
+					</div>
 					{shots.length > 0 && (
 						<div className="flex flex-col gap-1">
 							{shots.map((row) => (
@@ -230,18 +239,6 @@ export function ScenesTab({
 							))}
 						</div>
 					)}
-=======
-					<div className="flex items-center gap-2">
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busy}
-							onClick={splitAtBookmarks}
-						>
-							Split at bookmarks
-						</Button>
-					</div>
->>>>>>> 3fab2ef8 (feat(media-index): "Split at bookmarks" in the Scenes tab cuts the selected clip at every bookmark inside it)
 				</SectionFields>
 			</SectionContent>
 		</Section>
