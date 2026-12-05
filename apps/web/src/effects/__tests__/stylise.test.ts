@@ -6,13 +6,21 @@ import type {
 	SelectParamDefinition,
 } from "@/params";
 import {
+	buildInvertPasses,
+	buildKaleidoscopePasses,
 	buildMirrorPasses,
 	buildPixelatePasses,
+	buildPosterizePasses,
 	buildRgbSplitPasses,
+	buildThresholdPasses,
+	invertEffectDefinition,
+	kaleidoscopeEffectDefinition,
 	mirrorEffectDefinition,
 	pixelateEffectDefinition,
+	posterizeEffectDefinition,
 	rgbSplitEffectDefinition,
 	STYLISE_SHADER,
+	thresholdEffectDefinition,
 } from "../definitions/stylise";
 
 const mirrorPassesFor = ({ params }: { params: ParamValues }) =>
@@ -23,6 +31,15 @@ const pixelatePassesFor = ({ params }: { params: ParamValues }) =>
 
 const rgbSplitPassesFor = ({ params }: { params: ParamValues }) =>
 	buildRgbSplitPasses({ effectParams: params });
+
+const posterizePassesFor = ({ params }: { params: ParamValues }) =>
+	buildPosterizePasses({ effectParams: params });
+
+const thresholdPassesFor = ({ params }: { params: ParamValues }) =>
+	buildThresholdPasses({ effectParams: params });
+
+const kaleidoscopePassesFor = ({ params }: { params: ParamValues }) =>
+	buildKaleidoscopePasses({ effectParams: params });
 
 describe("buildMirrorPasses", () => {
 	test("defaults to a horizontal mirror", () => {
@@ -78,9 +95,17 @@ describe("buildRgbSplitPasses", () => {
 });
 
 describe("styliseEffectDefinitions", () => {
-	test("register the three stylise types", () => {
+	test("register the seven stylise types", () => {
 		registerDefaultEffects();
-		for (const type of ["mirror", "pixelate", "rgb-split"]) {
+		for (const type of [
+			"mirror",
+			"pixelate",
+			"rgb-split",
+			"invert",
+			"posterize",
+			"threshold",
+			"kaleidoscope",
+		]) {
 			expect(effectsRegistry.has(type)).toBe(true);
 		}
 	});
@@ -129,5 +154,127 @@ describe("styliseEffectDefinitions", () => {
 		expect(amount.min).toBe(0);
 		expect(amount.max).toBe(100);
 		expect(amount.step).toBe(1);
+	});
+});
+
+describe("buildInvertPasses", () => {
+	test("sends the invert mode of the stylise shader", () => {
+		const passes = buildInvertPasses();
+		expect(passes).toHaveLength(1);
+		expect(passes[0].shader).toBe(STYLISE_SHADER);
+		expect(passes[0].uniforms.u_stylise).toEqual([3, 0, 0, 0]);
+	});
+});
+
+describe("buildPosterizePasses", () => {
+	test("defaults to 4 levels", () => {
+		const passes = posterizePassesFor({ params: {} });
+		expect(passes).toHaveLength(1);
+		expect(passes[0].shader).toBe(STYLISE_SHADER);
+		expect(passes[0].uniforms.u_stylise).toEqual([4, 4, 0, 0]);
+	});
+
+	test("passes the chosen level count through", () => {
+		const passes = posterizePassesFor({ params: { levels: 9 } });
+		expect(passes[0].uniforms.u_stylise).toEqual([4, 9, 0, 0]);
+	});
+
+	test("clamps the level count to the 2-16 range", () => {
+		expect(
+			posterizePassesFor({ params: { levels: 1 } })[0].uniforms.u_stylise,
+		).toEqual([4, 2, 0, 0]);
+		expect(
+			posterizePassesFor({ params: { levels: 40 } })[0].uniforms.u_stylise,
+		).toEqual([4, 16, 0, 0]);
+	});
+});
+
+describe("buildThresholdPasses", () => {
+	test("defaults to a cutoff of 50", () => {
+		const passes = thresholdPassesFor({ params: {} });
+		expect(passes).toHaveLength(1);
+		expect(passes[0].shader).toBe(STYLISE_SHADER);
+		expect(passes[0].uniforms.u_stylise).toEqual([5, 50, 0, 0]);
+	});
+
+	test("passes the chosen cutoff through and clamps it", () => {
+		expect(
+			thresholdPassesFor({ params: { level: 20 } })[0].uniforms.u_stylise,
+		).toEqual([5, 20, 0, 0]);
+		expect(
+			thresholdPassesFor({ params: { level: 250 } })[0].uniforms.u_stylise,
+		).toEqual([5, 100, 0, 0]);
+	});
+});
+
+describe("buildKaleidoscopePasses", () => {
+	test("defaults to 6 segments", () => {
+		const passes = kaleidoscopePassesFor({ params: {} });
+		expect(passes).toHaveLength(1);
+		expect(passes[0].shader).toBe(STYLISE_SHADER);
+		expect(passes[0].uniforms.u_stylise).toEqual([6, 6, 0, 0]);
+	});
+
+	test("clamps the segment count to the 2-12 range", () => {
+		expect(
+			kaleidoscopePassesFor({ params: { segments: 1 } })[0].uniforms.u_stylise,
+		).toEqual([6, 2, 0, 0]);
+		expect(
+			kaleidoscopePassesFor({ params: { segments: 99 } })[0].uniforms.u_stylise,
+		).toEqual([6, 12, 0, 0]);
+	});
+});
+
+describe("newStyliseEffectDefinitions", () => {
+	test("invert takes no parameters", () => {
+		expect(invertEffectDefinition.type).toBe("invert");
+		expect(invertEffectDefinition.name).toBe("Invert");
+		expect(invertEffectDefinition.params).toHaveLength(0);
+		expect(invertEffectDefinition.keywords.length).toBeGreaterThan(0);
+	});
+
+	test("posterize exposes Levels 2-16 defaulting to 4", () => {
+		expect(posterizeEffectDefinition.type).toBe("posterize");
+		expect(posterizeEffectDefinition.name).toBe("Posterize");
+		const [levels] = posterizeEffectDefinition.params.filter(
+			(candidate): candidate is NumberParamDefinition =>
+				candidate.type === "number",
+		);
+		expect(levels.key).toBe("levels");
+		expect(levels.label).toBe("Levels");
+		expect(levels.default).toBe(4);
+		expect(levels.min).toBe(2);
+		expect(levels.max).toBe(16);
+		expect(levels.step).toBe(1);
+	});
+
+	test("threshold exposes Level 0-100 defaulting to 50", () => {
+		expect(thresholdEffectDefinition.type).toBe("threshold");
+		expect(thresholdEffectDefinition.name).toBe("Threshold");
+		const [level] = thresholdEffectDefinition.params.filter(
+			(candidate): candidate is NumberParamDefinition =>
+				candidate.type === "number",
+		);
+		expect(level.key).toBe("level");
+		expect(level.label).toBe("Level");
+		expect(level.default).toBe(50);
+		expect(level.min).toBe(0);
+		expect(level.max).toBe(100);
+		expect(level.step).toBe(1);
+	});
+
+	test("kaleidoscope exposes Segments 2-12 defaulting to 6", () => {
+		expect(kaleidoscopeEffectDefinition.type).toBe("kaleidoscope");
+		expect(kaleidoscopeEffectDefinition.name).toBe("Kaleidoscope");
+		const [segments] = kaleidoscopeEffectDefinition.params.filter(
+			(candidate): candidate is NumberParamDefinition =>
+				candidate.type === "number",
+		);
+		expect(segments.key).toBe("segments");
+		expect(segments.label).toBe("Segments");
+		expect(segments.default).toBe(6);
+		expect(segments.min).toBe(2);
+		expect(segments.max).toBe(12);
+		expect(segments.step).toBe(1);
 	});
 });

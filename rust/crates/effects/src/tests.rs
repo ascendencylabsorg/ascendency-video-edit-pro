@@ -1423,7 +1423,7 @@ fn stylise_uniform_validation() {
     let mut bad_mode = valid();
     bad_mode.uniforms.insert(
         "u_stylise".into(),
-        UniformValue::Vector(vec![3., 0., 0., 0.]),
+        UniformValue::Vector(vec![7., 0., 0., 0.]),
     );
     assert!(matches!(
         pack_effect_uniforms(&bad_mode, 1, 1),
@@ -1537,6 +1537,87 @@ fn native_gpu_stylise() {
             );
         }
     }
+
+    // Posterize, invert, threshold and kaleidoscope run on a square horizontal
+    // ramp so the checks are properties of the image, not of one pixel.
+    let ramp: Vec<[u8; 4]> = (0..side * side)
+        .map(|index| {
+            let x = index % side;
+            let level = (x * 4) as u8;
+            [level, level, level, 255]
+        })
+        .collect();
+    let ramp_source = write_texture(&ramp, side, side, "stylise-ramp");
+
+    // Invert applied twice returns the input.
+    let inverted_once = render(&ramp_source, side, side, [3., 0., 0., 0.]);
+    let inverted_source = write_texture(&inverted_once, side, side, "stylise-inverted");
+    let inverted_twice = render(&inverted_source, side, side, [3., 0., 0., 0.]);
+    for (index, pixel) in inverted_twice.iter().enumerate() {
+        for channel in 0..4 {
+            let error = (pixel[channel] as i32 - ramp[index][channel] as i32).abs();
+            assert!(
+                error <= 2,
+                "invert twice pixel {index} channel {channel}: {pixel:?} vs {:?}",
+                ramp[index]
+            );
+        }
+    }
+
+    // Posterize at 4 levels leaves at most 4 distinct values in a row.
+    let posterized = render(&ramp_source, side, side, [4., 4., 0., 0.]);
+    for channel in 0..3 {
+        let mut values: Vec<u8> = (0..side as usize).map(|x| posterized[x][channel]).collect();
+        values.sort_unstable();
+        values.dedup_by(|a, b| a.abs_diff(*b) <= 2);
+        assert!(
+            values.len() <= 4,
+            "posterize channel {channel} kept {} levels: {values:?}",
+            values.len()
+        );
+    }
+
+    // Threshold cuts every channel to black or white.
+    let thresholded = render(&ramp_source, side, side, [5., 50., 0., 0.]);
+    for (index, pixel) in thresholded.iter().enumerate() {
+        for channel in 0..3 {
+            assert!(
+                pixel[channel] <= 2 || pixel[channel] >= 253,
+                "threshold pixel {index} channel {channel}: {pixel:?}"
+            );
+        }
+        assert_eq!(pixel[3], 255, "threshold alpha at {index}");
+    }
+
+    // Kaleidoscope leaves a uniform image alone.
+    let uniform: Vec<[u8; 4]> = vec![[90, 120, 150, 255]; (side * side) as usize];
+    let uniform_source = write_texture(&uniform, side, side, "stylise-uniform");
+    let folded_uniform = render(&uniform_source, side, side, [6., 6., 0., 0.]);
+    for (index, pixel) in folded_uniform.iter().enumerate() {
+        for channel in 0..4 {
+            let error = (pixel[channel] as i32 - uniform[index][channel] as i32).abs();
+            assert!(
+                error <= 2,
+                "kaleidoscope uniform pixel {index} channel {channel}: {pixel:?} vs {:?}",
+                uniform[index]
+            );
+        }
+    }
+
+    // Kaleidoscope folds a horizontal gradient into a different picture.
+    let folded_ramp = render(&ramp_source, side, side, [6., 6., 0., 0.]);
+    let changed = folded_ramp
+        .iter()
+        .zip(ramp.iter())
+        .filter(|(output, source)| {
+            (0..3).any(|channel| output[channel].abs_diff(source[channel]) > 4)
+        })
+        .count();
+    assert!(
+        changed >= ramp.len() / 2,
+        "kaleidoscope changed only {changed} of {} pixels",
+        ramp.len()
+    );
 
     println!("stylise GPU checks passed");
 }
