@@ -170,4 +170,17 @@ describe("buildTimelineFile", () => {
 		expect(file.text).not.toContain("Confetti");
 		expect(file.warnings).toEqual([]);
 	});
+
+	test("writes an EDL document as plain text", () => {
+		const file = buildTimelineFile({
+			kind: "edl",
+			project: project(),
+			scene: scene({}),
+			mediaAssets: MEDIA,
+		});
+
+		expect(file.filename).toBe("Launch.edl");
+		expect(file.mimeType).toBe("text/plain");
+		expect(file.text.startsWith("TITLE:")).toBe(true);
+	});
 });

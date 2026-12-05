@@ -413,6 +413,14 @@ function ExportPopover({
 														Final Cut Pro XML
 													</Button>
 												</div>
+												<Button
+													variant="outline"
+													size="sm"
+													className="h-8 w-full text-xs"
+													onClick={() => handleTimelineFile("edl")}
+												>
+													EDL (Resolve, Premiere)
+												</Button>
 											</div>
 										</SectionContent>
 									</Section>
