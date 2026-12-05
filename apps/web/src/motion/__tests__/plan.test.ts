@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { MotionPath, MotionPlan, RestingValues } from "../plan";
-import { planMotion } from "../plan";
+import { MOTION_SCOPES, planMotion } from "../plan";
 import {
 	DEFAULT_MOTION_SECONDS,
 	EASE_IN,
@@ -327,5 +327,15 @@ describe("planMotion", () => {
 		planFor({ presetId: "pop", phase: "in", resting });
 
 		expect(resting).toEqual(snapshot);
+	});
+});
+
+describe("motion scopes", () => {
+	test("lists the clip scope before the track scope", () => {
+		expect(MOTION_SCOPES.map((scope) => scope.id)).toEqual(["clip", "track"]);
+		expect(MOTION_SCOPES.map((scope) => scope.label)).toEqual([
+			"This clip",
+			"Every clip on this track",
+		]);
 	});
 });

@@ -19,6 +19,17 @@ import {
 
 const TICKS_PER_SECOND = 120_000;
 
+/** Which clips an in/out animation lands on. */
+export type MotionScopeId = "clip" | "track";
+
+export const MOTION_SCOPES: readonly {
+	id: MotionScopeId;
+	label: string;
+}[] = [
+	{ id: "clip", label: "This clip" },
+	{ id: "track", label: "Every clip on this track" },
+];
+
 /** The animated property paths, in the order plans are returned. */
 export type MotionPath =
 	| "transform.positionX"
