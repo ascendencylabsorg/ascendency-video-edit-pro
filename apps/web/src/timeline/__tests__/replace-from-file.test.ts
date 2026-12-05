@@ -15,9 +15,8 @@ mock.module("@/media/processing", () => ({
 	processMediaAssets: async () => processedAssets,
 }));
 
-const { REPLACE_ACCEPT, replaceElementFromFile } = await import(
-	"@/timeline/replace-from-file"
-);
+const { REPLACE_ACCEPT, replaceElementFromFile } =
+	await import("@/timeline/replace-from-file");
 
 function buildVideoElement(): VideoElement {
 	return {
@@ -105,7 +104,11 @@ describe("replaceElementFromFile", () => {
 	test("refuses a video clip replaced by an image without adding the file", async () => {
 		processedAssets = [
 			buildProcessedAsset({
-				overrides: { name: "New image.png", type: "image", duration: undefined },
+				overrides: {
+					name: "New image.png",
+					type: "image",
+					duration: undefined,
+				},
 			}),
 		];
 

@@ -4,7 +4,10 @@ import { AddMediaAssetCommand } from "@/commands/media";
 import { UpdateElementsCommand } from "@/commands/timeline";
 import { BatchCommand } from "@/commands";
 import type { TimelineElement } from "@/timeline/types";
-import { REPLACE_REFUSAL_MESSAGES, replacementPatch } from "@/timeline/replace-media";
+import {
+	REPLACE_REFUSAL_MESSAGES,
+	replacementPatch,
+} from "@/timeline/replace-media";
 
 export const REPLACE_ACCEPT: Record<"video" | "image", string> = {
 	video: "video/*",
