@@ -1,0 +1,161 @@
+"use client";
+
+import { useState } from "react";
+import { toast } from "sonner";
+import { useEditor } from "@/editor/use-editor";
+import { Button } from "@/components/ui/button";
+import {
+	Section,
+	SectionContent,
+	SectionField,
+	SectionFields,
+	SectionHeader,
+	SectionTitle,
+} from "@/components/section";
+import { integratedLoudness } from "@/audio-analysis/loudness";
+import { planLoudnessNormalization } from "@/audio-analysis/loudness/normalize";
+import {
+	LOUDNESS_TARGETS,
+	describeChange,
+	formatLufs,
+	type LoudnessTargetId,
+} from "@/audio-analysis/loudness/targets";
+import { NormalizeLoudnessCommand } from "@/commands/timeline/element/normalize-loudness";
+import { createAudioContext } from "@/media/audio";
+import { hasMediaId } from "@/timeline/element-utils";
+import type { AudioElement, VideoElement } from "@/timeline";
+
+const measuredLoudnessCache = new Map<string, number>();
+
+// Loudness needs the original channel layout, so decode here instead of using
+// the mono mix-down helper the other tools share.
+async function measureLoudness({ file }: { file: File }): Promise<number> {
+	const audioContext = createAudioContext();
+	try {
+		const arrayBuffer = await file.arrayBuffer();
+		const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+		const channels = Array.from(
+			{ length: audioBuffer.numberOfChannels },
+			(_, index) => audioBuffer.getChannelData(index),
+		);
+		return integratedLoudness({
+			channels,
+			sampleRate: audioBuffer.sampleRate,
+		});
+	} finally {
+		await audioContext.close();
+	}
+}
+
+export function LoudnessTools({
+	element,
+	trackId,
+}: {
+	element: AudioElement | VideoElement;
+	trackId: string;
+}) {
+	const editor = useEditor();
+	const [target, setTarget] = useState<LoudnessTargetId>("social");
+	const [busy, setBusy] = useState(false);
+	const [measured, setMeasured] = useState<number | null>(
+		() => measuredLoudnessCache.get(element.id) ?? null,
+	);
+
+	const run = async () => {
+		setBusy(true);
+		try {
+			let loudness = measuredLoudnessCache.get(element.id);
+			if (loudness === undefined) {
+				const asset = hasMediaId(element)
+					? editor.media
+							.getAssets()
+							.find((candidate) => candidate.id === element.mediaId)
+					: undefined;
+				if (!asset || !asset.file) {
+					toast.error("The media for this clip is not available.");
+					return;
+				}
+
+				loudness = await measureLoudness({ file: asset.file });
+				measuredLoudnessCache.set(element.id, loudness);
+			}
+			setMeasured(loudness);
+
+			const targetLufs =
+				LOUDNESS_TARGETS.find((option) => option.id === target)?.lufs ??
+				LOUDNESS_TARGETS[0].lufs;
+			const { changes, warnings } = planLoudnessNormalization({
+				measurements: [
+					{
+						trackId,
+						elementId: element.id,
+						name: element.name,
+						measuredLufs: loudness,
+					},
+				],
+				targetLufs,
+			});
+			if (warnings.length > 0 && changes.length === 0) {
+				toast.info(warnings[0]);
+				return;
+			}
+
+			editor.command.execute({
+				command: new NormalizeLoudnessCommand({ changes }),
+			});
+			toast.success(
+				describeChange({
+					measuredLufs: loudness,
+					volumeDb: changes[0].volumeDb,
+					clamped: changes[0].clamped,
+				}),
+			);
+		} catch (error) {
+			toast.error("Could not measure this clip's loudness.");
+			console.error(error);
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	return (
+		<Section collapsible sectionKey={`${element.id}:loudness`}>
+			<SectionHeader>
+				<SectionTitle>Loudness</SectionTitle>
+			</SectionHeader>
+			<SectionContent>
+				<SectionFields>
+					{measured !== null && (
+						<p className="text-muted-foreground text-xs">
+							{formatLufs({ lufs: measured })}
+						</p>
+					)}
+					<SectionField label="Target">
+						<div className="flex flex-wrap gap-1">
+							{LOUDNESS_TARGETS.map((option) => (
+								<Button
+									key={option.id}
+									variant={target === option.id ? "secondary" : "ghost"}
+									size="sm"
+									onClick={() => setTarget(option.id)}
+								>
+									{option.label} {option.lufs}
+								</Button>
+							))}
+						</div>
+					</SectionField>
+					<div className="flex items-center gap-2">
+						<Button
+							variant="secondary"
+							size="sm"
+							disabled={busy}
+							onClick={() => void run()}
+						>
+							{busy ? "Measuring…" : "Match loudness"}
+						</Button>
+					</div>
+				</SectionFields>
+			</SectionContent>
+		</Section>
+	);
+}
