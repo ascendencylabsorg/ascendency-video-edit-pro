@@ -3,9 +3,9 @@ import { processMediaAssets } from "@/media/processing";
 import { buildElementFromMedia } from "@/timeline/element-utils";
 import { AddMediaAssetCommand } from "@/commands/media";
 import { InsertElementCommand } from "@/commands/timeline";
-import { BatchCommand } from "@/commands";
+import { BatchCommand, type Command } from "@/commands";
 import { DEFAULT_NEW_ELEMENT_DURATION } from "@/timeline/creation";
-import { mediaTimeFromSeconds } from "@/wasm";
+import { mediaTimeFromSeconds, type MediaTime } from "@/wasm";
 
 export type InsertedMediaSummary = {
 	uploadedCount: number;
@@ -15,19 +15,27 @@ export type InsertedMediaSummary = {
 /**
  * Turns files into project media and places each one on the timeline at the playhead. Audio goes to an audio
  * track; images and video go to a video track. Each file is added and placed in one undoable step.
+ *
+ * `at` places the clips at a timeline time instead of the playhead, and `extraCommands` are run in the same undo
+ * step, so a caller can e.g. resize the clip it is placing a voiceover next to.
  */
 export async function insertFilesAtPlayhead({
 	editor,
 	files,
+	at,
+	extraCommands = [],
 }: {
 	editor: EditorCore;
 	files: File[];
+	at?: MediaTime;
+	extraCommands?: Command[];
 }): Promise<InsertedMediaSummary> {
 	const activeProject = editor.project.getActive();
 	if (!activeProject) throw new Error("No active project");
 
 	const processedAssets = await processMediaAssets({ files });
-	const startTime = editor.playback.getCurrentTime();
+	const startTime = at ?? editor.playback.getCurrentTime();
+	const placedCommands: Command[] = [];
 
 	for (const asset of processedAssets) {
 		const addMediaCmd = new AddMediaAssetCommand({
@@ -57,9 +65,18 @@ export async function insertFilesAtPlayhead({
 			element,
 			placement: { mode: "auto", trackType },
 		});
+		placedCommands.push(new BatchCommand([addMediaCmd, insertCmd]));
+	}
+
+	if (extraCommands.length > 0) {
+		// One command, one undo step: the placed media and whatever the caller changed alongside it.
 		editor.command.execute({
-			command: new BatchCommand([addMediaCmd, insertCmd]),
+			command: new BatchCommand([...placedCommands, ...extraCommands]),
 		});
+	} else {
+		for (const command of placedCommands) {
+			editor.command.execute({ command });
+		}
 	}
 
 	return {
