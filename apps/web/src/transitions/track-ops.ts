@@ -284,6 +284,44 @@ export function removeAllTransitions({ track }: { track: VideoTrack }): {
 }
 
 /**
+ * Set the same duration on every transition on the track, earliest clip first so
+ * each change works on the track the previous one returned. Pairs that cannot
+ * hold any transition are counted as refused and leave the track as it was.
+ */
+export function setAllTransitionDurations({
+	track,
+	duration,
+}: {
+	track: VideoTrack;
+	duration: MediaTime;
+}): { track: VideoTrack; changedCount: number; refusedCount: number } {
+	const elementIds = byStartTime(track.elements)
+		.filter((entry) => entry.element.transitionOut)
+		.map((entry) => entry.element.id);
+	if (elementIds.length === 0)
+		return { track, changedCount: 0, refusedCount: 0 };
+
+	let current = track;
+	let changedCount = 0;
+	let refusedCount = 0;
+	for (const elementId of elementIds) {
+		const result = updateTransitionDuration({
+			track: current,
+			elementId,
+			duration,
+		});
+		if (!result.ok) {
+			refusedCount += 1;
+			continue;
+		}
+		current = result.track;
+		changedCount += 1;
+	}
+
+	return { track: current, changedCount, refusedCount };
+}
+
+/**
  * `rules.applyToAll` publishes one clip per input, but is typed to refuse the
  * whole track when the clips cannot hold transitions. Keep that refusal
  * visible to the caller instead of assuming a list always comes back.
