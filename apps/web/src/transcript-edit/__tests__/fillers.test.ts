@@ -41,17 +41,17 @@ describe("findFillerIndices", () => {
 		const spoken = words("you", "know", "it", "works");
 
 		expect(findFillerIndices({ words: spoken })).toEqual([]);
-		expect(findFillerIndices({ words: spoken, includePhrases: true })).toEqual(
-			[0, 1],
-		);
+		expect(findFillerIndices({ words: spoken, includePhrases: true })).toEqual([
+			0, 1,
+		]);
 	});
 
 	test("selects both indices of each phrase filler", () => {
 		const spoken = words("I", "mean", "sort", "of", "kind", "of");
 
-		expect(findFillerIndices({ words: spoken, includePhrases: true })).toEqual(
-			[0, 1, 2, 3, 4, 5],
-		);
+		expect(findFillerIndices({ words: spoken, includePhrases: true })).toEqual([
+			0, 1, 2, 3, 4, 5,
+		]);
 	});
 
 	test("returns ascending, unique indices for overlapping matches", () => {
