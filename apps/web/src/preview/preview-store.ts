@@ -3,6 +3,7 @@ import { persist } from "zustand/middleware";
 import { isGuideId, type GuideId } from "@/guides";
 import { DEFAULT_GRID_CONFIG } from "@/guides/grid";
 import type { GridConfig } from "@/guides/types";
+import type { CanvasTool } from "@/preview/canvas-tool";
 
 type PreviewOverlaysState = Record<string, boolean>;
 
@@ -20,9 +21,11 @@ interface PreviewState {
 	overlays: PreviewOverlaysState;
 	gridConfig: GridConfig;
 	showOriginal: boolean;
+	canvasTool: CanvasTool;
 	toggleGuide: (guideId: GuideId) => void;
 	setGridConfig: (config: Partial<GridConfig>) => void;
 	setShowOriginal: ({ value }: { value: boolean }) => void;
+	setCanvasTool: ({ tool }: { tool: CanvasTool }) => void;
 	setOverlayVisibility: ({
 		overlayId,
 		isVisible,
@@ -48,6 +51,19 @@ function getPersistedActiveGuide(
 	return isGuideId(persistedGuide) ? persistedGuide : null;
 }
 
+export function selectPersistedPreviewState({
+	state,
+}: {
+	state: Pick<PreviewState, "activeGuide" | "overlays" | "gridConfig">;
+}): PersistedPreviewState {
+	// canvasTool is session-only: it is intentionally never written to storage.
+	return {
+		activeGuide: state.activeGuide,
+		overlays: state.overlays,
+		gridConfig: state.gridConfig,
+	};
+}
+
 export const usePreviewStore = create<PreviewState>()(
 	persist(
 		(set) => ({
@@ -55,6 +71,7 @@ export const usePreviewStore = create<PreviewState>()(
 			overlays: DEFAULT_PREVIEW_OVERLAYS,
 			gridConfig: DEFAULT_GRID_CONFIG,
 			showOriginal: false,
+			canvasTool: "move",
 			toggleGuide: (guideId) => {
 				set((state) => ({
 					activeGuide: state.activeGuide === guideId ? null : guideId,
@@ -67,6 +84,9 @@ export const usePreviewStore = create<PreviewState>()(
 			},
 			setShowOriginal: ({ value }) => {
 				set({ showOriginal: value });
+			},
+			setCanvasTool: ({ tool }) => {
+				set({ canvasTool: tool });
 			},
 			setOverlayVisibility: ({ overlayId, isVisible }) => {
 				set((state) => ({
@@ -100,11 +120,7 @@ export const usePreviewStore = create<PreviewState>()(
 					},
 				};
 			},
-			partialize: (state) => ({
-				activeGuide: state.activeGuide,
-				overlays: state.overlays,
-				gridConfig: state.gridConfig,
-			}),
+			partialize: (state) => selectPersistedPreviewState({ state }),
 		},
 	),
 );

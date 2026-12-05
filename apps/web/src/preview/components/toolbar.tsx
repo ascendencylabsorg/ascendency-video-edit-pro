@@ -7,12 +7,20 @@ import { invokeAction } from "@/actions";
 import { EditableTimecode } from "@/components/editable-timecode";
 import { Button } from "@/components/ui/button";
 import {
+	CursorIcon,
 	FullScreenIcon,
+	HandGripIcon,
 	PauseIcon,
 	PlayIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Separator } from "@/components/ui/separator";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipProvider,
+	TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
 	Select,
 	SelectTrigger,
@@ -37,6 +45,7 @@ export function PreviewToolbar({
 			<PlayPauseButton />
 			<div className="justify-self-end flex items-center gap-2.5">
 				<CompareToggle />
+				<CanvasToolToggle />
 				<ZoomSelect />
 				<Separator orientation="vertical" className="h-4" />
 				{/* v0.4.0 */}
@@ -118,6 +127,45 @@ function CompareToggle() {
 				<span className="text-muted-foreground text-xs">Original</span>
 			)}
 		</div>
+	);
+}
+
+function CanvasToolToggle() {
+	const canvasTool = usePreviewStore((state) => state.canvasTool);
+
+	return (
+		<TooltipProvider delayDuration={500}>
+			<div className="flex items-center gap-1">
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<Button
+							variant={canvasTool === "move" ? "secondary" : "ghost"}
+							size="icon"
+							aria-pressed={canvasTool === "move"}
+							aria-label="Move (V)"
+							onClick={() => invokeAction("canvas-tool-move")}
+						>
+							<HugeiconsIcon icon={CursorIcon} />
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>Move (V)</TooltipContent>
+				</Tooltip>
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<Button
+							variant={canvasTool === "hand" ? "secondary" : "ghost"}
+							size="icon"
+							aria-pressed={canvasTool === "hand"}
+							aria-label="Hand (H)"
+							onClick={() => invokeAction("canvas-tool-hand")}
+						>
+							<HugeiconsIcon icon={HandGripIcon} />
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>Hand (H)</TooltipContent>
+				</Tooltip>
+			</div>
+		</TooltipProvider>
 	);
 }
 
