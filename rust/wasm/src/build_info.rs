@@ -39,7 +39,27 @@ mod tests {
                 "simple-zoom",
                 "cross-zoom",
                 "pixelize",
-                "dreamy"
+                "dreamy",
+                "push-scaled",
+                "push-warp",
+                "zoom-out",
+                "dreamy-zoom",
+                "zoom-circles",
+                "doorway",
+                "cube",
+                "swirl",
+                "ripple",
+                "mosaic",
+                "window-slices",
+                "random-squares",
+                "polka-dots",
+                "kaleidoscope",
+                "morph",
+                "cross-warp",
+                "burn",
+                "swap",
+                "squeeze",
+                "fly-eye"
             ])
         );
     }

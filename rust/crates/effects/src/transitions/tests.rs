@@ -16,14 +16,6 @@ fn reference_at(preset_id: &str, uv: [f32; 2], progress: f32) -> [f32; 4] {
         .unwrap_or_else(|| panic!("{preset_id} has no reference implementation"))
 }
 
-fn max_channel_error(actual: [f32; 4], expected: [f32; 4]) -> f32 {
-    actual
-        .iter()
-        .zip(expected)
-        .map(|(actual, expected)| (actual - expected).abs())
-        .fold(0.0, f32::max)
-}
-
 fn preset(preset_id: &str) -> &'static TransitionPresetInfo {
     TRANSITION_PRESETS
         .iter()
@@ -46,6 +38,26 @@ fn registry_has_the_ordered_stage_one_presets() {
         ("cross-zoom", "Zoom blur", "zoom"),
         ("pixelize", "Pixelate", "stylised"),
         ("dreamy", "Dreamy", "stylised"),
+        ("push-scaled", "Push and shrink", "slide"),
+        ("push-warp", "Warp slide", "slide"),
+        ("zoom-out", "Zoom out", "zoom"),
+        ("dreamy-zoom", "Dreamy zoom", "zoom"),
+        ("zoom-circles", "Zoom circles", "zoom"),
+        ("doorway", "Doorway", "3d"),
+        ("cube", "Cube", "3d"),
+        ("swirl", "Swirl", "stylised"),
+        ("ripple", "Ripple", "stylised"),
+        ("mosaic", "Mosaic", "shape"),
+        ("window-slices", "Window slices", "shape"),
+        ("random-squares", "Random squares", "shape"),
+        ("polka-dots", "Polka dots", "shape"),
+        ("kaleidoscope", "Kaleidoscope", "stylised"),
+        ("morph", "Morph", "stylised"),
+        ("cross-warp", "Cross warp", "stylised"),
+        ("burn", "Burn through", "stylised"),
+        ("swap", "Swap", "3d"),
+        ("squeeze", "Squeeze", "slide"),
+        ("fly-eye", "Fly eye", "stylised"),
     ];
     let actual: Vec<(&str, &str, &str)> = TRANSITION_PRESETS
         .iter()
@@ -69,38 +81,98 @@ fn every_transition_shader_validates() {
     }
 }
 
-/// Every ported formula must land exactly on the outgoing frame at progress 0 and the incoming
-/// frame at progress 1. Deviations from the 1e-4 budget, with the original's reason:
-/// - cross-zoom blurs 41 samples per pixel, so its endpoints are only exact to the blur precision
-///   (0.02 here); every sample is still the same frame, so the error is rounding only.
+/// An endpoint the original's own maths does not reproduce exactly, with the reason, the worst
+/// channel error measured over the compared grid points, and any grid points it leaves undefined.
+struct EndpointException {
+    id: &'static str,
+    progress: f32,
+    reason: &'static str,
+    /// The worst channel error measured over the compared grid points.
+    worst_error: f32,
+    /// The tolerance the comparison uses; `None` would skip the endpoint outright.
+    tolerance: Option<f32>,
+    /// Grid points where the original is undefined (it divides 0 by 0); never compared.
+    undefined: &'static [[f32; 2]],
+}
+
+/// The endpoints that deviate from the single frame, and nothing else. Every other ported formula
+/// lands on the outgoing frame at progress 0 and the incoming frame at progress 1 to within 1e-4:
+/// - cross-zoom averages 41 taps of the same frame, so its rounding cancels (measured 0).
 /// - pixelize is exact: min(progress, 1 - progress) is 0 at both endpoints, so the pixel step is 0.
 /// - fade-color and fade-grayscale are exact: their inner smoothstep phases reach 1 exactly.
+/// - cube, doorway (at progress 1), swap, mosaic and burn reach their exact images: their floor,
+///   reflection and threshold terms all vanish at the endpoints.
+const ENDPOINT_EXCEPTIONS: &[EndpointException] = &[
+    EndpointException {
+        id: "doorway",
+        progress: 0.0,
+        reason: "the two leaves meet exactly on the hinge line x = 0.5, where the original's \
+                 anti-aliasing term makes that one pixel a 50/50 mix of the leaf and the dark room \
+                 behind it; the test grid samples the hinge itself, real pixels straddle it",
+        worst_error: 0.25,
+        tolerance: Some(0.26),
+        undefined: &[],
+    },
+    EndpointException {
+        id: "squeeze",
+        progress: 1.0,
+        reason: "the original divides (uv.y - 0.5) by (1 - progress), so at progress 1 the whole \
+                 uv.y = 0.5 row is 0/0 = NaN; every other pixel is exactly the incoming frame",
+        worst_error: 0.0,
+        tolerance: Some(1e-4),
+        undefined: &[[0.1, 0.5], [0.3, 0.5], [0.5, 0.5], [0.7, 0.5], [0.9, 0.5]],
+    },
+];
+
+/// Every ported formula must land on the outgoing frame at progress 0 and the incoming frame at
+/// progress 1. Deviations are listed one by one in `ENDPOINT_EXCEPTIONS`, with the reason and the
+/// measured error; nothing else is allowed to drift.
 #[test]
 fn every_transition_matches_the_endpoint_frames() {
     for preset in TRANSITION_PRESETS {
-        let tolerance = if preset.id == "cross-zoom" {
-            0.02
-        } else {
-            1e-4
-        };
         for progress in [0.0_f32, 1.0] {
+            let exception = ENDPOINT_EXCEPTIONS
+                .iter()
+                .find(|exception| exception.id == preset.id && exception.progress == progress);
+            let tolerance = exception
+                .and_then(|exception| exception.tolerance)
+                .unwrap_or(1e-4);
+            let reason = exception.map(|exception| exception.reason).unwrap_or("");
+            let undefined = exception.map_or(&[][..], |exception| exception.undefined);
             let expected_field: fn([f32; 2]) -> [f32; 4] = if progress == 0.0 {
                 from_field
             } else {
                 to_field
             };
+            let mut worst = 0.0_f32;
             for y in GRID {
                 for x in GRID {
                     let uv = [x, y];
+                    if undefined.contains(&uv) {
+                        continue;
+                    }
                     let actual = reference_at(preset.id, uv, progress);
                     let expected = expected_field(uv);
-                    let error = max_channel_error(actual, expected);
-                    assert!(
-                        error <= tolerance,
-                        "{} at progress {progress} uv {uv:?}: {actual:?} != {expected:?}",
-                        preset.id
-                    );
+                    for channel in 0..4 {
+                        let error = (actual[channel] - expected[channel]).abs();
+                        assert!(
+                            error <= tolerance,
+                            "{} at progress {progress} uv {uv:?} channel {channel}: {actual:?} != \
+                             {expected:?} (error {error}, tolerance {tolerance}); {reason}",
+                            preset.id
+                        );
+                        worst = worst.max(error);
+                    }
                 }
+            }
+            if let Some(exception) = exception.filter(|exception| exception.tolerance.is_some()) {
+                assert!(
+                    (worst - exception.worst_error).abs() <= 1e-3,
+                    "{} at progress {progress}: measured worst error {worst} no longer matches the \
+                     {} recorded in ENDPOINT_EXCEPTIONS",
+                    preset.id,
+                    exception.worst_error
+                );
             }
         }
     }
@@ -376,6 +448,32 @@ fn read_back(context: &gpu::GpuContext, texture: &wgpu::Texture) -> Vec<u8> {
     pixels
 }
 
+/// How the native GPU test compares one preset with the CPU reference.
+#[derive(Clone, Copy)]
+enum GpuLimit {
+    /// Compare every frame with this channel tolerance.
+    Tolerance(f32),
+    /// Compare only the endpoint frames. The mid-transition frames hash with
+    /// fract(sin(dot(uv, k)) * 43758): GPU sin() is not bit-identical to the CPU's, and the hash
+    /// turns a one-ulp argument difference into a different tile or noise field, so those frames
+    /// legitimately disagree. The preset is still rendered at every progress, which exercises its
+    /// pipeline and shader on the GPU.
+    EndpointsOnly(&'static str),
+}
+
+/// The 3/255 baseline covers bilinear sampling and 8-bit quantisation. The entries below differ,
+/// with the reason. Nothing else is widened.
+fn gpu_limit(preset_id: &str) -> GpuLimit {
+    match preset_id {
+        // cross-zoom averages 41 bilinear taps per pixel and swirl 12, so their rounding is looser.
+        "cross-zoom" | "swirl" => GpuLimit::Tolerance(8.0 / 255.0),
+        "random-squares" | "mosaic" | "burn" => {
+            GpuLimit::EndpointsOnly("the hashed tile/noise field differs between CPU and GPU sin()")
+        }
+        _ => GpuLimit::Tolerance(3.0 / 255.0),
+    }
+}
+
 /// Explicit opt-in: lack of a real adapter is a failure, never a silent pass.
 #[test]
 #[ignore = "requires a native GPU; run cargo test -p effects native_gpu_transitions -- --ignored --nocapture"]
@@ -393,13 +491,9 @@ fn native_gpu_transitions_match_reference() {
     let to_sampler = |uv: [f32; 2]| to_sample.sample(uv);
     let mut compared = 0;
     let mut max_error = 0.0_f32;
+    let mut endpoints_only = Vec::new();
     for preset in TRANSITION_PRESETS {
-        // cross-zoom averages 41 bilinear taps, so its blur precision is looser than the rest.
-        let tolerance = if preset.id == "cross-zoom" {
-            8.0 / 255.0
-        } else {
-            3.0 / 255.0
-        };
+        let limit = gpu_limit(preset.id);
         for progress in [0.0_f32, 0.25, 0.5, 0.75, 1.0] {
             let output = pipeline
                 .render(
@@ -414,6 +508,18 @@ fn native_gpu_transitions_match_reference() {
                 )
                 .unwrap();
             let pixels = read_back(&context, &output);
+            let tolerance = match limit {
+                GpuLimit::Tolerance(tolerance) => tolerance,
+                GpuLimit::EndpointsOnly(reason) => {
+                    if progress != 0.0 && progress != 1.0 {
+                        if !endpoints_only.contains(&(preset.id, reason)) {
+                            endpoints_only.push((preset.id, reason));
+                        }
+                        continue;
+                    }
+                    3.0 / 255.0
+                }
+            };
             for y in 0..GPU_SIZE {
                 for x in 0..GPU_SIZE {
                     let uv = texel_uv(x, y);
@@ -427,6 +533,9 @@ fn native_gpu_transitions_match_reference() {
                         &to_sampler,
                     )
                     .unwrap_or_else(|| panic!("{} has no reference implementation", preset.id));
+                    // The render target is an 8-bit unorm texture, so the GPU clamps the shader's
+                    // output to [0, 1]; the reference is free to go brighter (dreamy-zoom's flash).
+                    let expected = expected.map(|channel| channel.clamp(0.0, 1.0));
                     let offset = ((y * GPU_SIZE + x) * 4) as usize;
                     for channel in 0..4 {
                         let byte = if bgra && channel < 3 {
@@ -451,4 +560,5 @@ fn native_gpu_transitions_match_reference() {
         }
     }
     println!("GPU: {compared} channel comparisons; max error {max_error}");
+    println!("GPU: compared at the endpoints only: {endpoints_only:?}");
 }

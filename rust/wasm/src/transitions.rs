@@ -110,6 +110,7 @@ fn param_kind_name(kind: ParamKind) -> &'static str {
     match kind {
         ParamKind::Float => "float",
         ParamKind::Vec2 => "vec2",
+        ParamKind::Vec3 => "vec3",
         ParamKind::Vec4 => "vec4",
     }
 }
@@ -151,7 +152,7 @@ fn read_optional_params(object: &Object) -> Result<Vec<TransitionParamInput>, Js
 
 #[cfg(test)]
 mod tests {
-    const EXPECTED_IDS: [&str; 12] = [
+    const EXPECTED_IDS: [&str; 32] = [
         "fade",
         "fade-color",
         "fade-grayscale",
@@ -164,6 +165,26 @@ mod tests {
         "cross-zoom",
         "pixelize",
         "dreamy",
+        "push-scaled",
+        "push-warp",
+        "zoom-out",
+        "dreamy-zoom",
+        "zoom-circles",
+        "doorway",
+        "cube",
+        "swirl",
+        "ripple",
+        "mosaic",
+        "window-slices",
+        "random-squares",
+        "polka-dots",
+        "kaleidoscope",
+        "morph",
+        "cross-warp",
+        "burn",
+        "swap",
+        "squeeze",
+        "fly-eye",
     ];
 
     #[test]
@@ -187,6 +208,7 @@ mod tests {
                 let expected = match param["kind"].as_str().unwrap() {
                     "float" => 1,
                     "vec2" => 2,
+                    "vec3" => 3,
                     "vec4" => 4,
                     other => panic!("unexpected param kind '{other}'"),
                 };
