@@ -27,6 +27,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { ElementParamsTab } from "./components/element-params-tab";
 import { TypewriterSection } from "@/text/components/typewriter-section";
+import { StyleApplyAllSection } from "@/text/components/style-apply-all-section";
 import {
 	ClipEffectsTab,
 	StandaloneEffectTab,
@@ -292,6 +293,7 @@ function buildTextTab({ element }: { element: TextElement }): PropertiesTabDef {
 					sectionKey="text"
 				/>
 				<TypewriterSection element={element} trackId={trackId} />
+				<StyleApplyAllSection element={element} trackId={trackId} />
 			</>
 		),
 	};
