@@ -1,0 +1,43 @@
+import type { NormalizedCubicBezier } from "../animation/types";
+
+/** Which end of the clip an animation lives at. */
+export type MotionPhase = "in" | "out";
+
+/**
+ * The animation presets offered for the in/out lists, in the order they are
+ * shown.
+ */
+export type MotionPresetId =
+	| "fade"
+	| "slide-left"
+	| "slide-right"
+	| "slide-up"
+	| "slide-down"
+	| "zoom"
+	| "pop"
+	| "spin";
+
+export interface MotionPreset {
+	id: MotionPresetId;
+	label: string;
+}
+
+export const MOTION_PRESETS: readonly MotionPreset[] = [
+	{ id: "fade", label: "Fade" },
+	{ id: "slide-left", label: "Slide left" },
+	{ id: "slide-right", label: "Slide right" },
+	{ id: "slide-up", label: "Slide up" },
+	{ id: "slide-down", label: "Slide down" },
+	{ id: "zoom", label: "Zoom" },
+	{ id: "pop", label: "Pop" },
+	{ id: "spin", label: "Spin" },
+];
+
+/** How long an animation runs when the caller does not say. */
+export const DEFAULT_MOTION_SECONDS = 0.5;
+
+/** Used for "in": starts fast and settles softly onto the resting pose. */
+export const EASE_OUT: NormalizedCubicBezier = [0, 0, 0.2, 1];
+
+/** Used for "out": leaves softly and accelerates away. */
+export const EASE_IN: NormalizedCubicBezier = [0.8, 0, 1, 1];
