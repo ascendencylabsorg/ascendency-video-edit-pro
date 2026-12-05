@@ -11,8 +11,20 @@ import {
 	SectionTitle,
 } from "@/components/section";
 import { ApplyMotionCommand } from "@/commands/timeline/element/apply-motion";
-import { LOOP_PRESETS, MOTION_PRESETS, planLoop, planMotion } from "@/motion";
-import type { LoopPresetId, MotionPhase, MotionPresetId } from "@/motion";
+import {
+	KEN_BURNS_PRESETS,
+	LOOP_PRESETS,
+	MOTION_PRESETS,
+	planKenBurns,
+	planLoop,
+	planMotion,
+} from "@/motion";
+import type {
+	KenBurnsPresetId,
+	LoopPresetId,
+	MotionPhase,
+	MotionPresetId,
+} from "@/motion";
 import { restingValuesOf } from "@/motion/resting-values";
 import type { VisualElement } from "@/timeline";
 
@@ -77,6 +89,31 @@ export function AnimationsTab({
 				}),
 			});
 			toast.success(`${label} loop added`);
+		} catch (error) {
+			console.error(error);
+			toast.error("Could not add this animation.");
+		}
+	};
+
+	const applyKenBurns = ({ presetId }: { presetId: KenBurnsPresetId }) => {
+		const label =
+			KEN_BURNS_PRESETS.find((preset) => preset.id === presetId)?.label ??
+			presetId;
+		try {
+			const plans = planKenBurns({
+				presetId,
+				elementDuration: element.duration,
+				resting: restingValuesOf({ params: element.params }),
+			});
+			editor.command.execute({
+				command: new ApplyMotionCommand({
+					trackId,
+					elementId: element.id,
+					plans,
+					phase: "in",
+				}),
+			});
+			toast.success(`${label} added`);
 		} catch (error) {
 			console.error(error);
 			toast.error("Could not add this animation.");
@@ -157,6 +194,32 @@ export function AnimationsTab({
 						<p className="text-muted-foreground text-xs">
 							Repeats for the whole clip. Replaces In and Out on the same
 							properties.
+						</p>
+					</SectionFields>
+				</SectionContent>
+			</Section>
+			<Section collapsible sectionKey={`${element.id}:animation-ken-burns`}>
+				<SectionHeader>
+					<SectionTitle>Ken Burns</SectionTitle>
+				</SectionHeader>
+				<SectionContent>
+					<SectionFields>
+						<div className="grid grid-cols-2 gap-2">
+							{KEN_BURNS_PRESETS.map((preset) => (
+								<Button
+									key={preset.id}
+									variant="outline"
+									size="sm"
+									className="justify-start"
+									onClick={() => applyKenBurns({ presetId: preset.id })}
+								>
+									{preset.label}
+								</Button>
+							))}
+						</div>
+						<p className="text-muted-foreground text-xs">
+							One slow move from the start of the clip to the end. Best on
+							photos.
 						</p>
 					</SectionFields>
 				</SectionContent>
