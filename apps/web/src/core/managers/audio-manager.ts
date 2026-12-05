@@ -6,6 +6,7 @@ import type { AudioClipSource } from "@/media/audio";
 import { createAudioContext, collectAudioClips } from "@/media/audio";
 import { hasAnimatedVolume } from "@/timeline/audio-state";
 import { shouldReduceClipNoise } from "@/media/clip-noise";
+import { shouldChangeVoice } from "@/media/voice";
 import { createAudioMasteringChain } from "@/media/audio-mastering";
 import {
 	getClipSecondsAtSourceSeconds,
@@ -19,8 +20,9 @@ import {
 
 /**
  * Clips that cannot be streamed chunk by chunk play from one whole prepared
- * buffer instead: retimed curves, animated volume, pitch-preserving retime, and
- * per-clip noise reduction (which must be baked in before playback).
+ * buffer instead: retimed curves, animated volume, pitch-preserving retime,
+ * per-clip noise reduction and per-clip voice changes (both of which must be
+ * baked in before playback).
  */
 export function needsPreparedClipBuffer({
 	clip,
@@ -36,7 +38,8 @@ export function needsPreparedClipBuffer({
 			rate: clip.retime?.rate ?? 1,
 			maintainPitch: clip.retime?.maintainPitch,
 		}) ||
-		shouldReduceClipNoise({ params: clip.timelineElement.params })
+		shouldReduceClipNoise({ params: clip.timelineElement.params }) ||
+		shouldChangeVoice({ params: clip.timelineElement.params })
 	);
 }
 

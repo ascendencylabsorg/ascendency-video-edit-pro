@@ -226,6 +226,20 @@ const audioElementParams: ElementParamDefinition[] = [
 		default: false,
 		keyframable: false,
 	},
+	{
+		key: "voice",
+		label: "Voice changer",
+		type: "select",
+		default: "none",
+		options: [
+			{ value: "none", label: "None" },
+			{ value: "deep", label: "Deep" },
+			{ value: "low", label: "Low" },
+			{ value: "high", label: "High" },
+			{ value: "chipmunk", label: "Chipmunk" },
+		],
+		keyframable: false,
+	},
 ];
 
 const textElementParams: ElementParamDefinition[] = [
