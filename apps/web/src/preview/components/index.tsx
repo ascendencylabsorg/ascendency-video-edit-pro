@@ -10,6 +10,7 @@ import { CanvasRenderer } from "@/services/renderer/canvas-renderer";
 import { TICKS_PER_SECOND } from "@/wasm";
 import type { RootNode } from "@/services/renderer/nodes/root-node";
 import { buildScene } from "@/services/renderer/scene-builder";
+import { usePreviewStore } from "@/preview/preview-store";
 import { calculateTotalDuration } from "@/timeline";
 import { PreviewOverlayLayer } from "./overlay-layer";
 import { PreviewInteractionOverlay } from "./preview-interaction-overlay";
@@ -101,6 +102,7 @@ function RenderTreeController() {
 	);
 	const mediaAssets = useEditor((e) => e.editing.previewMediaAssets());
 	const activeProject = useEditor((e) => e.project.getActive());
+	const showOriginal = usePreviewStore((state) => state.showOriginal);
 
 	const { width, height } = usePreviewSize();
 
@@ -115,10 +117,18 @@ function RenderTreeController() {
 			canvasSize: { width, height },
 			background: activeProject.settings.background,
 			isPreview: true,
+			bypassEffects: showOriginal,
 		});
 
 		editor.renderer.setRenderTree({ renderTree });
-	}, [tracks, mediaAssets, activeProject?.settings.background, width, height]);
+	}, [
+		tracks,
+		mediaAssets,
+		activeProject?.settings.background,
+		width,
+		height,
+		showOriginal,
+	]);
 
 	return null;
 }
