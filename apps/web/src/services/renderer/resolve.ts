@@ -34,7 +34,9 @@ import { StickerNode, loadStickerSource } from "./nodes/sticker-node";
 import { TextNode, type ResolvedTextNodeState } from "./nodes/text-node";
 import { VideoNode } from "./nodes/video-node";
 import { BACKGROUND_EFFECT_TYPE, resolveBackgroundParameters } from "@/effects/definitions/background";
+import { RELIGHT_EFFECT_TYPE, resolveRelightParameters } from "@/effects/definitions/relight";
 import { renderBackgroundStage } from "./background-stage";
+import { renderRelightStage } from "./relight-stage";
 import type {
 	ResolvedVisualNodeState,
 	ResolvedVisualSourceNodeState,
@@ -128,9 +130,15 @@ function resolveEffectPassGroups({
 	height: number;
 }): EffectPass[][] {
 	return (effects ?? [])
-		// The background effect is applied on the decoded frame before the compositor (renderBackgroundStage); it has no
-		// shader passes, and handing it to the compositor failed every frame ("At least one effect pass is required").
-		.filter((effect) => effect.enabled && effect.type !== BACKGROUND_EFFECT_TYPE)
+		// The background and relight effects are applied on the decoded frame before the compositor
+		// (renderBackgroundStage / renderRelightStage); they have no shader passes, and handing one to the
+		// compositor failed every frame ("At least one effect pass is required").
+		.filter(
+			(effect) =>
+				effect.enabled &&
+				effect.type !== BACKGROUND_EFFECT_TYPE &&
+				effect.type !== RELIGHT_EFFECT_TYPE,
+		)
 		.map((effect) => {
 			const resolvedParams = resolveEffectParamsAtTime({
 				effectId: effect.id,
@@ -257,6 +265,26 @@ async function resolveVideoNode({
 		}));
 		if (Object.values(params).every((value) => value === 0)) continue;
 		source = await renderBackgroundStage({
+			source,
+			file: node.params.file,
+			frameTime: frame.timestamp,
+			params: { ...params },
+		});
+	}
+
+	// Relight runs in the same pre-compositor stage, reusing the mask the background stage just cached.
+	for (const effect of node.params.effects ?? []) {
+		if (!effect.enabled || effect.type !== RELIGHT_EFFECT_TYPE) continue;
+		const params = resolveRelightParameters({
+			params: resolveEffectParamsAtTime({
+				effectId: effect.id,
+				params: effect.params,
+				animations: node.params.animations,
+				localTime: visualState.localTime,
+			}),
+		});
+		if (params.strength === 0 && params.ambient === 0) continue;
+		source = await renderRelightStage({
 			source,
 			file: node.params.file,
 			frameTime: frame.timestamp,
