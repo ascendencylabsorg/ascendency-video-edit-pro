@@ -51,8 +51,14 @@ const buildStepChannel = ({
 }): Float32Array =>
 	concat({
 		parts: [
-			sine({ amplitude: amplitudeFor({ db: quietDb }), seconds: SECTION_SECONDS }),
-			sine({ amplitude: amplitudeFor({ db: loudDb }), seconds: SECTION_SECONDS }),
+			sine({
+				amplitude: amplitudeFor({ db: quietDb }),
+				seconds: SECTION_SECONDS,
+			}),
+			sine({
+				amplitude: amplitudeFor({ db: loudDb }),
+				seconds: SECTION_SECONDS,
+			}),
 		],
 	});
 
@@ -88,14 +94,38 @@ describe("evenOutChannels", () => {
 		const channels = [channel];
 
 		const gapBefore =
-			dbOf({ value: peakOf({ samples: channel, start: loudTailStart, end: loudTailEnd }) }) -
-			dbOf({ value: peakOf({ samples: channel, start: quietTailStart, end: quietTailEnd }) });
+			dbOf({
+				value: peakOf({
+					samples: channel,
+					start: loudTailStart,
+					end: loudTailEnd,
+				}),
+			}) -
+			dbOf({
+				value: peakOf({
+					samples: channel,
+					start: quietTailStart,
+					end: quietTailEnd,
+				}),
+			});
 
 		evenOutChannels({ channels, sampleRate: SAMPLE_RATE });
 
 		const gapAfter =
-			dbOf({ value: peakOf({ samples: channel, start: loudTailStart, end: loudTailEnd }) }) -
-			dbOf({ value: peakOf({ samples: channel, start: quietTailStart, end: quietTailEnd }) });
+			dbOf({
+				value: peakOf({
+					samples: channel,
+					start: loudTailStart,
+					end: loudTailEnd,
+				}),
+			}) -
+			dbOf({
+				value: peakOf({
+					samples: channel,
+					start: quietTailStart,
+					end: quietTailEnd,
+				}),
+			});
 
 		expect(gapBefore).toBeGreaterThan(26);
 		expect(gapAfter).toBeLessThanOrEqual(15);
