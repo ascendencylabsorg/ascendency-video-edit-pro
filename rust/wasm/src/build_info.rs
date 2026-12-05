@@ -79,7 +79,15 @@ mod tests {
                 "glitch-memories",
                 "film-burn",
                 "light-streaks",
-                "tv-off"
+                "tv-off",
+                "camera-shake",
+                "defocus-blur",
+                "flash-fade",
+                "glitch-displace",
+                "overexposure",
+                "shockwave",
+                "motion-blur-slide",
+                "barn-door"
             ])
         );
     }
