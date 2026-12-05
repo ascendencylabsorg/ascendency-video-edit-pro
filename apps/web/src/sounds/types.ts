@@ -1,5 +1,5 @@
 export interface SoundEffect {
-	id: number;
+	id: string;
 	name: string;
 	description: string;
 	url: string;
@@ -15,6 +15,8 @@ export interface SoundEffect {
 	username: string;
 	tags: string[];
 	license: string;
+	attribution: string;
+	licenseUrl: string;
 	created: string;
 	downloads: number;
 	rating: number;
@@ -22,7 +24,7 @@ export interface SoundEffect {
 }
 
 export interface SavedSound {
-	id: number; // freesound id
+	id: string; // openverse id
 	name: string;
 	username: string;
 	previewUrl?: string;

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { SoundEffect, SavedSound } from "@/sounds/types";
+import { searchSounds as searchOpenverseSounds } from "@/sounds/openverse";
 import { storageService } from "@/services/storage/service";
 import { toast } from "sonner";
 import { EditorCore } from "@/core";
@@ -46,14 +47,21 @@ interface SoundsStore {
 	appendSearchResults: ({ results }: { results: SoundEffect[] }) => void;
 	appendTopSounds: ({ results }: { results: SoundEffect[] }) => void;
 	resetPagination: () => void;
+	searchSounds: ({
+		query,
+		page,
+	}: {
+		query: string;
+		page?: number;
+	}) => Promise<void>;
 	loadSavedSounds: () => Promise<void>;
 	saveSoundEffect: ({
 		soundEffect,
 	}: {
 		soundEffect: SoundEffect;
 	}) => Promise<void>;
-	removeSavedSound: ({ soundId }: { soundId: number }) => Promise<void>;
-	isSoundSaved: ({ soundId }: { soundId: number }) => boolean;
+	removeSavedSound: ({ soundId }: { soundId: string }) => Promise<void>;
+	isSoundSaved: ({ soundId }: { soundId: string }) => boolean;
 	toggleSavedSound: ({
 		soundEffect,
 	}: {
@@ -122,6 +130,57 @@ export const useSoundsStore = create<SoundsStore>((set, get) => ({
 			isLoadingMore: false,
 		}),
 
+	searchSounds: async ({ query, page = 1 }) => {
+		const trimmed = query.trim();
+		const isLoadMore = page > 1;
+
+		if (!trimmed) {
+			set({
+				searchQuery: "",
+				searchResults: [],
+				searchError: null,
+				lastSearchQuery: "",
+				currentPage: 1,
+				hasNextPage: false,
+				totalCount: 0,
+				isSearching: false,
+				isLoadingMore: false,
+			});
+			return;
+		}
+
+		set({
+			searchQuery: query,
+			searchError: null,
+			isSearching: !isLoadMore,
+			isLoadingMore: isLoadMore,
+		});
+
+		try {
+			const response = await searchOpenverseSounds({
+				query: trimmed,
+				page,
+				commercialOnly: get().showCommercialOnly,
+			});
+			set((state) => ({
+				searchResults: isLoadMore
+					? [...state.searchResults, ...response.results]
+					: response.results,
+				currentPage: page,
+				hasNextPage: response.hasNextPage,
+				totalCount: response.totalCount,
+				lastSearchQuery: trimmed,
+			}));
+		} catch (error) {
+			const errorMessage =
+				error instanceof Error ? error.message : "Failed to search sounds";
+			set({ searchError: errorMessage });
+			console.error("Failed to search sounds:", error);
+		} finally {
+			set({ isSearching: false, isLoadingMore: false });
+		}
+	},
+
 	loadSavedSounds: async () => {
 		if (get().isSavedSoundsLoaded) return;
 
@@ -129,7 +188,10 @@ export const useSoundsStore = create<SoundsStore>((set, get) => ({
 			set({ isLoadingSavedSounds: true, savedSoundsError: null });
 			const savedSoundsData = await storageService.loadSavedSounds();
 			set({
-				savedSounds: savedSoundsData.sounds,
+				savedSounds: savedSoundsData.sounds.map((sound) => ({
+					...sound,
+					id: String(sound.id),
+				})),
 				isSavedSoundsLoaded: true,
 				isLoadingSavedSounds: false,
 			});
@@ -149,7 +211,12 @@ export const useSoundsStore = create<SoundsStore>((set, get) => ({
 			await storageService.saveSoundEffect({ soundEffect });
 
 			const savedSoundsData = await storageService.loadSavedSounds();
-			set({ savedSounds: savedSoundsData.sounds });
+			set({
+				savedSounds: savedSoundsData.sounds.map((sound) => ({
+					...sound,
+					id: String(sound.id),
+				})),
+			});
 		} catch (error) {
 			const errorMessage =
 				error instanceof Error ? error.message : "Failed to save sound";
@@ -161,10 +228,24 @@ export const useSoundsStore = create<SoundsStore>((set, get) => ({
 
 	removeSavedSound: async ({ soundId }) => {
 		try {
-			await storageService.removeSavedSound({ soundId });
+			// storageService still declares saved-sound ids as numbers. Old saved
+			// sounds use numeric ids, which are converted back to numbers here;
+			// new Openverse ids are non-numeric strings and are passed through so
+			// they still match the stored sound.
+			const numericId = Number(soundId);
+			if (!Number.isNaN(numericId)) {
+				await storageService.removeSavedSound({ soundId: numericId });
+			} else {
+				await storageService.removeSavedSound({
+					// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- storage still types saved-sound ids as numbers, but it only compares the id against the stored sound and Openverse ids are strings.
+					soundId: soundId as unknown as number,
+				});
+			}
 
 			set((state) => ({
-				savedSounds: state.savedSounds.filter((sound) => sound.id !== soundId),
+				savedSounds: state.savedSounds.filter(
+					(sound) => String(sound.id) !== soundId,
+				),
 			}));
 		} catch (error) {
 			const errorMessage =
@@ -177,7 +258,7 @@ export const useSoundsStore = create<SoundsStore>((set, get) => ({
 
 	isSoundSaved: ({ soundId }) => {
 		const { savedSounds } = get();
-		return savedSounds.some((sound) => sound.id === soundId);
+		return savedSounds.some((sound) => String(sound.id) === soundId);
 	},
 
 	toggleSavedSound: async ({ soundEffect }) => {
