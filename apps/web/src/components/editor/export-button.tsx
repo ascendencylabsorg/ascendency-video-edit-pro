@@ -41,11 +41,7 @@ import {
 	TIMELINE_FILE_LABELS,
 	type TimelineFileKind,
 } from "@/interchange/timeline-file";
-import {
-	captionLinesFromTracks,
-	writeSrt,
-	writeVtt,
-} from "@/subtitles/write";
+import { captionLinesFromTracks, writeSrt, writeVtt } from "@/subtitles/write";
 import { chaptersFromBookmarks } from "@/timeline/bookmarks";
 import { chaptersFileName } from "@/timeline/bookmarks/chapters";
 
@@ -205,8 +201,7 @@ function ExportPopover({
 				return;
 			}
 
-			const text =
-				kind === "srt" ? writeSrt({ lines }) : writeVtt({ lines });
+			const text = kind === "srt" ? writeSrt({ lines }) : writeVtt({ lines });
 
 			downloadBuffer({
 				buffer: new TextEncoder().encode(text).buffer as ArrayBuffer,
@@ -467,8 +462,8 @@ function ExportPopover({
 										<SectionContent>
 											<div className="flex flex-col gap-2">
 												<p className="text-muted-foreground text-xs">
-													Save the captions as a subtitle file for YouTube, players
-													and other editors.
+													Save the captions as a subtitle file for YouTube,
+													players and other editors.
 												</p>
 												<div className="flex gap-2">
 													<Button
