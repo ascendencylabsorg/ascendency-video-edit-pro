@@ -220,6 +220,71 @@ fn blur_bytes_are_unchanged() {
     );
 }
 
+#[test]
+fn finishing_bytes() {
+    let pass = EffectPass {
+        shader: "finishing".into(),
+        uniforms: HashMap::from([(
+            "u_finish".into(),
+            UniformValue::Vector(vec![0.5, -0.25, 0.1, 0.3]),
+        )]),
+    };
+    let expected: [f32; 8] = [1920., 1080., 0., 0., 0.5, -0.25, 0.1, 0.3];
+    assert_eq!(
+        pack_effect_uniforms(&pass, 1920, 1080).unwrap(),
+        bytemuck::bytes_of(&expected)
+    );
+}
+
+#[test]
+fn finishing_uniform_validation() {
+    let valid = || EffectPass {
+        shader: "finishing".into(),
+        uniforms: HashMap::from([(
+            "u_finish".into(),
+            UniformValue::Vector(vec![0.25, 0., -0.5, 1.]),
+        )]),
+    };
+
+    let mut unknown = valid();
+    unknown
+        .uniforms
+        .insert("u_unknown".into(), UniformValue::Number(0.));
+    assert!(matches!(
+        pack_effect_uniforms(&unknown, 1, 1),
+        Err(EffectsError::UnsupportedUniform { .. })
+    ));
+
+    let mut missing = valid();
+    missing.uniforms.remove("u_finish");
+    assert!(matches!(
+        pack_effect_uniforms(&missing, 1, 1),
+        Err(EffectsError::MissingUniform { .. })
+    ));
+
+    let mut short = valid();
+    short
+        .uniforms
+        .insert("u_finish".into(), UniformValue::Vector(vec![0.; 3]));
+    assert!(matches!(
+        pack_effect_uniforms(&short, 1, 1),
+        Err(EffectsError::InvalidVectorUniform {
+            expected_length: 4,
+            ..
+        })
+    ));
+
+    let mut non_finite = valid();
+    non_finite.uniforms.insert(
+        "u_finish".into(),
+        UniformValue::Vector(vec![0., 0., 0., f32::NAN]),
+    );
+    assert!(matches!(
+        pack_effect_uniforms(&non_finite, 1, 1),
+        Err(EffectsError::NonFiniteUniform { .. })
+    ));
+}
+
 // No async runtime is needed for the native adapter acquisition.
 fn block_on<F: std::future::Future>(future: F) -> F::Output {
     struct WakeThread(std::thread::Thread);
@@ -369,4 +434,141 @@ fn registered_shaders_validate() {
         .validate(&module)
         .unwrap_or_else(|e| panic!("{id}: {e}"));
     }
+}
+
+fn read_rgba(
+    context: &GpuContext,
+    texture: &wgpu::Texture,
+    width: u32,
+    height: u32,
+) -> Vec<[u8; 4]> {
+    let bytes_per_row = (width * 4).div_ceil(256) * 256;
+    let buffer = context.device().create_buffer(&wgpu::BufferDescriptor {
+        label: Some("finishing-readback"),
+        size: (bytes_per_row * height) as u64,
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut encoder = context.device().create_command_encoder(&Default::default());
+    encoder.copy_texture_to_buffer(
+        texture.as_image_copy(),
+        wgpu::TexelCopyBufferInfo {
+            buffer: &buffer,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(bytes_per_row),
+                rows_per_image: Some(height),
+            },
+        },
+        texture.size(),
+    );
+    context.queue().submit([encoder.finish()]);
+    let (tx, rx) = std::sync::mpsc::channel();
+    buffer
+        .slice(..)
+        .map_async(wgpu::MapMode::Read, move |result| {
+            tx.send(result).unwrap();
+        });
+    context
+        .device()
+        .poll(wgpu::PollType::wait_indefinitely())
+        .unwrap();
+    rx.recv().unwrap().unwrap();
+    let data = buffer.slice(..).get_mapped_range();
+    let bgra = context.texture_format() == wgpu::TextureFormat::Bgra8Unorm;
+    let mut pixels = Vec::new();
+    for y in 0..height as usize {
+        for x in 0..width as usize {
+            let offset = y * bytes_per_row as usize + x * 4;
+            let pixel = &data[offset..offset + 4];
+            pixels.push(if bgra {
+                [pixel[2], pixel[1], pixel[0], pixel[3]]
+            } else {
+                [pixel[0], pixel[1], pixel[2], pixel[3]]
+            });
+        }
+    }
+    drop(data);
+    buffer.unmap();
+    pixels
+}
+
+#[test]
+#[ignore = "requires a native GPU; run cargo test -p effects native_gpu_finishing -- --ignored --nocapture"]
+fn native_gpu_finishing() {
+    let context = block_on(GpuContext::new()).expect("native GPU adapter required");
+    println!("GPU adapter: {:?}", context.adapter().get_info());
+    let pipeline = EffectPipeline::new(&context);
+    let side = 8u32;
+    let bgra = context.texture_format() == wgpu::TextureFormat::Bgra8Unorm;
+    let grey = [128u8, 128, 128, 255];
+    let mut pixels = Vec::new();
+    for _ in 0..side * side {
+        pixels.extend_from_slice(&if bgra {
+            [grey[2], grey[1], grey[0], grey[3]]
+        } else {
+            grey
+        });
+    }
+    let source = context.create_render_texture(side, side, "finishing-input");
+    context.queue().write_texture(
+        source.as_image_copy(),
+        &pixels,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(side * 4),
+            rows_per_image: Some(side),
+        },
+        source.size(),
+    );
+    let render = |amounts: [f32; 4]| {
+        let pass = EffectPass {
+            shader: "finishing".into(),
+            uniforms: HashMap::from([("u_finish".into(), UniformValue::Vector(amounts.to_vec()))]),
+        };
+        let output = pipeline
+            .apply(
+                &context,
+                ApplyEffectsOptions {
+                    source: &source,
+                    width: side,
+                    height: side,
+                    passes: &[pass],
+                },
+            )
+            .unwrap();
+        read_rgba(&context, &output, side, side)
+    };
+
+    let identity = render([0., 0., 0., 0.]);
+    for (index, pixel) in identity.iter().enumerate() {
+        for channel in 0..3 {
+            let error = (pixel[channel] as i32 - grey[channel] as i32).abs();
+            assert!(
+                error <= 1,
+                "identity pixel {index} channel {channel}: {error}"
+            );
+        }
+        assert_eq!(pixel[3], 255, "identity alpha at {index}");
+    }
+
+    let vignetted = render([0., 1., 0., 0.]);
+    let corner = vignetted[0][1] as i32;
+    let centre = vignetted[(4 * side + 4) as usize][1] as i32;
+    assert!(
+        centre - corner >= 20,
+        "vignette corner {corner} vs centre {centre}"
+    );
+
+    let sharpened = render([1., 0., 0., 0.]);
+    for (index, pixel) in sharpened.iter().enumerate() {
+        for channel in 0..3 {
+            let error = (pixel[channel] as i32 - grey[channel] as i32).abs();
+            assert!(
+                error <= 1,
+                "sharpen pixel {index} channel {channel}: {error}"
+            );
+        }
+    }
+    println!("finishing GPU checks passed");
 }

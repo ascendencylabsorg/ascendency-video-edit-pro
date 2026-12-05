@@ -23,7 +23,7 @@ mod tests {
         assert_eq!(info["sourceDigest"].as_str().unwrap().len(), 71);
         assert_eq!(
             info["effectShaderIds"],
-            serde_json::json!(["gaussian-blur", "colour-grade"])
+            serde_json::json!(["gaussian-blur", "colour-grade", "finishing"])
         );
         assert_eq!(
             info["transitionPresetIds"],
