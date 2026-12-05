@@ -19,6 +19,8 @@ import { TIMELINE_ZOOM_MAX } from "@/timeline/scale";
 import { sliderToZoom, zoomToSlider } from "@/timeline/zoom-utils";
 import { ScenesView } from "@/components/editor/scenes-view";
 import { type TActionWithOptionalArgs, invokeAction } from "@/actions";
+import { tooltipWithShortcut } from "@/actions/shortcut-label";
+import { useKeybindingsStore } from "@/actions/keybindings-store";
 import {
 	canToggleSourceAudio,
 	getSourceAudioActionLabel,
@@ -145,18 +147,21 @@ function ToolbarLeftSection() {
 				<ToolbarButton
 					icon={<HugeiconsIcon icon={ScissorIcon} />}
 					tooltip="Split element"
+					action="split"
 					onClick={({ event }) => handleAction({ action: "split", event })}
 				/>
 
 				<ToolbarButton
 					icon={<HugeiconsIcon icon={AlignLeftIcon} />}
 					tooltip="Split left"
+					action="split-left"
 					onClick={({ event }) => handleAction({ action: "split-left", event })}
 				/>
 
 				<ToolbarButton
 					icon={<HugeiconsIcon icon={AlignRightIcon} />}
 					tooltip="Split right"
+					action="split-right"
 					onClick={({ event }) =>
 						handleAction({ action: "split-right", event })
 					}
@@ -178,6 +183,7 @@ function ToolbarLeftSection() {
 				<ToolbarButton
 					icon={<HugeiconsIcon icon={Copy01Icon} />}
 					tooltip="Duplicate element"
+					action="duplicate-selected"
 					onClick={({ event }) =>
 						handleAction({ action: "duplicate-selected", event })
 					}
@@ -186,6 +192,7 @@ function ToolbarLeftSection() {
 				<ToolbarButton
 					icon={<HugeiconsIcon icon={SnowIcon} />}
 					tooltip="Freeze frame"
+					action="freeze-frame"
 					onClick={({ event }) =>
 						handleAction({ action: "freeze-frame", event })
 					}
@@ -194,6 +201,7 @@ function ToolbarLeftSection() {
 				<ToolbarButton
 					icon={<HugeiconsIcon icon={Delete02Icon} />}
 					tooltip="Delete element"
+					action="delete-selected"
 					onClick={({ event }) =>
 						handleAction({ action: "delete-selected", event })
 					}
@@ -206,6 +214,7 @@ function ToolbarLeftSection() {
 						icon={<HugeiconsIcon icon={Bookmark02Icon} />}
 						isActive={isCurrentlyBookmarked}
 						tooltip={isCurrentlyBookmarked ? "Remove bookmark" : "Add bookmark"}
+						action="toggle-bookmark"
 						onClick={({ event }) =>
 							handleAction({ action: "toggle-bookmark", event })
 						}
@@ -288,6 +297,7 @@ function ToolbarRightSection({
 					icon={<HugeiconsIcon icon={MagnetIcon} />}
 					isActive={snappingEnabled}
 					tooltip="Auto snapping"
+					action="toggle-snapping"
 					onClick={() => toggleSnapping()}
 				/>
 
@@ -295,6 +305,7 @@ function ToolbarRightSection({
 					icon={<OcRippleIcon size={24} className="scale-110" />}
 					isActive={rippleEditingEnabled}
 					tooltip="Ripple editing"
+					action="toggle-ripple-editing"
 					onClick={() => toggleRippleEditing()}
 				/>
 			</TooltipProvider>
@@ -334,6 +345,7 @@ function ToolbarRightSection({
 function ToolbarButton({
 	icon,
 	tooltip,
+	action,
 	onClick,
 	disabled,
 	isActive,
@@ -341,11 +353,22 @@ function ToolbarButton({
 }: {
 	icon: React.ReactNode;
 	tooltip: string;
+	action?: TActionWithOptionalArgs;
 	onClick?: ({ event }: { event: React.MouseEvent }) => void;
 	disabled?: boolean;
 	isActive?: boolean;
 	buttonWrapper?: (button: React.ReactElement) => React.ReactElement;
 }) {
+	const getKeybindingsForAction = useKeybindingsStore(
+		(s) => s.getKeybindingsForAction,
+	);
+	const tooltipLabel = action
+		? tooltipWithShortcut({
+				label: tooltip,
+				keys: getKeybindingsForAction(action),
+			})
+		: tooltip;
+
 	const button = (
 		<Button
 			variant={isActive ? "secondary" : "text"}
@@ -371,7 +394,7 @@ function ToolbarButton({
 	return (
 		<Tooltip delayDuration={200}>
 			<TooltipTrigger asChild>{trigger}</TooltipTrigger>
-			<TooltipContent>{tooltip}</TooltipContent>
+			<TooltipContent>{tooltipLabel}</TooltipContent>
 		</Tooltip>
 	);
 }
