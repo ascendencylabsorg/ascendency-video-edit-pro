@@ -188,6 +188,11 @@ const ACTION_DEFAULT_SHORTCUTS = [
 	["duplicate-selected", ["ctrl+d"]],
 	["undo", ["ctrl+z"]],
 	["redo", ["ctrl+shift+z", "ctrl+y"]],
+	["toggle-bookmark", ["m"]],
+	["toggle-elements-muted-selected", ["shift+m"]],
+	["toggle-elements-visibility-selected", ["shift+h"]],
+	["freeze-frame", ["ctrl+shift+f"]],
+	["deselect-all", ["ctrl+shift+a"]],
 ] as const satisfies ReadonlyArray<
 	readonly [TActionWithOptionalArgs, readonly ShortcutKey[]]
 >;
