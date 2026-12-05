@@ -15,7 +15,9 @@ describe("bookmarks for the agent", () => {
 	});
 
 	test("rounds a single tick down to three decimals", () => {
-		expect(bookmarksForAgent({ bookmarks: [{ time: 1 }] })).toEqual([{ seconds: 0, note: null, color: null }]);
+		expect(bookmarksForAgent({ bookmarks: [{ time: 1 }] })).toEqual([
+			{ seconds: 0, note: null, color: null },
+		]);
 	});
 
 	test("returns nothing for a scene without bookmarks", () => {
