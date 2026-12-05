@@ -9,6 +9,8 @@ export * from "./cover";
 export * from "./zip";
 export * from "./project-pack";
 export * from "./range";
+export * from "./gif";
+export * from "./gif-encoder";
 
 export const EXPORT_QUALITY_VALUES = [
 	"low",
