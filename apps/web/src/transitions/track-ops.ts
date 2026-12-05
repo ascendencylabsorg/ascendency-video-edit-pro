@@ -1,6 +1,11 @@
 /* eslint-disable opencut/prefer-object-params -- small pure helpers read best with positional arguments. */
 import type { MediaTime } from "@/wasm";
-import type { ImageElement, VideoElement, VideoTrack } from "@/timeline";
+import type {
+	ImageElement,
+	SceneTracks,
+	VideoElement,
+	VideoTrack,
+} from "@/timeline";
 import {
 	applyToAll,
 	areAdjacent,
@@ -372,4 +377,15 @@ export function reconcileTransitions({
 
 	if (updates.size === 0) return track;
 	return { ...track, elements: inOriginalOrder(track.elements, updates) };
+}
+
+/**
+ * Keep the main track's transitions valid after any timeline edit. Returns the
+ * same `tracks` object (and the same track/element objects) when nothing had to
+ * be dropped or clamped, so callers can keep comparing by reference.
+ */
+export function reconcileSceneTracks(tracks: SceneTracks): SceneTracks {
+	const main = reconcileTransitions({ track: tracks.main });
+	if (main === tracks.main) return tracks;
+	return { ...tracks, main };
 }
