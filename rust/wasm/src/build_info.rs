@@ -30,7 +30,8 @@ mod tests {
                 "hsl",
                 "curves",
                 "colour-adjust",
-                "denoise"
+                "denoise",
+                "stylise"
             ])
         );
         assert_eq!(

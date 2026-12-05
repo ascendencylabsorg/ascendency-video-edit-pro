@@ -16,6 +16,7 @@ pub const EFFECT_SHADERS: &[(&str, &str)] = &[
     ("curves", include_str!("shaders/curves.wgsl")),
     ("colour-adjust", include_str!("shaders/colour_adjust.wgsl")),
     ("denoise", include_str!("shaders/denoise.wgsl")),
+    ("stylise", include_str!("shaders/stylise.wgsl")),
 ];
 
 pub struct ApplyEffectsOptions<'a> {
@@ -52,6 +53,12 @@ pub enum EffectsError {
     },
     #[error("Shader '{shader}' does not support uniform '{uniform}'")]
     UnsupportedUniform { shader: String, uniform: String },
+    #[error("Uniform '{uniform}' for shader '{shader}' has unsupported value {value}")]
+    InvalidUniformValue {
+        shader: String,
+        uniform: String,
+        value: f32,
+    },
 }
 
 #[repr(C)]
@@ -608,6 +615,61 @@ fn pack_effect_uniforms(
                 return Err(EffectsError::NonFiniteUniform {
                     shader: pass.shader.clone(),
                     uniform: "u_denoise".to_string(),
+                });
+            }
+            let packed: [f32; 8] = [
+                width as f32,
+                height as f32,
+                0.0,
+                0.0,
+                values[0],
+                values[1],
+                values[2],
+                values[3],
+            ];
+            Ok(bytemuck::bytes_of(&packed).to_vec())
+        }
+        "stylise" => {
+            for name in pass.uniforms.keys() {
+                if name != "u_stylise" {
+                    return Err(EffectsError::UnsupportedUniform {
+                        shader: pass.shader.clone(),
+                        uniform: name.clone(),
+                    });
+                }
+            }
+            let value =
+                pass.uniforms
+                    .get("u_stylise")
+                    .ok_or_else(|| EffectsError::MissingUniform {
+                        shader: pass.shader.clone(),
+                        uniform: "u_stylise".to_string(),
+                    })?;
+            let UniformValue::Vector(values) = value else {
+                return Err(EffectsError::InvalidVectorUniform {
+                    shader: pass.shader.clone(),
+                    uniform: "u_stylise".to_string(),
+                    expected_length: 4,
+                });
+            };
+            if values.len() != 4 {
+                return Err(EffectsError::InvalidVectorUniform {
+                    shader: pass.shader.clone(),
+                    uniform: "u_stylise".to_string(),
+                    expected_length: 4,
+                });
+            }
+            if values.iter().any(|value| !value.is_finite()) {
+                return Err(EffectsError::NonFiniteUniform {
+                    shader: pass.shader.clone(),
+                    uniform: "u_stylise".to_string(),
+                });
+            }
+            if !matches!(values[0], 0.0 | 1.0 | 2.0) {
+                return Err(EffectsError::InvalidUniformValue {
+                    shader: pass.shader.clone(),
+                    uniform: "u_stylise".to_string(),
+                    value: values[0],
                 });
             }
             let packed: [f32; 8] = [
