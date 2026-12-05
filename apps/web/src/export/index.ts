@@ -4,6 +4,7 @@ import type { ExportResolution } from "./resolution";
 
 export * from "./resolution";
 export * from "./frame-rate";
+export * from "./cover";
 
 export const EXPORT_QUALITY_VALUES = [
 	"low",
