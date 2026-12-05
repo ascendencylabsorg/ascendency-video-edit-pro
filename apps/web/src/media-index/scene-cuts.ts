@@ -109,16 +109,16 @@ export function detectSceneCuts({
 
 	for (const candidate of candidates) {
 		const tooClose = candidate.time - lastTime < minShotSeconds;
+		// A first shot shorter than minShotSeconds is not a shot: the start of
+		// the footage is a fixed boundary that no cut can replace.
+		if (tooClose && cuts.length === 0) {
+			continue;
+		}
 		if (tooClose && candidate.score <= lastScore) {
 			continue;
 		}
-
 		if (tooClose) {
-			// The start of the clip stands in as a zero-score boundary, so there
-			// is no accepted cut to drop when the list is still empty.
-			if (cuts.length > 0) {
-				cuts.pop();
-			}
+			cuts.pop();
 		}
 
 		cuts.push(candidate);

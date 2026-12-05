@@ -119,28 +119,35 @@ describe("detectSceneCuts", () => {
 
 	test("collapses a one-frame white flash into a single cut", () => {
 		const frames = [
-			...Array.from({ length: 10 }, () => RED),
+			...Array.from({ length: 20 }, () => RED),
 			WHITE,
-			...Array.from({ length: 9 }, () => RED),
+			...Array.from({ length: 19 }, () => RED),
 		];
 		const histograms = frames.map((frame) => histogramOf({ frame }));
 		const times = timesFor({ frameCount: frames.length });
 
 		const merged = detectSceneCuts({ histograms, times });
 		expect(merged).toHaveLength(1);
-		expect(merged[0].time).toBe(times[10]);
+		expect(merged[0].time).toBe(times[20]);
 
 		const unmerged = detectSceneCuts({
 			histograms,
 			times,
 			options: { minShotSeconds: 0 },
 		});
-		expect(unmerged.map((cut) => cut.time)).toEqual([times[10], times[11]]);
+		expect(unmerged.map((cut) => cut.time)).toEqual([times[20], times[21]]);
 		expect(unmerged[1].time - unmerged[0].time).toBeCloseTo(1 / FPS, 6);
 	});
 
 	test("keeps only the outlier distance in busy footage", () => {
-		const whiteCounts = [32, 58, 32, 58, 32, 58, 32, 58, 0, 26, 52, 26, 52];
+		const whiteCounts = [
+			...Array.from({ length: 8 }, () => [32, 58]).flat(),
+			0,
+			26,
+			52,
+			26,
+			52,
+		];
 		const histograms = whiteCounts.map((whitePixels) =>
 			histogramOf({ frame: whitePixelFrame({ whitePixels }) }),
 		);
@@ -153,7 +160,7 @@ describe("detectSceneCuts", () => {
 		});
 
 		expect(cuts).toHaveLength(1);
-		expect(cuts[0].time).toBe(times[8]);
+		expect(cuts[0].time).toBe(times[16]);
 		expect(cuts[0].score).toBe(0.9063);
 	});
 
@@ -238,5 +245,25 @@ describe("detectSceneCuts validation", () => {
 
 		expect(times).toEqual(timesSnapshot);
 		expect(histograms).toHaveLength(2);
+	});
+});
+
+describe("detectSceneCuts start boundary", () => {
+	test("drops a cut closer than minShotSeconds to the start of the footage", () => {
+		const frames = [
+			...Array.from({ length: 5 }, () => RED),
+			...Array.from({ length: 60 }, () => BLUE),
+		];
+		const histograms = frames.map((frame) => histogramOf({ frame }));
+		const times = timesFor({ frameCount: frames.length });
+
+		expect(detectSceneCuts({ histograms, times })).toEqual([]);
+		expect(
+			detectSceneCuts({
+				histograms,
+				times,
+				options: { minShotSeconds: 0 },
+			}).map((cut) => cut.time),
+		).toEqual([times[5]]);
 	});
 });
