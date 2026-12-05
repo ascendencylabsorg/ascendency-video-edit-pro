@@ -974,3 +974,206 @@ fn native_gpu_curves() {
 
     println!("curves GPU checks passed");
 }
+
+#[test]
+fn colour_adjust_bytes() {
+    let pass = EffectPass {
+        shader: "colour-adjust".into(),
+        uniforms: HashMap::from([
+            (
+                "u_adjust_a".into(),
+                UniformValue::Vector(vec![0.2, 0.4, -0.6, 0.8]),
+            ),
+            (
+                "u_adjust_b".into(),
+                UniformValue::Vector(vec![-0.8, 1.0, -0.2, 0.6]),
+            ),
+        ]),
+    };
+    let expected: [f32; 8] = [0.2, 0.4, -0.6, 0.8, -0.8, 1.0, -0.2, 0.6];
+    assert_eq!(
+        pack_effect_uniforms(&pass, 1920, 1080).unwrap(),
+        bytemuck::bytes_of(&expected)
+    );
+}
+
+#[test]
+fn colour_adjust_uniform_validation() {
+    let valid = || EffectPass {
+        shader: "colour-adjust".into(),
+        uniforms: HashMap::from([
+            ("u_adjust_a".into(), UniformValue::Vector(vec![0.; 4])),
+            ("u_adjust_b".into(), UniformValue::Vector(vec![0.; 4])),
+        ]),
+    };
+
+    let mut unknown = valid();
+    unknown
+        .uniforms
+        .insert("u_unknown".into(), UniformValue::Vector(vec![0.; 4]));
+    assert!(matches!(
+        pack_effect_uniforms(&unknown, 1, 1),
+        Err(EffectsError::UnsupportedUniform { .. })
+    ));
+
+    for name in ["u_adjust_a", "u_adjust_b"] {
+        let mut missing = valid();
+        missing.uniforms.remove(name);
+        assert!(matches!(
+            pack_effect_uniforms(&missing, 1, 1),
+            Err(EffectsError::MissingUniform { .. })
+        ));
+    }
+
+    for bad in [
+        UniformValue::Number(0.),
+        UniformValue::Vector(vec![0.; 3]),
+        UniformValue::Vector(vec![0.; 5]),
+    ] {
+        let mut invalid = valid();
+        invalid.uniforms.insert("u_adjust_b".into(), bad);
+        assert!(matches!(
+            pack_effect_uniforms(&invalid, 1, 1),
+            Err(EffectsError::InvalidVectorUniform {
+                expected_length: 4,
+                ..
+            })
+        ));
+    }
+
+    let mut non_finite = valid();
+    non_finite.uniforms.insert(
+        "u_adjust_a".into(),
+        UniformValue::Vector(vec![0., f32::NAN, 0., 0.]),
+    );
+    assert!(matches!(
+        pack_effect_uniforms(&non_finite, 1, 1),
+        Err(EffectsError::NonFiniteUniform { .. })
+    ));
+}
+
+#[test]
+#[ignore = "requires a native GPU; run cargo test -p effects native_gpu_colour_adjust -- --ignored --nocapture"]
+fn native_gpu_colour_adjust() {
+    let context = block_on(GpuContext::new()).expect("native GPU adapter required");
+    println!("GPU adapter: {:?}", context.adapter().get_info());
+    let pipeline = EffectPipeline::new(&context);
+    let side = 4u32;
+    let bgra = context.texture_format() == wgpu::TextureFormat::Bgra8Unorm;
+
+    let make_source = |colour: [u8; 4], label: &'static str| {
+        let mut pixels = Vec::new();
+        for _ in 0..side * side {
+            pixels.extend_from_slice(&if bgra {
+                [colour[2], colour[1], colour[0], colour[3]]
+            } else {
+                colour
+            });
+        }
+        let texture = context.create_render_texture(side, side, label);
+        context.queue().write_texture(
+            texture.as_image_copy(),
+            &pixels,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(side * 4),
+                rows_per_image: Some(side),
+            },
+            texture.size(),
+        );
+        texture
+    };
+
+    // a = (brightness, contrast, shine, highlight), b = (shadow, saturation, temperature, hue).
+    let render = |source: &wgpu::Texture, adjust: [f32; 8]| {
+        let pass = EffectPass {
+            shader: "colour-adjust".into(),
+            uniforms: HashMap::from([
+                (
+                    "u_adjust_a".into(),
+                    UniformValue::Vector(adjust[0..4].to_vec()),
+                ),
+                (
+                    "u_adjust_b".into(),
+                    UniformValue::Vector(adjust[4..8].to_vec()),
+                ),
+            ]),
+        };
+        let output = pipeline
+            .apply(
+                &context,
+                ApplyEffectsOptions {
+                    source,
+                    width: side,
+                    height: side,
+                    passes: &[pass],
+                },
+            )
+            .unwrap();
+        read_rgba(&context, &output, side, side)
+    };
+
+    let assert_near = |pixels: &[[u8; 4]], expected: [u8; 3], label: &str| {
+        for (index, pixel) in pixels.iter().enumerate() {
+            for channel in 0..3 {
+                let error = (pixel[channel] as i32 - expected[channel] as i32).abs();
+                assert!(
+                    error <= 2,
+                    "{label} pixel {index} channel {channel}: {pixel:?} vs {expected:?}"
+                );
+            }
+            assert_eq!(pixel[3], 255, "{label} alpha at {index}");
+        }
+    };
+
+    let coloured_source = make_source([40, 128, 220, 255], "adjust-colour");
+    let grey_source = make_source([128, 128, 128, 255], "adjust-grey");
+    let dark_grey_source = make_source([64, 64, 64, 255], "adjust-dark-grey");
+    let red_source = make_source([255, 0, 0, 255], "adjust-red");
+    let shadow_source = make_source([32, 32, 32, 255], "adjust-shadow");
+    let highlight_source = make_source([230, 230, 230, 255], "adjust-highlight");
+
+    assert_near(&render(&coloured_source, [0.; 8]), [40, 128, 220], "zero");
+    assert_near(
+        &render(&grey_source, [1., 0., 0., 0., 0., 0., 0., 0.]),
+        [179, 179, 179],
+        "brightness",
+    );
+    assert_near(
+        &render(&dark_grey_source, [0., 1., 0., 0., 0., 0., 0., 0.]),
+        [26, 26, 26],
+        "contrast",
+    );
+    assert_near(
+        &render(&red_source, [0., 0., 0., 0., 0., -1., 0., 0.]),
+        [54, 54, 54],
+        "saturation",
+    );
+    assert_near(
+        &render(&grey_source, [0., 0., 0., 0., 0., 0., 1., 0.]),
+        [148, 128, 108],
+        "temperature",
+    );
+    assert_near(
+        &render(&shadow_source, [0., 0., 0., 0., 1., 0., 0., 0.]),
+        [86, 86, 86],
+        "shadow",
+    );
+    assert_near(
+        &render(&highlight_source, [0., 0., 0., -1., 0., 0., 0., 0.]),
+        [173, 173, 173],
+        "highlight",
+    );
+
+    // Hue rotates pure red about the grey axis: red stays dominant and green lifts off zero.
+    let rotated = render(&red_source, [0., 0., 0., 0., 0., 0., 0., 1.]);
+    for (index, pixel) in rotated.iter().enumerate() {
+        assert!(
+            pixel[0] > pixel[1] && pixel[0] > pixel[2],
+            "hue pixel {index} red not dominant: {pixel:?}"
+        );
+        assert!(pixel[1] > 20, "hue pixel {index} green too low: {pixel:?}");
+    }
+
+    println!("colour-adjust GPU checks passed");
+}
