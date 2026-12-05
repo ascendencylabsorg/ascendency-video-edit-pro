@@ -29,6 +29,7 @@ import { MasksTab } from "@/masks/components/masks-tab";
 import { SpeedTab } from "@/speed/components/speed-tab";
 import { TransitionTab } from "@/transitions/components/transition-tab";
 import { SilenceTools } from "@/audio-analysis/components/silence-tools";
+import { DuckingTools } from "@/audio-analysis/components/ducking-tools";
 import { GraphicTab } from "@/graphics/components/graphic-tab";
 import { OcShapesIcon } from "@/components/icons";
 
@@ -146,6 +147,7 @@ function buildAudioTab({
 					sectionKey="audio"
 				/>
 				<SilenceTools element={element} trackId={trackId} />
+				<DuckingTools element={element} trackId={trackId} />
 			</>
 		),
 	};
