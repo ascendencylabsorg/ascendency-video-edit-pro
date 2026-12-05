@@ -261,6 +261,29 @@ export function removeTransition({ track, elementId }: OpInput): OpResult {
 }
 
 /**
+ * Remove every transition on the track, earliest clip first so each removal
+ * works on the track the previous one returned. Elements without a transition
+ * are left alone and the input track is never mutated.
+ */
+export function removeAllTransitions({ track }: { track: VideoTrack }): {
+	track: VideoTrack;
+	removedCount: number;
+} {
+	const elementIds = byStartTime(track.elements)
+		.filter((entry) => entry.element.transitionOut)
+		.map((entry) => entry.element.id);
+	if (elementIds.length === 0) return { track, removedCount: 0 };
+
+	let current = track;
+	for (const elementId of elementIds) {
+		const result = removeTransition({ track: current, elementId });
+		current = result.ok ? result.track : current;
+	}
+
+	return { track: current, removedCount: elementIds.length };
+}
+
+/**
  * `rules.applyToAll` publishes one clip per input, but is typed to refuse the
  * whole track when the clips cannot hold transitions. Keep that refusal
  * visible to the caller instead of assuming a list always comes back.
