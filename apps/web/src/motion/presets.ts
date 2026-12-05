@@ -23,7 +23,15 @@ export type MotionPresetId =
 	| "fade-right"
 	| "fade-up"
 	| "fade-down"
-	| "squeeze";
+	| "squeeze"
+	| "drop-in"
+	| "rise-up"
+	| "spin-in"
+	| "diagonal-in-tl"
+	| "diagonal-in-br"
+	| "zoom-bounce"
+	| "tilt-in"
+	| "fade-zoom";
 
 export interface MotionPreset {
 	id: MotionPresetId;
@@ -47,6 +55,14 @@ export const MOTION_PRESETS: readonly MotionPreset[] = [
 	{ id: "fade-up", label: "Fade up" },
 	{ id: "fade-down", label: "Fade down" },
 	{ id: "squeeze", label: "Squeeze" },
+	{ id: "drop-in", label: "Drop in" },
+	{ id: "rise-up", label: "Rise up" },
+	{ id: "spin-in", label: "Spin in" },
+	{ id: "diagonal-in-tl", label: "Diagonal in (top left)" },
+	{ id: "diagonal-in-br", label: "Diagonal in (bottom right)" },
+	{ id: "zoom-bounce", label: "Zoom bounce" },
+	{ id: "tilt-in", label: "Tilt in" },
+	{ id: "fade-zoom", label: "Fade zoom" },
 ];
 
 /** How long an animation runs when the caller does not say. */

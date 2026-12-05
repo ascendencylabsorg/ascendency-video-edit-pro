@@ -84,6 +84,36 @@ const POP_OVERSHOOT = 1.1;
 /** Where pop starts (moving in) and ends (moving out). */
 const POP_START_SCALE = 0.3;
 
+/** How far above the resting pose the drop preset starts, as a fraction of height. */
+const DROP_IN_HEIGHT = 0.25;
+
+/** How far the drop preset overshoots past rest, as a fraction of height. */
+const DROP_IN_OVERSHOOT = 0.04;
+
+/** How far below the resting pose the rise preset starts, as a fraction of height. */
+const RISE_UP_HEIGHT = 0.25;
+
+/** Where spin in starts, as a fraction of the resting scale. */
+const SPIN_IN_SCALE = 0.3;
+
+/** How far spin in turns in from, in degrees. */
+const SPIN_IN_ANGLE = 360;
+
+/** How far the diagonal presets start off rest, as a fraction of the canvas. */
+const DIAGONAL_INSET = 0.3;
+
+/** Where zoom bounce starts, as a fraction of the resting scale. */
+const ZOOM_BOUNCE_START_SCALE = 0.5;
+
+/** How far zoom bounce pushes past rest. */
+const ZOOM_BOUNCE_OVERSHOOT = 1.08;
+
+/** How far tilt in leans in from, in degrees. */
+const TILT_IN_ANGLE = 15;
+
+/** Where fade zoom starts, as a multiple of the resting scale. */
+const FADE_ZOOM_SCALE = 1.2;
+
 /**
  * Plans the keyframes an "in" or "out" animation needs for a clip.
  *
@@ -141,23 +171,18 @@ export function planMotion({
 		if (startValue === undefined) continue;
 
 		const restingValue = resting[RESTING_KEY_FOR_PATH[path]];
-		const keys =
-			presetId === "pop" && path !== "opacity"
-				? popScaleKeys({
-						phase,
-						restingValue,
-						duration,
-						segmentStart,
-						elementDuration,
-					})
-				: twoKeys({
-						phase,
-						startValue,
-						restingValue,
-						duration,
-						segmentStart,
-						elementDuration,
-					});
+		const keys = keysFor({
+			presetId,
+			path,
+			phase,
+			startValue,
+			restingValue,
+			resting,
+			canvas,
+			duration,
+			segmentStart,
+			elementDuration,
+		});
 
 		plans.push({ path, keys: normalizeKeys({ keys }) });
 	}
@@ -263,6 +288,54 @@ function startValues({
 				"transform.scaleX": resting.scaleX * 0.1,
 				opacity: 0,
 			};
+		case "drop-in":
+			return {
+				"transform.positionY":
+					resting.positionY - DROP_IN_HEIGHT * canvas.height,
+			};
+		case "rise-up":
+			return {
+				"transform.positionY":
+					resting.positionY + RISE_UP_HEIGHT * canvas.height,
+			};
+		case "spin-in":
+			return {
+				"transform.scaleX": resting.scaleX * SPIN_IN_SCALE,
+				"transform.scaleY": resting.scaleY * SPIN_IN_SCALE,
+				"transform.rotate": resting.rotate - SPIN_IN_ANGLE,
+			};
+		case "diagonal-in-tl":
+			return {
+				"transform.positionX":
+					resting.positionX - side * DIAGONAL_INSET * canvas.width,
+				"transform.positionY":
+					resting.positionY - side * DIAGONAL_INSET * canvas.height,
+				opacity: 0,
+			};
+		case "diagonal-in-br":
+			return {
+				"transform.positionX":
+					resting.positionX + side * DIAGONAL_INSET * canvas.width,
+				"transform.positionY":
+					resting.positionY + side * DIAGONAL_INSET * canvas.height,
+				opacity: 0,
+			};
+		case "zoom-bounce":
+			return {
+				"transform.scaleX": resting.scaleX * ZOOM_BOUNCE_START_SCALE,
+				"transform.scaleY": resting.scaleY * ZOOM_BOUNCE_START_SCALE,
+			};
+		case "tilt-in":
+			return {
+				"transform.rotate": resting.rotate - TILT_IN_ANGLE,
+				opacity: 0,
+			};
+		case "fade-zoom":
+			return {
+				"transform.scaleX": resting.scaleX * FADE_ZOOM_SCALE,
+				"transform.scaleY": resting.scaleY * FADE_ZOOM_SCALE,
+				opacity: 0,
+			};
 	}
 }
 
@@ -307,15 +380,101 @@ function twoKeys({
 	];
 }
 
-/** Pop overshoots past the resting scale before settling onto it. */
-function popScaleKeys({
+/**
+ * Picks the key layout a preset needs for one path: a bounce past rest where
+ * the preset asks for one, otherwise a straight run.
+ */
+function keysFor({
+	presetId,
+	path,
 	phase,
+	startValue,
+	restingValue,
+	resting,
+	canvas,
+	duration,
+	segmentStart,
+	elementDuration,
+}: {
+	presetId: MotionPresetId;
+	path: MotionPath;
+	phase: MotionPhase;
+	startValue: number;
+	restingValue: number;
+	resting: RestingValues;
+	canvas: { width: number; height: number };
+	duration: number;
+	segmentStart: number;
+	elementDuration: number;
+}): MotionKey[] {
+	const overshootValue = overshootValueOf({
+		presetId,
+		path,
+		restingValue,
+		resting,
+		canvas,
+	});
+	if (overshootValue === undefined) {
+		return twoKeys({
+			phase,
+			startValue,
+			restingValue,
+			duration,
+			segmentStart,
+			elementDuration,
+		});
+	}
+
+	return overshootKeys({
+		phase,
+		startValue,
+		overshootValue,
+		restingValue,
+		duration,
+		segmentStart,
+		elementDuration,
+	});
+}
+
+/** The value a preset swings past rest to, for the paths that overshoot. */
+function overshootValueOf({
+	presetId,
+	path,
+	restingValue,
+	resting,
+	canvas,
+}: {
+	presetId: MotionPresetId;
+	path: MotionPath;
+	restingValue: number;
+	resting: RestingValues;
+	canvas: { width: number; height: number };
+}): number | undefined {
+	switch (presetId) {
+		case "pop":
+			return path === "opacity" ? undefined : restingValue * POP_OVERSHOOT;
+		case "drop-in":
+			return resting.positionY + DROP_IN_OVERSHOOT * canvas.height;
+		case "zoom-bounce":
+			return restingValue * ZOOM_BOUNCE_OVERSHOOT;
+		default:
+			return undefined;
+	}
+}
+
+/** Runs from the start pose past rest, then settles onto the resting pose. */
+function overshootKeys({
+	phase,
+	startValue,
+	overshootValue,
 	restingValue,
 	duration,
 	segmentStart,
 	elementDuration,
 }: {
 	phase: MotionPhase;
+	startValue: number;
+	overshootValue: number;
 	restingValue: number;
 	duration: number;
 	segmentStart: number;
@@ -325,12 +484,12 @@ function popScaleKeys({
 		return [
 			{
 				time: 0,
-				value: roundValue({ value: restingValue * POP_START_SCALE }),
+				value: roundValue({ value: startValue }),
 				easing: EASE_OUT,
 			},
 			{
 				time: Math.round(duration * 0.7),
-				value: roundValue({ value: restingValue * POP_OVERSHOOT }),
+				value: roundValue({ value: overshootValue }),
 				easing: "linear",
 			},
 			{
@@ -349,12 +508,12 @@ function popScaleKeys({
 		},
 		{
 			time: segmentStart + Math.round(duration * 0.3),
-			value: roundValue({ value: restingValue * POP_OVERSHOOT }),
+			value: roundValue({ value: overshootValue }),
 			easing: "linear",
 		},
 		{
 			time: elementDuration,
-			value: roundValue({ value: restingValue * POP_START_SCALE }),
+			value: roundValue({ value: startValue }),
 			easing: "linear",
 		},
 	];
