@@ -35,6 +35,7 @@ import { SilenceTools } from "@/audio-analysis/components/silence-tools";
 import { ScenesTab } from "@/media-index/components/scenes-tab";
 import { DuckingTools } from "@/audio-analysis/components/ducking-tools";
 import { BeatTools } from "@/audio-analysis/components/beat-tools";
+import { TranscriptTab } from "@/transcript-edit/components/transcript-tab";
 import { GraphicTab } from "@/graphics/components/graphic-tab";
 import { OcShapesIcon } from "@/components/icons";
 
@@ -170,6 +171,21 @@ function buildAudioTab({
 				<DuckingTools element={element} trackId={trackId} />
 				<BeatTools element={element} trackId={trackId} />
 			</>
+		),
+	};
+}
+
+function buildTranscriptTab({
+	element,
+}: {
+	element: AudioElement | VideoElement;
+}): PropertiesTabDef {
+	return {
+		id: "transcript",
+		label: "Transcript",
+		icon: <HugeiconsIcon icon={TextFontIcon} size={16} />,
+		content: ({ trackId }) => (
+			<TranscriptTab element={element} trackId={trackId} />
 		),
 	};
 }
@@ -319,6 +335,7 @@ function getVideoConfig({
 			buildTransformTab({ element }),
 			buildAnimationsTab({ element }),
 			...(showAudioTab ? [buildAudioTab({ element })] : []),
+			...(showAudioTab ? [buildTranscriptTab({ element })] : []),
 			buildSpeedTab({ element }),
 			buildBlendingTab({ element }),
 			buildMasksTab({ element }),
@@ -387,7 +404,11 @@ function getAudioConfig({
 }): ElementPropertiesConfig {
 	return {
 		defaultTab: "audio",
-		tabs: [buildAudioTab({ element }), buildSpeedTab({ element })],
+		tabs: [
+			buildAudioTab({ element }),
+			buildTranscriptTab({ element }),
+			buildSpeedTab({ element }),
+		],
 	};
 }
 
