@@ -19,6 +19,10 @@ export {
 } from "./beat-bookmarks";
 export type { BeatEvery } from "./beat-bookmarks";
 export {
+	MIN_BEAT_SEGMENT_TICKS,
+	planBeatCuts,
+} from "./beat-cuts";
+export {
 	bookmarkNotesPreviewOverlay,
 	getBookmarkPreviewOverlaySource,
 } from "./preview-overlay-source";
