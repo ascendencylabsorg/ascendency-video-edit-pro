@@ -23,9 +23,11 @@ import { parseOtio } from "../validate";
 // `import.ts` reaches `opencut-wasm` through the timeline element builders, so it is loaded after
 // the preload above has registered rather than through a static import.
 const { importOtioTimeline } = await import("../import");
+// Same preload reasoning: `media-time` pulls its helpers straight out of `opencut-wasm`.
+const { mediaTime } = await import("@/wasm/media-time");
 
 const S = 120_000;
-const mt = (seconds: number): MediaTime => (seconds * S) as MediaTime;
+const mt = (seconds: number): MediaTime => mediaTime({ ticks: seconds * S });
 
 const fixtureText = readFileSync(
 	new URL("./fixtures/simple.otio", import.meta.url),

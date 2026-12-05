@@ -133,20 +133,19 @@ export function parseAss({ input }: { input: string }): ParseSubtitleResult {
 					continue;
 				}
 
-				const record = mapFieldsToRecord<AssStyleRecord>({
-					fields: styleFormat,
-					values,
+				const style = toAssStyleRecord({
+					record: mapFieldsToRecord({ fields: styleFormat, values }),
 				});
-				if (!record.name) {
+				if (!style) {
 					continue;
 				}
 
 				const mappedStyle = mapAssStyleToSubtitleStyle({
-					style: record,
+					style,
 					scriptInfo,
 				});
 				usesHeavilyUnsupportedStyles ||= mappedStyle.hasUnsupportedFeatures;
-				styles.set(record.name.toLowerCase(), mappedStyle.style);
+				styles.set(style.name.toLowerCase(), mappedStyle.style);
 			}
 			continue;
 		}
@@ -174,7 +173,7 @@ export function parseAss({ input }: { input: string }): ParseSubtitleResult {
 				continue;
 			}
 
-			const record = mapFieldsToRecord<Record<string, string>>({
+			const record = mapFieldsToRecord({
 				fields: eventFormat,
 				values,
 			});
@@ -298,20 +297,55 @@ function splitAssFields({
 	return result;
 }
 
-function mapFieldsToRecord<T extends object>({
+function mapFieldsToRecord({
 	fields,
 	values,
 }: {
 	fields: string[];
 	values: string[];
-}): T {
-	const record = {} as Record<string, string | undefined>;
+}): Record<string, string | undefined> {
+	const record: Record<string, string | undefined> = {};
 
 	for (let index = 0; index < fields.length; index++) {
 		record[fields[index]] = values[index];
 	}
 
-	return record as T;
+	return record;
+}
+
+function toAssStyleRecord({
+	record,
+}: {
+	record: Record<string, string | undefined>;
+}): AssStyleRecord | null {
+	if (!record.name) {
+		return null;
+	}
+
+	return {
+		name: record.name,
+		fontname: record.fontname,
+		fontsize: record.fontsize,
+		primarycolour: record.primarycolour,
+		secondarycolour: record.secondarycolour,
+		outlinecolour: record.outlinecolour,
+		backcolour: record.backcolour,
+		bold: record.bold,
+		italic: record.italic,
+		underline: record.underline,
+		strikeout: record.strikeout,
+		scalex: record.scalex,
+		scaley: record.scaley,
+		spacing: record.spacing,
+		angle: record.angle,
+		borderstyle: record.borderstyle,
+		outline: record.outline,
+		shadow: record.shadow,
+		alignment: record.alignment,
+		marginl: record.marginl,
+		marginr: record.marginr,
+		marginv: record.marginv,
+	};
 }
 
 function parseAssTimestamp({ input }: { input: string | undefined }): number {
