@@ -6,6 +6,7 @@ import { SceneExporter } from "@/services/renderer/scene-exporter";
 import { buildScene } from "@/services/renderer/scene-builder";
 import { createTimelineAudioBuffer } from "@/media/audio";
 import { normalizeLoudness } from "@/media/loudness";
+import { reduceHissInChannels } from "@/export/reduce-hiss";
 import { formatTimecode } from "opencut-wasm";
 import { frameRateToFloat } from "@/fps/utils";
 import { downloadBlob } from "@/utils/browser";
@@ -148,7 +149,7 @@ export class RendererManager {
 		onProgress?: ({ progress }: { progress: number }) => void;
 		onCancel?: () => boolean;
 	}): Promise<ExportResult> {
-		const { format, quality, fps, includeAudio } = options;
+		const { format, quality, fps, includeAudio, reduceHiss } = options;
 
 		try {
 			const tracks = this.editor.scenes.getActiveScene().tracks;
@@ -176,8 +177,9 @@ export class RendererManager {
 					duration,
 				});
 				if (audioBuffer) {
-					// Deliver at the social-platform level (-14 LUFS, peaks <= -1 dBFS) rather than wherever the source sat.
 					const channels = Array.from({ length: audioBuffer.numberOfChannels }, (_, index) => audioBuffer?.getChannelData(index) ?? new Float32Array());
+					if (reduceHiss) reduceHissInChannels({ channels, sampleRate: audioBuffer.sampleRate });
+					// Deliver at the social-platform level (-14 LUFS, peaks <= -1 dBFS) rather than wherever the source sat.
 					normalizeLoudness({ channels, sampleRate: audioBuffer.sampleRate });
 				}
 			}

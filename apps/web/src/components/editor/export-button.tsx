@@ -111,6 +111,9 @@ function ExportPopover({
 	const [shouldIncludeAudio, setShouldIncludeAudio] = useState<boolean>(
 		DEFAULT_EXPORT_OPTIONS.includeAudio ?? true,
 	);
+	const [shouldReduceHiss, setShouldReduceHiss] = useState<boolean>(
+		DEFAULT_EXPORT_OPTIONS.reduceHiss ?? false,
+	);
 
 	const handleExport = async () => {
 		if (!activeProject) return;
@@ -121,6 +124,7 @@ function ExportPopover({
 				quality,
 				fps: activeProject.settings.fps,
 				includeAudio: shouldIncludeAudio,
+				reduceHiss: shouldIncludeAudio && shouldReduceHiss,
 			},
 		});
 
@@ -268,17 +272,32 @@ function ExportPopover({
 											<SectionTitle>Audio</SectionTitle>
 										</SectionHeader>
 										<SectionContent>
-											<div className="flex items-center space-x-2">
-												<Checkbox
-													id="include-audio"
-													checked={shouldIncludeAudio}
-													onCheckedChange={(checked) =>
-														setShouldIncludeAudio(!!checked)
-													}
-												/>
-												<Label htmlFor="include-audio">
-													Include audio in export
-												</Label>
+											<div className="flex flex-col gap-2">
+												<div className="flex items-center space-x-2">
+													<Checkbox
+														id="include-audio"
+														checked={shouldIncludeAudio}
+														onCheckedChange={(checked) =>
+															setShouldIncludeAudio(!!checked)
+														}
+													/>
+													<Label htmlFor="include-audio">
+														Include audio in export
+													</Label>
+												</div>
+												<div className="flex items-center space-x-2">
+													<Checkbox
+														id="reduce-hiss"
+														checked={shouldReduceHiss}
+														disabled={!shouldIncludeAudio}
+														onCheckedChange={(checked) =>
+															setShouldReduceHiss(!!checked)
+														}
+													/>
+													<Label htmlFor="reduce-hiss">
+														Reduce background hiss
+													</Label>
+												</div>
 											</div>
 										</SectionContent>
 									</Section>

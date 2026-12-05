@@ -4,4 +4,5 @@ export const DEFAULT_EXPORT_OPTIONS = {
 	format: "mp4",
 	quality: "high",
 	includeAudio: true,
+	reduceHiss: false,
 } satisfies ExportOptions;
