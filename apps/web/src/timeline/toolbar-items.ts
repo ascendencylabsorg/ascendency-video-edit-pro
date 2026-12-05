@@ -14,12 +14,16 @@ export const TOOLBAR_ITEM_ORDER = [
 	"delete-selected",
 	"toggle-bookmark",
 	"graph-editor",
+	"history",
 ] as const;
 
 export type ToolbarItemId = (typeof TOOLBAR_ITEM_ORDER)[number];
 
 /** The toolbar separator sits just before this item. */
 export const TOOLBAR_SEPARATOR_BEFORE: ToolbarItemId = "toggle-bookmark";
+
+/** The edit list does not depend on what is selected, so it shows for every selection kind. */
+const ALWAYS_VISIBLE_ITEMS: ReadonlySet<ToolbarItemId> = new Set(["history"]);
 
 /** Split works on the elements under the playhead, bookmarks on the playhead time. */
 const NO_SELECTION_ITEMS: ReadonlySet<ToolbarItemId> = new Set([
@@ -78,11 +82,16 @@ export function visibleToolbarItems({
 	const { count, type } = selection;
 
 	if (count === 0) {
-		return TOOLBAR_ITEM_ORDER.filter((item) => NO_SELECTION_ITEMS.has(item));
+		return TOOLBAR_ITEM_ORDER.filter(
+			(item) => NO_SELECTION_ITEMS.has(item) || ALWAYS_VISIBLE_ITEMS.has(item),
+		);
 	}
 
 	if (count > 1) {
-		return TOOLBAR_ITEM_ORDER.filter((item) => MULTI_SELECTION_ITEMS.has(item));
+		return TOOLBAR_ITEM_ORDER.filter(
+			(item) =>
+				MULTI_SELECTION_ITEMS.has(item) || ALWAYS_VISIBLE_ITEMS.has(item),
+		);
 	}
 
 	return TOOLBAR_ITEM_ORDER.filter((item) =>
