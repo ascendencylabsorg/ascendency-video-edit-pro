@@ -1725,7 +1725,10 @@ pub fn evaluate(
             let prism = f1(param("prism"));
             let glow = f1(param("glow"));
             let size = tile_size.max(0.008);
-            let grid = [(ratio / size).floor().max(1.0), (1.0 / size).floor().max(1.0)];
+            let grid = [
+                (ratio / size).floor().max(1.0),
+                (1.0 / size).floor().max(1.0),
+            ];
             let cell = [(uv[0] * grid[0]).floor(), (uv[1] * grid[1]).floor()];
             let cell_uv = [fract(uv[0] * grid[0]), fract(uv[1] * grid[1])];
             let center = [(cell[0] + 0.5) / grid[0], (cell[1] + 0.5) / grid[1]];
@@ -1753,7 +1756,7 @@ pub fn evaluate(
                 (uv[1] - drift[1] / grid[1]).clamp(0.0, 1.0),
             ];
             let mut old_color = sample(from, old_uv);
-            let flare = (3.14159265 * t).sin();
+            let flare = (SHOCKWAVE_PI * t).sin();
             let shift = [0.006 * prism * flare, -0.002 * prism * flare];
             let offset_color = sample(
                 from,
@@ -1774,17 +1777,18 @@ pub fn evaluate(
             let rim = sw_hash([cell[0] + 5.4, cell[1] + 28.6]);
             for channel in 0..3 {
                 let rim_color = mix1(cyan[channel], pink[channel], rim);
-                result[channel] =
-                    (result[channel] + rim_color * edge * flare * glow * old_mask * 0.60)
-                        .clamp(0.0, 1.0);
+                result[channel] = (result[channel]
+                    + rim_color * edge * flare * glow * old_mask * 0.60)
+                    .clamp(0.0, 1.0);
             }
             result
         }
         "motion-blur-slide" => {
             let easing_time = mb_key_spline(progress, 0.68, 0.01, 0.17, 0.98);
-            let blur = (mb_normpdf(easing_time) - (-5.0_f32).exp()).max(0.0)
-                / (1.0 - (-5.0_f32).exp());
-            let rotation = 180.0 / 180.0 * 3.14159;
+            let blur =
+                (mb_normpdf(easing_time) - (-5.0_f32).exp()).max(0.0) / (1.0 - (-5.0_f32).exp());
+            // The original writes 180.0 / 180.0 * 3.14159 (a half turn in radians).
+            let rotation = MOTION_BLUR_HALF_TURN;
             let first_angle = if easing_time <= 0.5 {
                 rotation * easing_time
             } else {
@@ -2848,10 +2852,14 @@ fn cs_shot(
     ]
 }
 
+/// GlitchDisplace's random() wraps by the literal 3.14 in the original GLSL; kept exactly.
+#[allow(clippy::approx_constant)]
+const GLITCH_DISPLACE_MOD: f32 = 3.14;
+
 fn gd_random(co: [f32; 2]) -> f32 {
     let dt = co[0] * 12.9898 + co[1] * 78.233;
     // GLSL mod(dt, 3.14)
-    let sn = dt - 3.14 * (dt / 3.14).floor();
+    let sn = dt - GLITCH_DISPLACE_MOD * (dt / GLITCH_DISPLACE_MOD).floor();
     fract(sn.sin() * 43758.5453)
 }
 
@@ -2950,7 +2958,12 @@ fn mb_blur(
         total += weight;
     }
     let divisor = alpha.max(1e-5);
-    [color[0] / divisor, color[1] / divisor, color[2] / divisor, alpha / total]
+    [
+        color[0] / divisor,
+        color[1] / divisor,
+        color[2] / divisor,
+        alpha / total,
+    ]
 }
 
 fn mb_a(a1: f32, a2: f32) -> f32 {
@@ -3003,5 +3016,16 @@ fn mb_normpdf(x: f32) -> f32 {
 fn mb_rotate_uv(uv: [f32; 2], angle: f32, anchor: [f32; 2]) -> [f32; 2] {
     let p = [uv[0] - anchor[0], uv[1] - anchor[1]];
     let (s, c) = (angle.sin(), angle.cos());
-    [c * p[0] + s * p[1] + anchor[0], -s * p[0] + c * p[1] + anchor[1]]
+    [
+        c * p[0] + s * p[1] + anchor[0],
+        -s * p[0] + c * p[1] + anchor[1],
+    ]
 }
+
+/// Shockwave's flare uses the literal 3.14159265 from the original GLSL.
+#[allow(clippy::approx_constant)]
+const SHOCKWAVE_PI: f32 = 3.14159265;
+
+/// TangentMotionBlur's rotation: the original's 180.0 / 180.0 * 3.14159, kept exactly.
+#[allow(clippy::approx_constant)]
+const MOTION_BLUR_HALF_TURN: f32 = 3.14159;
