@@ -15,6 +15,7 @@ export const textAppearanceParams: ParamDefinition[] = [
 	{ key: "glow.color", label: "Glow Color", type: "color", default: "#FFFFFFCC", keyframable: false },
 	{ key: "glow.size", label: "Glow Size (em)", type: "number", default: 0.3, min: 0, max: 1, step: 0.01, keyframable: false },
 	{ key: "curve", label: "Curve", type: "number", default: 0, min: -100, max: 100, step: 1, keyframable: false },
+	{ key: "reveal", label: "Reveal %", type: "number", default: 100, min: 0, max: 100, step: 1, keyframable: true },
 ];
 
 export interface TextAppearance {
@@ -23,6 +24,8 @@ export interface TextAppearance {
 	glow?: { enabled: boolean; color: string; size: number };
 	/** Optional so pre-existing appearance literals keep type-checking; always resolved. */
 	curve?: number;
+	/** Typewriter reveal percentage, 0..100. Optional for the same reason as `curve`. */
+	reveal?: number;
 }
 
 export function readTextAppearance({ params }: { params: ParamValues }): TextAppearance {
@@ -53,5 +56,6 @@ export function readTextAppearance({ params }: { params: ParamValues }): TextApp
 			size: number({ key: "glow.size", fallback: 0.3, min: 0, max: 1 }),
 		},
 		curve: number({ key: "curve", fallback: 0, min: -100, max: 100 }),
+		reveal: number({ key: "reveal", fallback: 100, min: 0, max: 100 }),
 	};
 }

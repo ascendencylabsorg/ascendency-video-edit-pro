@@ -26,6 +26,7 @@ import {
 	Film02Icon,
 } from "@hugeicons/core-free-icons";
 import { ElementParamsTab } from "./components/element-params-tab";
+import { TypewriterSection } from "@/text/components/typewriter-section";
 import {
 	ClipEffectsTab,
 	StandaloneEffectTab,
@@ -84,6 +85,7 @@ const TEXT_PARAM_KEYS = [
 	"glow.enabled",
 	"glow.color",
 	"glow.size",
+	"reveal",
 
 	"background.enabled",
 	"background.color",
@@ -282,12 +284,15 @@ function buildTextTab({ element }: { element: TextElement }): PropertiesTabDef {
 		label: "Text",
 		icon: <HugeiconsIcon icon={TextFontIcon} size={16} />,
 		content: ({ trackId }) => (
-			<ElementParamsTab
-				element={element}
-				trackId={trackId}
-				paramKeys={TEXT_PARAM_KEYS}
-				sectionKey="text"
-			/>
+			<>
+				<ElementParamsTab
+					element={element}
+					trackId={trackId}
+					paramKeys={TEXT_PARAM_KEYS}
+					sectionKey="text"
+				/>
+				<TypewriterSection element={element} trackId={trackId} />
+			</>
 		),
 	};
 }
