@@ -39,7 +39,9 @@ export function transitionsForAgent({
 		durationSeconds: number;
 		overlap: boolean;
 	}[] = [];
-	for (const element of [...elements].sort((a, b) => a.startTime - b.startTime)) {
+	for (const element of [...elements].sort(
+		(a, b) => a.startTime - b.startTime,
+	)) {
 		const transition = element.transitionOut;
 		if (!transition) continue;
 		transitions.push({
