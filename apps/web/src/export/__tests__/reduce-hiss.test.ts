@@ -30,7 +30,8 @@ const gaussianHiss = ({
 	for (let i = 0; i < samples.length; i++) {
 		const u1 = nextUniform(state);
 		const u2 = nextUniform(state);
-		samples[i] = NOISE_SIGMA * Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+		samples[i] =
+			NOISE_SIGMA * Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
 	}
 	return samples;
 };
@@ -38,7 +39,8 @@ const gaussianHiss = ({
 const tone = (seconds: number): Float32Array => {
 	const samples = new Float32Array(sampleCount(seconds));
 	for (let i = 0; i < samples.length; i++) {
-		samples[i] = TONE_AMPLITUDE * Math.sin((2 * Math.PI * TONE_HZ * i) / SAMPLE_RATE);
+		samples[i] =
+			TONE_AMPLITUDE * Math.sin((2 * Math.PI * TONE_HZ * i) / SAMPLE_RATE);
 	}
 	return samples;
 };
@@ -63,7 +65,15 @@ const buildChannel = ({ seed }: { seed: number }): Float32Array =>
 		gaussianHiss({ seconds: HISS_SECONDS, seed: seed + 977 }),
 	);
 
-const rms = ({ samples, start, end }: { samples: Float32Array; start: number; end: number }): number => {
+const rms = ({
+	samples,
+	start,
+	end,
+}: {
+	samples: Float32Array;
+	start: number;
+	end: number;
+}): number => {
 	let sum = 0;
 	for (let i = start; i < end; i++) sum += samples[i] * samples[i];
 	return Math.sqrt(sum / (end - start));
@@ -85,14 +95,24 @@ describe("reduceHissInChannels", () => {
 			const channel = channels[index] as Float32Array;
 			const original = before[index] as Float32Array;
 
-			const hissBefore = rms({ samples: original, start: tailStart, end: tailEnd });
-			const hissAfter = rms({ samples: channel, start: tailStart, end: tailEnd });
+			const hissBefore = rms({
+				samples: original,
+				start: tailStart,
+				end: tailEnd,
+			});
+			const hissAfter = rms({
+				samples: channel,
+				start: tailStart,
+				end: tailEnd,
+			});
 			expect(hissAfter).toBeLessThan(0.16 * hissBefore);
 
 			const middleStart = toneStart + sampleCount(0.05);
 			const middleEnd = toneEnd - sampleCount(0.05);
 			for (let i = middleStart; i < middleEnd; i++) {
-				expect(Math.abs((channel[i] as number) - (original[i] as number))).toBeLessThan(1e-6);
+				expect(
+					Math.abs((channel[i] as number) - (original[i] as number)),
+				).toBeLessThan(1e-6);
 			}
 		}
 	});
@@ -131,6 +151,8 @@ describe("reduceHissInChannels", () => {
 	});
 
 	test("does nothing for an empty channel list", () => {
-		expect(() => reduceHissInChannels({ channels: [], sampleRate: SAMPLE_RATE })).not.toThrow();
+		expect(() =>
+			reduceHissInChannels({ channels: [], sampleRate: SAMPLE_RATE }),
+		).not.toThrow();
 	});
 });

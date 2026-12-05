@@ -35,7 +35,8 @@ export function reduceHissInChannels({
 	const mix = new Float32Array(frameCount);
 	for (const channel of channels) {
 		for (let index = 0; index < frameCount; index++) {
-			mix[index] = (mix[index] as number) + (channel[index] as number) / channels.length;
+			mix[index] =
+				(mix[index] as number) + (channel[index] as number) / channels.length;
 		}
 	}
 
