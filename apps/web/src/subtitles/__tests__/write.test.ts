@@ -5,6 +5,7 @@ import {
 	captionLinesFromTracks,
 	formatSrtTime,
 	formatVttTime,
+	writePlainText,
 	writeSrt,
 	writeVtt,
 	type CaptionLine,
@@ -132,6 +133,45 @@ describe("writeVtt", () => {
 
 	test("no lines is just the header", () => {
 		expect(writeVtt({ lines: [] })).toBe("WEBVTT\n");
+	});
+});
+
+describe("writePlainText", () => {
+	test("orders by start and trims each text", () => {
+		const lines: CaptionLine[] = [
+			{ start: 2, end: 3, text: " world " },
+			{ start: 0, end: 1, text: "Hello" },
+		];
+
+		expect(writePlainText({ lines })).toBe("Hello\nworld");
+	});
+
+	test("skips a blank text", () => {
+		const lines: CaptionLine[] = [
+			{ start: 0, end: 1, text: "First" },
+			{ start: 1, end: 2, text: "  " },
+			{ start: 2, end: 3, text: "Last" },
+		];
+
+		expect(writePlainText({ lines })).toBe("First\nLast");
+	});
+
+	test("no lines is an empty string", () => {
+		expect(writePlainText({ lines: [] })).toBe("");
+	});
+
+	test("does not mutate the input", () => {
+		const lines: CaptionLine[] = [
+			{ start: 2, end: 3, text: " second " },
+			{ start: 0, end: 1, text: "first" },
+		];
+
+		writePlainText({ lines });
+
+		expect(lines).toEqual([
+			{ start: 2, end: 3, text: " second " },
+			{ start: 0, end: 1, text: "first" },
+		]);
 	});
 });
 

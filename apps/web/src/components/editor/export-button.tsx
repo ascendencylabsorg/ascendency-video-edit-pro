@@ -41,7 +41,12 @@ import {
 	TIMELINE_FILE_LABELS,
 	type TimelineFileKind,
 } from "@/interchange/timeline-file";
-import { captionLinesFromTracks, writeSrt, writeVtt } from "@/subtitles/write";
+import {
+	captionLinesFromTracks,
+	writePlainText,
+	writeSrt,
+	writeVtt,
+} from "@/subtitles/write";
 import { chaptersFromBookmarks } from "@/timeline/bookmarks";
 import { bookmarksCsv, bookmarksCsvFileName } from "@/timeline/bookmarks/csv";
 import { chaptersFileName } from "@/timeline/bookmarks/chapters";
@@ -215,6 +220,29 @@ function ExportPopover({
 			);
 		} catch (error) {
 			toast.error("Could not save the captions.");
+			console.error(error);
+		}
+	};
+
+	const handleCopyCaptionText = async () => {
+		if (!activeProject) return;
+
+		try {
+			const lines = captionLinesFromTracks({
+				tracks: editor.scenes.getActiveScene().tracks,
+			});
+
+			if (lines.length === 0) {
+				toast.info("No captions to copy. Add captions first.");
+				return;
+			}
+
+			await navigator.clipboard.writeText(writePlainText({ lines }));
+			toast.success(
+				`Copied ${lines.length} caption${lines.length === 1 ? "" : "s"}`,
+			);
+		} catch (error) {
+			toast.error("Could not copy the captions.");
 			console.error(error);
 		}
 	};
@@ -509,6 +537,14 @@ function ExportPopover({
 														onClick={() => handleCaptionFile({ kind: "vtt" })}
 													>
 														WebVTT
+													</Button>
+													<Button
+														variant="outline"
+														size="sm"
+														className="h-8 flex-1 text-xs"
+														onClick={handleCopyCaptionText}
+													>
+														Copy text
 													</Button>
 												</div>
 											</div>
