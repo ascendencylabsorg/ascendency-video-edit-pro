@@ -1,8 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-	EXPORT_FORMAT_VALUES,
-	getExportFileExtension,
-} from "..";
+import { EXPORT_FORMAT_VALUES, getExportFileExtension } from "..";
 import { EXPORT_MIME_TYPES } from "../mime-types";
 import {
 	canFallBackToOpus,
