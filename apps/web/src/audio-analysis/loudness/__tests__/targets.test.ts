@@ -7,9 +7,7 @@ import {
 
 describe("LOUDNESS_TARGETS", () => {
 	it("lists the three presets with their LUFS", () => {
-		expect(
-			LOUDNESS_TARGETS.map(({ id, lufs }) => ({ id, lufs })),
-		).toEqual([
+		expect(LOUDNESS_TARGETS.map(({ id, lufs }) => ({ id, lufs }))).toEqual([
 			{ id: "social", lufs: -14 },
 			{ id: "podcast", lufs: -16 },
 			{ id: "broadcast", lufs: -23 },
