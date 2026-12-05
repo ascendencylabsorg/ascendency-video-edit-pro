@@ -126,7 +126,10 @@ export class RendererManager {
 				return { success: false, error: "Failed to create image" };
 			}
 
-			const timecode = formatTimecode({ time: renderTime, rate: fps })!.replace(/:/g, "-");
+			const timecode = formatTimecode({ time: renderTime, rate: fps })!.replace(
+				/:/g,
+				"-",
+			);
 			const safeName =
 				activeProject.metadata.name.replace(/[<>:"/\\|?*]/g, "-").trim() ||
 				"snapshot";
@@ -187,9 +190,18 @@ export class RendererManager {
 					duration,
 				});
 				if (audioBuffer) {
-					const channels = Array.from({ length: audioBuffer.numberOfChannels }, (_, index) => audioBuffer?.getChannelData(index) ?? new Float32Array());
-					if (reduceHiss) reduceHissInChannels({ channels, sampleRate: audioBuffer.sampleRate });
-					if (evenOutVolume) evenOutChannels({ channels, sampleRate: audioBuffer.sampleRate });
+					const channels = Array.from(
+						{ length: audioBuffer.numberOfChannels },
+						(_, index) =>
+							audioBuffer?.getChannelData(index) ?? new Float32Array(),
+					);
+					if (reduceHiss)
+						reduceHissInChannels({
+							channels,
+							sampleRate: audioBuffer.sampleRate,
+						});
+					if (evenOutVolume)
+						evenOutChannels({ channels, sampleRate: audioBuffer.sampleRate });
 					// Deliver at the social-platform level (-14 LUFS, peaks <= -1 dBFS) rather than wherever the source sat.
 					normalizeLoudness({ channels, sampleRate: audioBuffer.sampleRate });
 				}
