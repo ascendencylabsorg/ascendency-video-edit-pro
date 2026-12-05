@@ -65,14 +65,17 @@ export function planSilenceRemoval({
 	}
 
 	const clipEnd = startTime + duration;
-	const clamp = (ticks: number) => Math.min(Math.max(ticks, startTime), clipEnd);
+	const clamp = (ticks: number) =>
+		Math.min(Math.max(ticks, startTime), clipEnd);
 
 	// Source seconds -> timeline ticks -> nearest frame -> back to ticks.
 	const toTimelineTicks = (seconds: number) =>
 		startTime + (seconds * TICKS_PER_SECOND - trimStart) / rate;
 
 	const frameTicks = (fps.denominator * TICKS_PER_SECOND) / fps.numerator;
-	const snap = (ticks: number) => Math.round(ticks / frameTicks) * frameTicks;
+	// Outer round keeps ticks integral when the frame length is fractional.
+	const snap = (ticks: number) =>
+		Math.round(Math.round(ticks / frameTicks) * frameTicks);
 
 	// Snap, clamp, and throw away ranges that collapsed onto a single frame.
 	const mapped: SilentRange[] = [];
@@ -97,7 +100,9 @@ export function planSilenceRemoval({
 
 	// Pauses too short to be worth a cut are left alone.
 	const minSilenceTicks = minSilenceSeconds * TICKS_PER_SECOND;
-	const cuts = merged.filter((range) => range.end - range.start >= minSilenceTicks);
+	const cuts = merged.filter(
+		(range) => range.end - range.start >= minSilenceTicks,
+	);
 
 	// Keep is the complement of the cuts inside the clip.
 	const keep: KeepSegment[] = [];
@@ -111,9 +116,14 @@ export function planSilenceRemoval({
 	// Speech snippets shorter than the minimum are not worth keeping; dropping
 	// them folds them into the removed time.
 	const minKeepTicks = minKeepSeconds * TICKS_PER_SECOND;
-	const kept = keep.filter((segment) => segment.end - segment.start >= minKeepTicks);
+	const kept = keep.filter(
+		(segment) => segment.end - segment.start >= minKeepTicks,
+	);
 
-	const keptTicks = kept.reduce((sum, segment) => sum + (segment.end - segment.start), 0);
+	const keptTicks = kept.reduce(
+		(sum, segment) => sum + (segment.end - segment.start),
+		0,
+	);
 
 	return { keep: kept, removedTicks: duration - keptTicks };
 }
