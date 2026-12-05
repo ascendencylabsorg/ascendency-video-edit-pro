@@ -1,5 +1,5 @@
 use bytemuck::{Pod, Zeroable};
-use effects::{ApplyEffectsOptions, EffectPass, EffectPipeline, UniformValue};
+use effects::{ApplyEffectsOptions, EffectPass, EffectPipeline, TransitionPipeline, UniformValue};
 use gpu::{FULLSCREEN_SHADER_SOURCE, GpuContext, wgpu};
 use masks::{ApplyMaskFeatherOptions, MaskFeatherPipeline};
 use thiserror::Error;
@@ -28,6 +28,7 @@ pub struct Compositor {
     textures: TextureStore,
     texture_pool: TexturePool,
     effects: EffectPipeline,
+    transitions: TransitionPipeline,
     masks: MaskFeatherPipeline,
     layer_uniform_bind_group_layout: wgpu::BindGroupLayout,
     layer_pipeline: wgpu::RenderPipeline,
@@ -43,6 +44,8 @@ pub enum CompositorError {
     MissingTexture { texture_id: String },
     #[error("Failed to apply effects: {0}")]
     Effects(#[from] effects::EffectsError),
+    #[error("Failed to render transition: {0}")]
+    Transition(#[from] effects::TransitionError),
     #[error("Failed to present frame: {0}")]
     Gpu(#[from] gpu::GpuError),
 }
@@ -270,6 +273,7 @@ impl Compositor {
             textures: TextureStore::default(),
             texture_pool: TexturePool::default(),
             effects: EffectPipeline::new(context),
+            transitions: TransitionPipeline::new(context),
             masks: MaskFeatherPipeline::new(context),
             layer_uniform_bind_group_layout,
             layer_pipeline,
@@ -309,33 +313,7 @@ impl Compositor {
             frame.height,
             frame.clear.color,
         );
-
-        for item in &frame.items {
-            match item {
-                FrameItemDescriptor::Layer(layer) => {
-                    let layer_texture = self.render_layer(context, &mut encoder, frame, layer)?;
-                    scene = self.blend_texture(
-                        context,
-                        &mut encoder,
-                        &scene,
-                        &layer_texture,
-                        layer.blend_mode,
-                        frame.width,
-                        frame.height,
-                    )?;
-                }
-                FrameItemDescriptor::SceneEffect { effect_pass_groups } => {
-                    scene = self.apply_effect_groups(
-                        context,
-                        &mut encoder,
-                        &scene,
-                        frame.width,
-                        frame.height,
-                        effect_pass_groups,
-                    )?;
-                }
-            }
-        }
+        scene = self.composite_items(context, &mut encoder, frame, &frame.items, scene)?;
 
         context.queue().submit([encoder.finish()]);
         Ok(scene)
@@ -366,32 +344,7 @@ impl Compositor {
             frame.clear.color,
         );
 
-        for item in &frame.items {
-            match item {
-                FrameItemDescriptor::Layer(layer) => {
-                    let layer_texture = self.render_layer(context, &mut encoder, frame, layer)?;
-                    scene = self.blend_texture(
-                        context,
-                        &mut encoder,
-                        &scene,
-                        &layer_texture,
-                        layer.blend_mode,
-                        frame.width,
-                        frame.height,
-                    )?;
-                }
-                FrameItemDescriptor::SceneEffect { effect_pass_groups } => {
-                    scene = self.apply_effect_groups(
-                        context,
-                        &mut encoder,
-                        &scene,
-                        frame.width,
-                        frame.height,
-                        effect_pass_groups,
-                    )?;
-                }
-            }
-        }
+        scene = self.composite_items(context, &mut encoder, frame, &frame.items, scene)?;
 
         context.encode_texture_blit_to_view(
             &mut encoder,
@@ -402,6 +355,108 @@ impl Compositor {
         context.queue().submit([encoder.finish()]);
         surface_texture.present();
         Ok(())
+    }
+
+    fn composite_items(
+        &mut self,
+        context: &GpuContext,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: &FrameDescriptor,
+        items: &[FrameItemDescriptor],
+        mut scene: wgpu::Texture,
+    ) -> Result<wgpu::Texture, CompositorError> {
+        for item in items {
+            match item {
+                FrameItemDescriptor::Layer(layer) => {
+                    let layer_texture = self.render_layer(context, encoder, frame, layer)?;
+                    scene = self.blend_texture(
+                        context,
+                        encoder,
+                        &scene,
+                        &layer_texture,
+                        layer.blend_mode,
+                        frame.width,
+                        frame.height,
+                    )?;
+                }
+                FrameItemDescriptor::SceneEffect { effect_pass_groups } => {
+                    scene = self.apply_effect_groups(
+                        context,
+                        encoder,
+                        &scene,
+                        frame.width,
+                        frame.height,
+                        effect_pass_groups,
+                    )?;
+                }
+                FrameItemDescriptor::Transition {
+                    preset_id,
+                    progress,
+                    params,
+                    from,
+                    to,
+                } => {
+                    let from_texture = self.composite_layers(context, encoder, frame, from)?;
+                    let to_texture = self.composite_layers(context, encoder, frame, to)?;
+                    let params: Vec<(&str, &[f32])> = params
+                        .iter()
+                        .map(|param| (param.name.as_str(), param.value.as_slice()))
+                        .collect();
+                    let result = self.transitions.render_with_encoder(
+                        context,
+                        encoder,
+                        &from_texture,
+                        &to_texture,
+                        frame.width,
+                        frame.height,
+                        preset_id,
+                        *progress,
+                        &params,
+                    )?;
+                    scene = self.blend_texture(
+                        context,
+                        encoder,
+                        &scene,
+                        &result,
+                        BlendMode::Normal,
+                        frame.width,
+                        frame.height,
+                    )?;
+                }
+            }
+        }
+        Ok(scene)
+    }
+
+    fn composite_layers(
+        &mut self,
+        context: &GpuContext,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: &FrameDescriptor,
+        layers: &[LayerDescriptor],
+    ) -> Result<wgpu::Texture, CompositorError> {
+        // Transparent, so the transition result keeps whatever sits underneath it
+        // (a colour or blurred backdrop) visible where the clips do not cover the canvas.
+        let mut scene = self.create_cleared_texture(
+            context,
+            encoder,
+            frame.width,
+            frame.height,
+            [0.0, 0.0, 0.0, 0.0],
+        );
+        for layer in layers {
+            let layer_texture = self.render_layer(context, encoder, frame, layer)?;
+            scene = self.blend_texture(
+                context,
+                encoder,
+                &scene,
+                &layer_texture,
+                layer.blend_mode,
+                frame.width,
+                frame.height,
+            )?;
+        }
+        Ok(scene)
     }
 
     fn render_layer(

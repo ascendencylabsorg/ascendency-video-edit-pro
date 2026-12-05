@@ -26,6 +26,22 @@ pub enum FrameItemDescriptor {
     SceneEffect {
         effect_pass_groups: Vec<Vec<EffectPassDescriptor>>,
     },
+    Transition {
+        #[serde(rename = "presetId")]
+        preset_id: String,
+        progress: f32,
+        #[serde(default)]
+        params: Vec<TransitionParamDescriptor>,
+        from: Vec<LayerDescriptor>,
+        to: Vec<LayerDescriptor>,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TransitionParamDescriptor {
+    pub name: String,
+    pub value: Vec<f32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
