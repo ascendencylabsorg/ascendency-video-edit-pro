@@ -11,6 +11,7 @@ import {
 import { wrapTextLines, sliceLineRuns, type TextRun, type TextLine } from "./runs";
 import type { TextAppearance } from "./appearance";
 import { curvedGlyphPlacements } from "./curve";
+import { revealText } from "./reveal";
 import { FONT_SIZE_SCALE_REFERENCE } from "./typography";
 
 export type TextAlign = "left" | "center" | "right";
@@ -32,6 +33,8 @@ export interface TextLayoutParams {
 	textDecoration?: TextDecoration;
 	letterSpacing?: number;
 	lineHeight?: number;
+	/** Typewriter reveal percentage; layout always uses the full text. */
+	reveal?: number;
 }
 
 export interface ResolvedTextLayout {
@@ -47,6 +50,10 @@ export interface ResolvedTextLayout {
 export interface MeasuredTextLayout extends ResolvedTextLayout {
 	lines: string[];
 	lineRuns?: Array<Array<TextRun & { x: number; width: number }>>;
+	/** Per-line prefixes to paint while a typewriter reveal is in progress. */
+	revealedLines?: string[];
+	/** Same runs as `lineRuns`, with the not-yet-revealed tail cut off. */
+	revealedLineRuns?: Array<Array<TextRun & { x: number; width: number }>>;
 	runPadding: { x: number; y: number };
 	lineMetrics: TextMetrics[];
 	block: TextBlockMeasurement;
@@ -153,6 +160,31 @@ export function measureTextLayout({
 			return { ...run, x, width };
 		});
 	}) : undefined;
+	// The reveal only trims what is painted: positions and the block size always
+	// come from the full text, so typewriter lines never jump as they appear.
+	const reveal = clamp({ value: text.reveal ?? 100, min: 0, max: 100 });
+	const revealed =
+		reveal < 100 ? revealText({ text: text.content, percent: reveal }) : null;
+	const revealedLines =
+		revealed === null
+			? undefined
+			: sourceLines.map((line) =>
+					revealed.slice(line.start, line.start + line.text.length),
+				);
+	const revealedLineRuns =
+		revealed === null || !lineRuns
+			? undefined
+			: lineRuns.map((runs, lineIndex) => {
+					let budget = revealedLines?.[lineIndex]?.length ?? 0;
+					return runs.map((run) => {
+						const visible = run.text.slice(
+							0,
+							Math.max(0, Math.min(run.text.length, budget)),
+						);
+						budget -= run.text.length;
+						return { ...run, text: visible };
+					});
+				});
 	ctx.restore();
 
 	const block = measureTextBlock({
@@ -165,6 +197,8 @@ export function measureTextLayout({
 		lines,
 		lineMetrics,
 		lineRuns,
+		revealedLines,
+		revealedLineRuns,
 		runPadding: (lineRuns ?? []).flat().reduce((padding, run) => ({
 			x: Math.max(padding.x, run.width * ((run.scale ?? 1) - 1) / 2 + (run.backgroundColor ? resolvedLayout.scaledFontSize * 0.12 : 0)),
 			y: Math.max(padding.y, resolvedLayout.scaledFontSize * (((run.scale ?? 1) - 1) / 2 + (run.backgroundColor ? 0.12 : 0))),
@@ -288,10 +322,15 @@ export function drawMeasuredTextLayout({
 	for (let index = 0; index < layout.lines.length; index++) {
 		const lineY = index * layout.lineHeightPx - layout.block.visualCenterOffset;
 		paintTextLine({ ctx, layout, index, mode: "fill", textColor, curve: appearance?.curve });
+		const revealedLine = layout.revealedLines?.[index];
+		if (revealedLine === "") continue;
 		drawTextDecoration({
 			ctx,
 			textDecoration: layout.textDecoration,
-			lineWidth: layout.lineMetrics[index].width,
+			lineWidth:
+				revealedLine === undefined
+					? layout.lineMetrics[index].width
+					: ctx.measureText(revealedLine).width,
 			lineY,
 			metrics: layout.lineMetrics[index],
 			scaledFontSize: layout.scaledFontSize,
@@ -341,14 +380,16 @@ function paintTextLine({ ctx, layout, index, mode, textColor, curve }: {
 	mode: "fill" | "stroke"; textColor?: string; curve?: number;
 }): void {
 	const y = index * layout.lineHeightPx - layout.block.visualCenterOffset;
-	const runs = layout.lineRuns?.[index];
+	const lineText = layout.revealedLines?.[index] ?? layout.lines[index];
+	const runs = layout.revealedLineRuns?.[index] ?? layout.lineRuns?.[index];
 	if (!runs?.length) {
-		if (curve && layout.lines.length === 1 && layout.lines[index]) {
-			paintCurvedLine({ ctx, layout, index, mode, textColor, curve, lineY: y });
+		if (!lineText) return;
+		if (curve && layout.lines.length === 1) {
+			paintCurvedLine({ ctx, layout, index, mode, textColor, curve, lineY: y, text: lineText });
 			return;
 		}
-		if (mode === "fill") ctx.fillText(layout.lines[index], 0, y);
-		else ctx.strokeText(layout.lines[index], 0, y);
+		if (mode === "fill") ctx.fillText(lineText, 0, y);
+		else ctx.strokeText(lineText, 0, y);
 		return;
 	}
 	ctx.save();
@@ -356,7 +397,7 @@ function paintTextLine({ ctx, layout, index, mode, textColor, curve }: {
 	for (const run of runs) {
 		const x = lineLeft({ layout, index }) + run.x;
 		const scale = run.scale ?? 1;
-		if (run.opacity === 0) continue;
+		if (run.opacity === 0 || !run.text) continue;
 		ctx.save();
 		if (run.opacity !== undefined) ctx.globalAlpha *= run.opacity;
 		if (scale !== 1) {
@@ -374,11 +415,11 @@ function paintTextLine({ ctx, layout, index, mode, textColor, curve }: {
 }
 
 /** Draw one line glyph by glyph along a curve, keeping the fill/stroke/shadow state. */
-function paintCurvedLine({ ctx, layout, index, mode, textColor, curve, lineY }: {
+function paintCurvedLine({ ctx, layout, index, mode, textColor, curve, lineY, text }: {
 	ctx: TextCanvasContext; layout: MeasuredTextLayout; index: number;
-	mode: "fill" | "stroke"; textColor?: string; curve: number; lineY: number;
+	mode: "fill" | "stroke"; textColor?: string; curve: number; lineY: number; text: string;
 }): void {
-	const glyphs = Array.from(layout.lines[index]);
+	const glyphs = Array.from(text);
 	const widths = glyphs.map((glyph) => ctx.measureText(glyph).width);
 	const placements = curvedGlyphPlacements({ widths, curve });
 	const centerX = lineLeft({ layout, index }) + layout.lineMetrics[index].width / 2;
