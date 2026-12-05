@@ -22,11 +22,16 @@ import {
 import { Check, Copy, Download, RotateCcw } from "lucide-react";
 import {
 	EXPORT_FORMAT_VALUES,
+	EXPORT_FRAME_RATE_LABELS,
+	EXPORT_FRAME_RATE_VALUES,
 	EXPORT_QUALITY_VALUES,
 	EXPORT_RESOLUTION_LABELS,
 	EXPORT_RESOLUTION_VALUES,
+	exportFrameRateFor,
+	isExportFrameRateChoice,
 	isExportResolution,
 	type ExportFormat,
+	type ExportFrameRateChoice,
 	type ExportQuality,
 	type ExportResolution,
 } from "@/export";
@@ -126,6 +131,8 @@ function ExportPopover({
 	const [resolution, setResolution] = useState<ExportResolution>(
 		DEFAULT_EXPORT_OPTIONS.resolution,
 	);
+	const [frameRateChoice, setFrameRateChoice] =
+		useState<ExportFrameRateChoice>("project");
 	const [shouldIncludeAudio, setShouldIncludeAudio] = useState<boolean>(
 		DEFAULT_EXPORT_OPTIONS.includeAudio ?? true,
 	);
@@ -144,7 +151,10 @@ function ExportPopover({
 				format,
 				quality,
 				resolution,
-				fps: activeProject.settings.fps,
+				fps: exportFrameRateFor({
+					choice: frameRateChoice,
+					projectFps: activeProject.settings.fps,
+				}),
 				includeAudio: shouldIncludeAudio,
 				reduceHiss: shouldIncludeAudio && shouldReduceHiss,
 				evenOutVolume: shouldIncludeAudio && shouldEvenOutVolume,
@@ -452,6 +462,37 @@ function ExportPopover({
 														/>
 														<Label htmlFor={`resolution-${value}`}>
 															{EXPORT_RESOLUTION_LABELS[value]}
+														</Label>
+													</div>
+												))}
+											</RadioGroup>
+										</SectionContent>
+									</Section>
+
+									<Section collapsible defaultOpen={false}>
+										<SectionHeader>
+											<SectionTitle>Frame rate</SectionTitle>
+										</SectionHeader>
+										<SectionContent>
+											<RadioGroup
+												value={frameRateChoice}
+												onValueChange={(value) => {
+													if (isExportFrameRateChoice(value)) {
+														setFrameRateChoice(value);
+													}
+												}}
+											>
+												{EXPORT_FRAME_RATE_VALUES.map((value) => (
+													<div
+														className="flex items-center space-x-2"
+														key={value}
+													>
+														<RadioGroupItem
+															value={value}
+															id={`frame-rate-${value}`}
+														/>
+														<Label htmlFor={`frame-rate-${value}`}>
+															{EXPORT_FRAME_RATE_LABELS[value]}
 														</Label>
 													</div>
 												))}
