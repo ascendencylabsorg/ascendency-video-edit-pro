@@ -43,6 +43,7 @@ import {
 } from "@/interchange/timeline-file";
 import { captionLinesFromTracks, writeSrt, writeVtt } from "@/subtitles/write";
 import { chaptersFromBookmarks } from "@/timeline/bookmarks";
+import { bookmarksCsv, bookmarksCsvFileName } from "@/timeline/bookmarks/csv";
 import { chaptersFileName } from "@/timeline/bookmarks/chapters";
 
 function isExportFormat(value: string): value is ExportFormat {
@@ -276,6 +277,34 @@ function ExportPopover({
 			}
 		} catch (error) {
 			toast.error("Could not save the chapters.");
+			console.error(error);
+		}
+	};
+
+	const handleDownloadBookmarksCsv = () => {
+		if (!activeProject) return;
+
+		try {
+			const bookmarks = editor.scenes.getActiveScene().bookmarks;
+
+			if (bookmarks.length === 0) {
+				toast.info("No bookmarks to save. Add bookmarks first.");
+				return;
+			}
+
+			downloadBuffer({
+				buffer: new TextEncoder()
+					.encode(bookmarksCsv({ bookmarks }))
+					.buffer as ArrayBuffer,
+				filename: bookmarksCsvFileName({
+					base: safeFileBase(activeProject.metadata.name),
+				}),
+				mimeType: "text/csv",
+			});
+
+			toast.success(`Saved ${bookmarks.length} bookmarks`);
+		} catch (error) {
+			toast.error("Could not save the bookmarks.");
 			console.error(error);
 		}
 	};
@@ -515,6 +544,14 @@ function ExportPopover({
 														Download .txt
 													</Button>
 												</div>
+												<Button
+													variant="outline"
+													size="sm"
+													className="h-8 w-full text-xs"
+													onClick={handleDownloadBookmarksCsv}
+												>
+													Download bookmarks (.csv)
+												</Button>
 											</div>
 										</SectionContent>
 									</Section>
