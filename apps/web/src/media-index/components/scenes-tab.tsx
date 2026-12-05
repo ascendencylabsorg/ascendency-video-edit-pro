@@ -18,6 +18,7 @@ import { SplitAtCutsCommand } from "@/commands/timeline/element/split-at-cuts";
 import { AddBeatBookmarksCommand } from "@/commands/scene/add-beat-bookmarks";
 import { ClearBookmarksCommand } from "@/commands/scene/clear-bookmarks";
 import {
+	bookmarkJumpTarget,
 	CLIP_BOOKMARK_COLOR,
 	CLIP_BOOKMARK_NOTE,
 	SHOT_BOOKMARK_COLOR,
@@ -260,6 +261,26 @@ export function ScenesTab({
 		toast.success(`Cleared ${n} bookmark${n === 1 ? "" : "s"}`);
 	};
 
+	const jumpToBookmark = ({ direction }: { direction: "previous" | "next" }) => {
+		const times = editor.scenes
+			.getActiveScene()
+			.bookmarks.map((bookmark) => bookmark.time);
+		const target = bookmarkJumpTarget({
+			times,
+			currentTicks: editor.playback.getCurrentTime(),
+			direction,
+		});
+		if (target === null) {
+			toast.info(
+				direction === "next"
+					? "No bookmark after the playhead."
+					: "No bookmark before the playhead.",
+			);
+			return;
+		}
+		editor.playback.seek({ time: mediaTime({ ticks: target }) });
+	};
+
 	return (
 		<Section collapsible sectionKey={`${element.id}:scene-cuts`}>
 			<SectionHeader>
@@ -331,6 +352,22 @@ export function ScenesTab({
 							onClick={clearBookmarks}
 						>
 							Clear bookmarks
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={() => jumpToBookmark({ direction: "previous" })}
+						>
+							Previous bookmark
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={() => jumpToBookmark({ direction: "next" })}
+						>
+							Next bookmark
 						</Button>
 					</div>
 					{shots.length > 0 && (
