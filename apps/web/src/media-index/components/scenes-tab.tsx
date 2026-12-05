@@ -331,11 +331,7 @@ export function ScenesTab({
 		editor.playback.seek({ time: mediaTime({ ticks: target }) });
 	};
 
-	const jumpToClip = ({
-		direction,
-	}: {
-		direction: "previous" | "next";
-	}) => {
+	const jumpToClip = ({ direction }: { direction: "previous" | "next" }) => {
 		const target = clipJumpTarget({
 			elements: editor.scenes.getActiveScene().tracks.main.elements,
 			currentTicks: editor.playback.getCurrentTime(),
