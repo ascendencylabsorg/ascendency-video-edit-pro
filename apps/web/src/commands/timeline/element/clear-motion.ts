@@ -13,13 +13,7 @@ export class ClearMotionCommand extends Command {
 	private readonly trackId: string;
 	private readonly elementId: string;
 
-	constructor({
-		trackId,
-		elementId,
-	}: {
-		trackId: string;
-		elementId: string;
-	}) {
+	constructor({ trackId, elementId }: { trackId: string; elementId: string }) {
 		super();
 		this.trackId = trackId;
 		this.elementId = elementId;

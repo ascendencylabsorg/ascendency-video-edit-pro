@@ -257,8 +257,7 @@ export function AnimationsTab({
 							Remove all motion
 						</Button>
 						<p className="text-muted-foreground text-xs">
-							Clears In, Out, Loop and Ken Burns moves. Volume and effects
-							stay.
+							Clears In, Out, Loop and Ken Burns moves. Volume and effects stay.
 						</p>
 					</SectionFields>
 				</SectionContent>
