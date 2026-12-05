@@ -79,6 +79,8 @@ function buildElementNode({
 				trimStart: element.trimStart,
 				trimEnd: element.trimEnd,
 				retime: element.retime,
+				frameBlend: element.params.frameBlend === true,
+				fps: mediaAsset.fps ?? 0,
 				transform: buildTransformFromParams({ params: element.params }),
 				animations: element.animations,
 				opacity: readOpacityFromParams({ params: element.params }),

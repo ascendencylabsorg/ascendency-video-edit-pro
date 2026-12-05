@@ -414,6 +414,37 @@ export function SpeedTab({
 							)}
 						</div>
 					)}
+					{element.type === "video" && (
+						<>
+							<div className="flex items-center justify-between">
+								<span className="text-sm">Smooth slow motion</span>
+								<Switch
+									checked={element.params.frameBlend === true}
+									onCheckedChange={(checked) =>
+										editor.timeline.updateElements({
+											updates: [
+												{
+													trackId,
+													elementId: element.id,
+													patch: {
+														params: {
+															...element.params,
+															frameBlend: checked,
+														},
+													},
+												},
+											],
+										})
+									}
+								/>
+							</div>
+							{rate >= DEFAULT_RETIME_RATE && (
+								<p className="text-muted-foreground text-xs">
+									Works when the clip is slowed down
+								</p>
+							)}
+						</>
+					)}
 				</SectionFields>
 			</SectionContent>
 		</Section>
