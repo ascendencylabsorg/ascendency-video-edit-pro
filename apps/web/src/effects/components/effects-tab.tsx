@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { ParamValues } from "@/params";
 import type { Effect } from "@/effects/types";
-import type { EffectElement, VisualElement } from "@/timeline";
+import type { EffectElement, VideoElement, VisualElement } from "@/timeline";
 import { effectsRegistry } from "@/effects";
 import { effectToTrackUpdates } from "@/effects/apply-to-all";
 import { useEditor } from "@/editor/use-editor";
@@ -31,6 +31,8 @@ import { Separator } from "@/components/ui/separator";
 import { useAssetsPanelStore } from "@/components/editor/panels/assets/assets-panel-store";
 import { toast } from "sonner";
 import { neutralTemperature, parseHexColour } from "@/colour/white-balance";
+import { autoAdjust } from "@/colour/auto-adjust";
+import { measureClipFrame } from "@/colour/clip-frame-stats";
 import { RELIGHT_EFFECT_TYPE } from "@/effects/definitions/relight";
 import { RelightPresets } from "@/relight/components/relight-presets";
 
@@ -106,6 +108,7 @@ export function ClipEffectsTab({
 	});
 
 	const effects: Effect[] = element.effects ?? [];
+	const videoElement = element.type === "video" ? element : null;
 
 	const getRenderParams = ({ effectId }: { effectId: string }): ParamValues => {
 		return (
@@ -171,6 +174,45 @@ export function ClipEffectsTab({
 		}
 
 		editor.timeline.updateElements({ updates });
+	};
+
+	/**
+	 * Levels the clip from its frame at the playhead: grey-world temperature plus a percentile stretch,
+	 * written as one update-effect-params command so the three sliders undo together.
+	 */
+	const handleAutoAdjust = ({
+		effect,
+		video,
+	}: {
+		effect: Effect;
+		video: VideoElement;
+	}) => {
+		void (async () => {
+			try {
+				const asset = editor.media
+					.getAssets()
+					.find((candidate) => candidate.id === video.mediaId);
+				if (!asset) {
+					throw new Error("The media for this clip is not available.");
+				}
+				const stats = await measureClipFrame({
+					element: video,
+					file: asset.file,
+					playheadTime: editor.playback.getCurrentTime(),
+				});
+				const { brightness, contrast, temperature } = autoAdjust({ stats });
+				editor.timeline.updateClipEffectParams({
+					trackId,
+					elementId: element.id,
+					effectId: effect.id,
+					params: { brightness, contrast, temperature },
+				});
+				toast.success("Auto adjust applied");
+			} catch (error) {
+				toast.error("Could not read this frame.");
+				console.error(error);
+			}
+		})();
 	};
 
 	const handleDragStart = ({ index }: { index: number }) => setDragIndex(index);
@@ -252,6 +294,11 @@ export function ClipEffectsTab({
 										})
 									}
 									onApplyToAll={() => handleApplyToAll({ effect })}
+									onAutoAdjust={
+										videoElement
+											? () => handleAutoAdjust({ effect, video: videoElement })
+											: undefined
+									}
 									onRemove={() =>
 										editor.timeline.removeClipEffect({
 											trackId,
@@ -355,6 +402,7 @@ function EffectSection({
 	onCommit,
 	onToggle,
 	onApplyToAll,
+	onAutoAdjust,
 	onRemove,
 }: {
 	effect: Effect;
@@ -364,6 +412,7 @@ function EffectSection({
 	onCommit: () => void;
 	onToggle?: () => void;
 	onApplyToAll?: () => void;
+	onAutoAdjust?: () => void;
 	onRemove?: () => void;
 }) {
 	const definition = effectsRegistry.get(effect.type);
@@ -458,6 +507,15 @@ function EffectSection({
 									<div className="px-4 flex items-end gap-2">
 										<div className="flex-1 min-w-0">{field}</div>
 										<TemperatureEyedropper onPick={handleEyedropperPick} />
+										<Button
+											variant="outline"
+											size="sm"
+											className="shrink-0"
+											disabled={!onAutoAdjust}
+											onClick={onAutoAdjust}
+										>
+											Auto
+										</Button>
 									</div>
 								) : (
 									<div className="px-4">{field}</div>
