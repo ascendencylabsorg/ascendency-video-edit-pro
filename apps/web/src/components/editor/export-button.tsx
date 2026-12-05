@@ -34,6 +34,12 @@ import {
 } from "@/components/section";
 import { useEditor } from "@/editor/use-editor";
 import { DEFAULT_EXPORT_OPTIONS } from "@/export/defaults";
+import { toast } from "sonner";
+import {
+	buildTimelineFile,
+	TIMELINE_FILE_LABELS,
+	type TimelineFileKind,
+} from "@/interchange/timeline-file";
 
 function isExportFormat(value: string): value is ExportFormat {
 	return EXPORT_FORMAT_VALUES.some((formatValue) => formatValue === value);
@@ -139,6 +145,37 @@ function ExportPopover({
 		editor.project.cancelExport();
 	};
 
+	const handleTimelineFile = (kind: TimelineFileKind) => {
+		if (!activeProject) return;
+
+		try {
+			const file = buildTimelineFile({
+				kind,
+				project: activeProject,
+				scene: editor.scenes.getActiveScene(),
+				mediaAssets: editor.media.getAssets(),
+			});
+
+			downloadBuffer({
+				buffer: new TextEncoder().encode(file.text).buffer as ArrayBuffer,
+				filename: file.filename,
+				mimeType: file.mimeType,
+			});
+
+			if (file.warnings.length === 0) {
+				toast.success(`${TIMELINE_FILE_LABELS[kind]} file saved`);
+			} else {
+				toast.warning(
+					`${TIMELINE_FILE_LABELS[kind]} file saved with ${file.warnings.length} note${file.warnings.length === 1 ? "" : "s"}`,
+					{ description: file.warnings.slice(0, 3).join(" ") },
+				);
+			}
+		} catch (error) {
+			toast.error("Could not save the timeline file.");
+			console.error(error);
+		}
+	};
+
 	return (
 		<PopoverContent className="bg-background mr-4 flex w-80 flex-col p-0">
 			{exportResult && !exportResult.success ? (
@@ -242,6 +279,38 @@ function ExportPopover({
 												<Label htmlFor="include-audio">
 													Include audio in export
 												</Label>
+											</div>
+										</SectionContent>
+									</Section>
+
+									<Section collapsible defaultOpen={false}>
+										<SectionHeader>
+											<SectionTitle>Timeline file</SectionTitle>
+										</SectionHeader>
+										<SectionContent>
+											<div className="flex flex-col gap-2">
+												<p className="text-muted-foreground text-xs">
+													Open this edit in another editor. Media files are not
+													included.
+												</p>
+												<div className="flex gap-2">
+													<Button
+														variant="outline"
+														size="sm"
+														className="h-8 flex-1 text-xs"
+														onClick={() => handleTimelineFile("otio")}
+													>
+														OpenTimelineIO
+													</Button>
+													<Button
+														variant="outline"
+														size="sm"
+														className="h-8 flex-1 text-xs"
+														onClick={() => handleTimelineFile("fcpxml")}
+													>
+														Final Cut Pro XML
+													</Button>
+												</div>
 											</div>
 										</SectionContent>
 									</Section>
