@@ -29,7 +29,9 @@ export class ClearBookmarksCommand extends Command {
 		const updatedBookmarks =
 			this.note === undefined
 				? []
-				: activeScene.bookmarks.filter((bookmark) => bookmark.note !== this.note);
+				: activeScene.bookmarks.filter(
+						(bookmark) => bookmark.note !== this.note,
+					);
 		this.removedCount = activeScene.bookmarks.length - updatedBookmarks.length;
 
 		const updatedScenes = updateSceneInArray({

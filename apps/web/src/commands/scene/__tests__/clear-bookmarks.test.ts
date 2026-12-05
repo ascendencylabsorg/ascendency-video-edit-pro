@@ -5,7 +5,13 @@ import type { Bookmark } from "@/timeline";
 import { mediaTime, TICKS_PER_SECOND } from "@/wasm";
 import { ClearBookmarksCommand } from "../clear-bookmarks";
 
-function bookmark({ seconds, note }: { seconds: number; note: string }): Bookmark {
+function bookmark({
+	seconds,
+	note,
+}: {
+	seconds: number;
+	note: string;
+}): Bookmark {
 	return { time: mediaTime({ ticks: seconds * TICKS_PER_SECOND }), note };
 }
 
@@ -13,9 +19,7 @@ function mount({ bookmarks }: { bookmarks: Bookmark[] }) {
 	const { editor } = fakeEditor();
 	spyOn(EditorCore, "getInstance").mockReturnValue(editor);
 	editor.scenes.setScenes({
-		scenes: editor.scenes
-			.getScenes()
-			.map((scene) => ({ ...scene, bookmarks })),
+		scenes: editor.scenes.getScenes().map((scene) => ({ ...scene, bookmarks })),
 	});
 	return editor;
 }
