@@ -297,6 +297,19 @@ const textElementParams: ElementParamDefinition[] = [
 		],
 	},
 	{
+		key: "textCase",
+		label: "Case",
+		type: "select",
+		default: "none",
+		keyframable: false,
+		options: [
+			{ value: "none", label: "As typed" },
+			{ value: "upper", label: "UPPERCASE" },
+			{ value: "lower", label: "lowercase" },
+			{ value: "title", label: "Title Case" },
+		],
+	},
+	{
 		key: "letterSpacing",
 		label: "Letter Spacing",
 		type: "number",
