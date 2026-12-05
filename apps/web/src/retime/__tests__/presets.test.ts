@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-	MAX_RETIME_RATE,
 	SPEED_CURVE_PRESETS,
 	curveRateAtSource,
 	getClipTimeAtSourceTime,
@@ -62,14 +61,14 @@ describe("speed curve presets", () => {
 		).toBeGreaterThan(2);
 	});
 
-	test("jump cut holds full speed and gets clamped at its 6x beat", () => {
+	test("jump cut holds full speed and hits 6x on its beats", () => {
 		const curve = curveFor({ preset: "jump-cut" });
 
 		expect(curveRateAtSource({ curve, sourceTime: 0 })).toBe(1);
 		expect(SPEED_CURVE_PRESETS["jump-cut"][2]).toBe(6);
 		expect(
 			curveRateAtSource({ curve, sourceTime: (2 / 9) * SOURCE_SPAN }),
-		).toBe(MAX_RETIME_RATE);
+		).toBeCloseTo(6, 9);
 	});
 
 	test("round trips montage and jump cut clip time within two ticks", () => {
