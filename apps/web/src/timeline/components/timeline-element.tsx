@@ -74,6 +74,7 @@ import {
 	Exchange01Icon,
 	KeyframeIcon,
 	MagicWand05Icon,
+	GitMergeIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { uppercase } from "@/utils/string";
@@ -232,6 +233,7 @@ export function TimelineElement({
 }: TimelineElementProps) {
 	const mediaAssets = useEditor((e) => e.media.getAssets());
 	const { selectedElements } = useElementSelection();
+	const editor = useEditor();
 	const requestRevealMedia = useAssetsPanelStore((s) => s.requestRevealMedia);
 	const { renderElement } = useElementPreview({
 		trackId: track.id,
@@ -429,6 +431,19 @@ export function TimelineElement({
 					>
 						Split
 					</ActionMenuItem>
+					{element.type === "text" && selectedElements.length > 1 && (
+						<ContextMenuItem
+							icon={<HugeiconsIcon icon={GitMergeIcon} />}
+							onClick={(event: React.MouseEvent) => {
+								event.stopPropagation();
+								editor.timeline.mergeTextElements({
+									elements: selectedElements,
+								});
+							}}
+						>
+							Merge captions
+						</ContextMenuItem>
+					)}
 					<CopyMenuItem />
 					{selectedElements.length === 1 && (
 						<ActionMenuItem
