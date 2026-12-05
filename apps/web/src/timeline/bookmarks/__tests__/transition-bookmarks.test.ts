@@ -101,7 +101,11 @@ describe("transitionJumpTarget", () => {
 
 	test("returns null when there is no transition before the first cut", () => {
 		expect(
-			transitionJumpTarget({ elements, currentTicks: 0, direction: "previous" }),
+			transitionJumpTarget({
+				elements,
+				currentTicks: 0,
+				direction: "previous",
+			}),
 		).toBeNull();
 	});
 
