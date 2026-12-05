@@ -52,6 +52,17 @@ export const LOOP_SPEEDS: readonly {
 	{ id: "fast", label: "Fast", factor: 0.5 },
 ];
 
+/** Which clips a loop lands on. */
+export type LoopScopeId = "clip" | "track";
+
+export const LOOP_SCOPES: readonly {
+	id: LoopScopeId;
+	label: string;
+}[] = [
+	{ id: "clip", label: "This clip" },
+	{ id: "track", label: "Every clip on this track" },
+];
+
 export const LOOP_PRESETS: readonly LoopPreset[] = [
 	{ id: "pulse", label: "Pulse" },
 	{ id: "sway", label: "Sway" },

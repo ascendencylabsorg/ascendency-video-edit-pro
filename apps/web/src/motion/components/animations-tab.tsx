@@ -22,6 +22,7 @@ import {
 	KEN_BURNS_SCOPES,
 	KEN_BURNS_STRENGTHS,
 	LOOP_PRESETS,
+	LOOP_SCOPES,
 	LOOP_SPEEDS,
 	MOTION_PRESETS,
 	kenBurnsImageIds,
@@ -35,11 +36,13 @@ import type {
 	KenBurnsScopeId,
 	KenBurnsStrengthId,
 	LoopPresetId,
+	LoopScopeId,
 	LoopSpeedId,
 	MotionPhase,
 	MotionPresetId,
 } from "@/motion";
 import { restingValuesOf } from "@/motion/resting-values";
+import { isVisualElement } from "@/timeline/element-utils";
 import type { VisualElement } from "@/timeline";
 
 export function AnimationsTab({
@@ -51,6 +54,7 @@ export function AnimationsTab({
 }) {
 	const editor = useEditor();
 	const [loopSpeed, setLoopSpeed] = useState<LoopSpeedId>("normal");
+	const [loopScope, setLoopScope] = useState<LoopScopeId>("clip");
 	const [kenBurnsStrength, setKenBurnsStrength] =
 		useState<KenBurnsStrengthId>("normal");
 	const [kenBurnsScope, setKenBurnsScope] = useState<KenBurnsScopeId>("clip");
@@ -93,6 +97,44 @@ export function AnimationsTab({
 		const label =
 			LOOP_PRESETS.find((preset) => preset.id === presetId)?.label ?? presetId;
 		try {
+			if (loopScope === "track") {
+				const track = findTrackInSceneTracks({
+					tracks: editor.scenes.getActiveScene().tracks,
+					trackId,
+				});
+				const targets = (track?.elements ?? [])
+					.filter(isVisualElement)
+					.sort((a, b) => a.startTime - b.startTime);
+				const commands: ApplyMotionCommand[] = [];
+				for (const target of targets) {
+					const plans = planLoop({
+						presetId,
+						elementDuration: target.duration,
+						resting: restingValuesOf({ params: target.params }),
+						periodTicks: loopPeriodTicks({ presetId, speed: loopSpeed }),
+					});
+					commands.push(
+						new ApplyMotionCommand({
+							trackId,
+							elementId: target.id,
+							plans,
+							phase: "in",
+						}),
+					);
+				}
+
+				if (commands.length === 0) {
+					toast.info("No clips on this track.");
+					return;
+				}
+
+				editor.command.execute({ command: new BatchCommand(commands) });
+				toast.success(
+					`${label} loop added to ${commands.length} clip${commands.length === 1 ? "" : "s"}`,
+				);
+				return;
+			}
+
 			const plans = planLoop({
 				presetId,
 				elementDuration: element.duration,
@@ -292,6 +334,20 @@ export function AnimationsTab({
 										onClick={() => setLoopSpeed(speed.id)}
 									>
 										{speed.label}
+									</Button>
+								))}
+							</div>
+						</SectionField>
+						<SectionField label="Apply to">
+							<div className="flex flex-wrap gap-1">
+								{LOOP_SCOPES.map((scope) => (
+									<Button
+										key={scope.id}
+										variant={loopScope === scope.id ? "secondary" : "ghost"}
+										size="sm"
+										onClick={() => setLoopScope(scope.id)}
+									>
+										{scope.label}
 									</Button>
 								))}
 							</div>
