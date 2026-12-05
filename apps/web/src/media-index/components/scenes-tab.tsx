@@ -19,6 +19,7 @@ import { AddBeatBookmarksCommand } from "@/commands/scene/add-beat-bookmarks";
 import {
 	SHOT_BOOKMARK_COLOR,
 	SHOT_BOOKMARK_NOTE,
+	bookmarkSourceSeconds,
 	shotTimesOnTimeline,
 } from "@/timeline/bookmarks";
 import { shotRows, type ShotRow } from "@/media-index/shot-list";
@@ -151,6 +152,33 @@ export function ScenesTab({
 		}
 	};
 
+	const splitAtBookmarks = () => {
+		try {
+			const seconds = bookmarkSourceSeconds({
+				bookmarkTicks: editor.scenes
+					.getActiveScene()
+					.bookmarks.map((bookmark) => bookmark.time),
+				element,
+			});
+			if (seconds.length === 0) {
+				toast.info("No bookmarks inside this clip.");
+				return;
+			}
+
+			const command = new SplitAtCutsCommand({
+				trackId,
+				elementId: element.id,
+				cutSeconds: seconds,
+				fps: editor.project.getActive().settings.fps,
+			});
+			editor.command.execute({ command });
+			toast.success(`Split into ${command.getPieceIds().length} pieces`);
+		} catch (error) {
+			toast.error("Could not split this clip.");
+			console.error(error);
+		}
+	};
+
 	return (
 		<Section collapsible sectionKey={`${element.id}:scene-cuts`}>
 			<SectionHeader>
@@ -180,6 +208,16 @@ export function ScenesTab({
 							onClick={() => void mark()}
 						>
 							Mark shot changes
+						</Button>
+					</div>
+					<div className="flex items-center gap-2">
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={splitAtBookmarks}
+						>
+							Split at bookmarks
 						</Button>
 					</div>
 					{shots.length > 0 && (
