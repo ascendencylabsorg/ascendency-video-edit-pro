@@ -43,7 +43,12 @@ describe("shotRows", () => {
 		});
 
 		expect(rows).toEqual([
-			{ index: 1, start: 120_000, end: 1_200_000, label: "Shot 1 · 0:01.0–0:10.0" },
+			{
+				index: 1,
+				start: 120_000,
+				end: 1_200_000,
+				label: "Shot 1 · 0:01.0–0:10.0",
+			},
 		]);
 	});
 
@@ -54,7 +59,11 @@ describe("shotRows", () => {
 	});
 
 	test("has no shots when the clip is empty or inverted", () => {
-		expect(shotRows({ cutTicks: [600_000], clipStart: 0, clipEnd: 0 })).toEqual([]);
-		expect(shotRows({ cutTicks: [], clipStart: 1_200_000, clipEnd: 0 })).toEqual([]);
+		expect(shotRows({ cutTicks: [600_000], clipStart: 0, clipEnd: 0 })).toEqual(
+			[],
+		);
+		expect(
+			shotRows({ cutTicks: [], clipStart: 1_200_000, clipEnd: 0 }),
+		).toEqual([]);
 	});
 });
