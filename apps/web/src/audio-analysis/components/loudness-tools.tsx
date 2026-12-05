@@ -12,7 +12,11 @@ import {
 	SectionHeader,
 	SectionTitle,
 } from "@/components/section";
-import { integratedLoudness } from "@/audio-analysis/loudness";
+import {
+	TRUE_PEAK_LIMIT_DB,
+	integratedLoudness,
+	truePeakDb,
+} from "@/audio-analysis/loudness";
 import { planLoudnessNormalization } from "@/audio-analysis/loudness/normalize";
 import {
 	LOUDNESS_TARGETS,
@@ -25,11 +29,17 @@ import { createAudioContext } from "@/media/audio";
 import { hasMediaId } from "@/timeline/element-utils";
 import type { AudioElement, VideoElement } from "@/timeline";
 
-const measuredLoudnessCache = new Map<string, number>();
+type MeasuredLoudness = { lufs: number; truePeakDb: number };
+
+const measuredLoudnessCache = new Map<string, MeasuredLoudness>();
 
 // Loudness needs the original channel layout, so decode here instead of using
 // the mono mix-down helper the other tools share.
-async function measureLoudness({ file }: { file: File }): Promise<number> {
+async function measureLoudness({
+	file,
+}: {
+	file: File;
+}): Promise<MeasuredLoudness> {
 	const audioContext = createAudioContext();
 	try {
 		const arrayBuffer = await file.arrayBuffer();
@@ -38,10 +48,13 @@ async function measureLoudness({ file }: { file: File }): Promise<number> {
 			{ length: audioBuffer.numberOfChannels },
 			(_, index) => audioBuffer.getChannelData(index),
 		);
-		return integratedLoudness({
-			channels,
-			sampleRate: audioBuffer.sampleRate,
-		});
+		return {
+			lufs: integratedLoudness({
+				channels,
+				sampleRate: audioBuffer.sampleRate,
+			}),
+			truePeakDb: truePeakDb({ channels }),
+		};
 	} finally {
 		await audioContext.close();
 	}
@@ -57,7 +70,7 @@ export function LoudnessTools({
 	const editor = useEditor();
 	const [target, setTarget] = useState<LoudnessTargetId>("social");
 	const [busy, setBusy] = useState(false);
-	const [measured, setMeasured] = useState<number | null>(
+	const [measured, setMeasured] = useState<MeasuredLoudness | null>(
 		() => measuredLoudnessCache.get(element.id) ?? null,
 	);
 
@@ -90,7 +103,7 @@ export function LoudnessTools({
 						trackId,
 						elementId: element.id,
 						name: element.name,
-						measuredLufs: loudness,
+						measuredLufs: loudness.lufs,
 					},
 				],
 				targetLufs,
@@ -105,7 +118,7 @@ export function LoudnessTools({
 			});
 			toast.success(
 				describeChange({
-					measuredLufs: loudness,
+					measuredLufs: loudness.lufs,
 					volumeDb: changes[0].volumeDb,
 					clamped: changes[0].clamped,
 				}),
@@ -126,9 +139,21 @@ export function LoudnessTools({
 			<SectionContent>
 				<SectionFields>
 					{measured !== null && (
-						<p className="text-muted-foreground text-xs">
-							{formatLufs({ lufs: measured })}
-						</p>
+						<>
+							<p className="text-muted-foreground text-xs">
+								{formatLufs({ lufs: measured.lufs })}
+							</p>
+							{measured.truePeakDb > TRUE_PEAK_LIMIT_DB ? (
+								<p className="text-destructive text-xs">
+									Peak {measured.truePeakDb.toFixed(1)} dBTP. Above -1 dBTP can
+									distort after upload.
+								</p>
+							) : (
+								<p className="text-muted-foreground text-xs">
+									Peak {measured.truePeakDb.toFixed(1)} dBTP
+								</p>
+							)}
+						</>
 					)}
 					<SectionField label="Target">
 						<div className="flex flex-wrap gap-1">
