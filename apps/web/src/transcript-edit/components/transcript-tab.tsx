@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useEditor } from "@/editor/use-editor";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
 	Section,
 	SectionContent,
@@ -21,6 +22,7 @@ import type { AudioElement, VideoElement } from "@/timeline";
 import type { TranscriptionWord } from "@/transcription/types";
 import { planTranscriptCut } from "../word-cuts";
 import { findFillerIndices } from "../fillers";
+import { findPhraseMatches, flattenMatches } from "../search";
 import { toggleRange, toggleWord, wordsFromResult } from "../words";
 
 interface CachedTranscript {
@@ -63,6 +65,16 @@ function TranscriptTabBody({
 	const [busy, setBusy] = useState(false);
 	const [progressLabel, setProgressLabel] = useState("Preparing audio…");
 	const [lastClicked, setLastClicked] = useState<number | null>(null);
+	const [query, setQuery] = useState("");
+
+	const matches = useMemo(
+		() => findPhraseMatches({ words: words ?? [], query }),
+		[words, query],
+	);
+	const matched = useMemo(
+		() => new Set(flattenMatches({ matches })),
+		[matches],
+	);
 
 	const remember = ({
 		words: nextWords,
@@ -148,6 +160,7 @@ function TranscriptTabBody({
 		setWords(null);
 		setDeleted(new Set());
 		setLastClicked(null);
+		setQuery("");
 	};
 
 	const selectWord = ({
@@ -191,6 +204,17 @@ function TranscriptTabBody({
 						</>
 					) : (
 						<>
+							<Input
+								placeholder="Find words…"
+								value={query}
+								onChange={(event) => setQuery(event.target.value)}
+								className="h-8 text-xs"
+							/>
+							{query.trim() !== "" && (
+								<p className="text-muted-foreground text-xs">
+									{matches.length} match{matches.length === 1 ? "" : "es"}
+								</p>
+							)}
 							<div className="flex flex-wrap gap-x-1 gap-y-1.5 text-sm leading-6">
 								{words.map((word, index) => (
 									<button
@@ -201,6 +225,9 @@ function TranscriptTabBody({
 											deleted.has(index)
 												? "text-muted-foreground line-through bg-destructive/15"
 												: "hover:bg-accent",
+											matched.has(index) &&
+												!deleted.has(index) &&
+												"bg-primary/20",
 										)}
 										onClick={(event) =>
 											selectWord({
@@ -214,6 +241,24 @@ function TranscriptTabBody({
 								))}
 							</div>
 							<div className="flex items-center gap-2">
+								<Button
+									variant="ghost"
+									size="sm"
+									disabled={busy || matches.length === 0}
+									onClick={() => {
+										const next = new Set([
+											...deleted,
+											...flattenMatches({ matches }),
+										]);
+										setDeleted(next);
+										remember({ words, deleted: next });
+										toast.success(
+											`Selected ${matched.size} word${matched.size === 1 ? "" : "s"}`,
+										);
+									}}
+								>
+									Select matches
+								</Button>
 								<Button
 									variant="ghost"
 									size="sm"
@@ -252,6 +297,7 @@ function TranscriptTabBody({
 										const nextDeleted = new Set<number>();
 										setDeleted(nextDeleted);
 										setLastClicked(null);
+										setQuery("");
 										remember({ words, deleted: nextDeleted });
 									}}
 								>
