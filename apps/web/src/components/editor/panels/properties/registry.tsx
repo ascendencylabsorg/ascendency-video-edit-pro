@@ -44,6 +44,7 @@ import { BeatTools } from "@/audio-analysis/components/beat-tools";
 import { TranscriptTab } from "@/transcript-edit/components/transcript-tab";
 import { LoudnessTools } from "@/audio-analysis/components/loudness-tools";
 import { GraphicTab } from "@/graphics/components/graphic-tab";
+import { UpscaleSection } from "@/upscale/components/upscale-section";
 import { OcShapesIcon } from "@/components/icons";
 
 const TRANSFORM_PARAM_KEYS = [
@@ -123,12 +124,17 @@ function buildTransformTab({
 		label: "Transform",
 		icon: <HugeiconsIcon icon={ArrowExpandIcon} size={16} />,
 		content: ({ trackId }) => (
-			<ElementParamsTab
-				element={element}
-				trackId={trackId}
-				paramKeys={TRANSFORM_PARAM_KEYS}
-				sectionKey="transform"
-			/>
+			<>
+				<ElementParamsTab
+					element={element}
+					trackId={trackId}
+					paramKeys={TRANSFORM_PARAM_KEYS}
+					sectionKey="transform"
+				/>
+				{(element.type === "image" || element.type === "video") && (
+					<UpscaleSection element={element} trackId={trackId} />
+				)}
+			</>
 		),
 	};
 }
