@@ -79,12 +79,15 @@ export function exportSceneToEdl({
 	project,
 	scene,
 }: ExportSceneToEdlInput): EdlExportResult {
-	const ratio = project.settings.fps.numerator / project.settings.fps.denominator;
+	const ratio =
+		project.settings.fps.numerator / project.settings.fps.denominator;
 	const fps = Math.round(ratio);
 	const warnings: string[] = [];
 
 	if (!Number.isInteger(ratio)) {
-		warnings.push(`Frame rate ${ratio.toFixed(3)} written as ${fps} fps non-drop.`);
+		warnings.push(
+			`Frame rate ${ratio.toFixed(3)} written as ${fps} fps non-drop.`,
+		);
 	}
 
 	const toFrames = (ticks: number): number =>
@@ -94,11 +97,7 @@ export function exportSceneToEdl({
 		.filter(isMediaElement)
 		.sort((a, b) => a.startTime - b.startTime);
 
-	const lines = [
-		`TITLE: ${project.metadata.name}`,
-		"FCM: NON-DROP FRAME",
-		"",
-	];
+	const lines = [`TITLE: ${project.metadata.name}`, "FCM: NON-DROP FRAME", ""];
 
 	const recordStart = RECORD_START_SECONDS * fps;
 
@@ -120,7 +119,11 @@ export function exportSceneToEdl({
 			"",
 		);
 
-		if (element.type === "video" && element.retime && element.retime.rate !== 1) {
+		if (
+			element.type === "video" &&
+			element.retime &&
+			element.retime.rate !== 1
+		) {
 			warnings.push(retimeWarning(element.name));
 		}
 	});

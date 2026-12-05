@@ -154,9 +154,7 @@ describe("exportSceneToEdl", () => {
 			fps: { numerator: 30000, denominator: 1001 },
 		});
 
-		expect(warnings).toContain(
-			"Frame rate 29.970 written as 30 fps non-drop.",
-		);
+		expect(warnings).toContain("Frame rate 29.970 written as 30 fps non-drop.");
 	});
 
 	test("warns once that other tracks are left out", () => {
