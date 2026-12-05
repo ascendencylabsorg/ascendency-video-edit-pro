@@ -21,7 +21,9 @@ describe("planDucking", () => {
 
 	test("one phrase dips once and eases back after the hold", () => {
 		// attack 0.25, hold 0.3, release 0.6, depth -12
-		expect(planDucking({ speech: [{ start: 2, end: 4 }], duration: 10 })).toEqual(
+		expect(
+			planDucking({ speech: [{ start: 2, end: 4 }], duration: 10 }),
+		).toEqual(
 			points([
 				[0, 0],
 				[1.75, 0],
@@ -80,7 +82,10 @@ describe("planDucking", () => {
 	});
 
 	test("speech at time 0 is already ducked at the first point", () => {
-		const result = planDucking({ speech: [{ start: 0, end: 1 }], duration: 10 });
+		const result = planDucking({
+			speech: [{ start: 0, end: 1 }],
+			duration: 10,
+		});
 
 		expect(result[0]).toEqual({ time: 0, gainDb: -12 });
 		expect(result[1]).toEqual({ time: 1.3, gainDb: -12 });
@@ -98,7 +103,10 @@ describe("planDucking", () => {
 	});
 
 	test("a phrase running past the clip holds its dip to the last point", () => {
-		const result = planDucking({ speech: [{ start: 8, end: 12 }], duration: 10 });
+		const result = planDucking({
+			speech: [{ start: 8, end: 12 }],
+			duration: 10,
+		});
 
 		expect(result[result.length - 1]).toEqual({ time: 10, gainDb: -12 });
 	});
@@ -185,6 +193,22 @@ describe("planDucking", () => {
 		expect(speech).toEqual(snapshot);
 		expect(speech[0]).toEqual({ start: 4, end: 5 });
 		expect(DEFAULT_DUCKING.depthDb).toBe(-12);
+	});
+
+	test("a release cut off by the end of the clip ends partway up the ramp", () => {
+		// Speech [8, 9.5] + hold 0.3 -> dip ends at 9.8; the 0.6 s release would
+		// reach 0 dB at 10.4, so at 10 s it is a third of the way up: -8 dB.
+		expect(
+			planDucking({ speech: [{ start: 8, end: 9.5 }], duration: 10 }),
+		).toEqual(
+			points([
+				[0, 0],
+				[7.75, 0],
+				[8, -12],
+				[9.8, -12],
+				[10, -8],
+			]),
+		);
 	});
 });
 

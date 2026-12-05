@@ -114,11 +114,17 @@ export function planDucking({
 
 		raw.push({ time: range.start, gainDb: depthDb });
 		raw.push({ time: range.end, gainDb: depthDb });
-		raw.push({ time: range.end + releaseSeconds, gainDb: 0 });
+		const releaseEnd = range.end + releaseSeconds;
+		if (releaseEnd > duration && releaseSeconds > 0) {
+			// The release is cut off by the end of the clip: end on the gain
+			// the ramp has reached by then, not on the full dip.
+			const progress = (duration - range.end) / releaseSeconds;
+			raw.push({ time: duration, gainDb: depthDb * (1 - progress) });
+		} else {
+			raw.push({ time: releaseEnd, gainDb: 0 });
+		}
 	}
 
-	// A release that runs past the end of the clip is dropped; the envelope
-	// simply holds its last gain until the clip ends.
 	const points = dedupeByTime(
 		raw
 			.filter((point) => point.time <= duration)
@@ -182,7 +188,9 @@ function mergeSpeech({
 	joinSeconds: number;
 }): TimeRange[] {
 	const clamped = speech
-		.filter((range) => Number.isFinite(range.start) && Number.isFinite(range.end))
+		.filter(
+			(range) => Number.isFinite(range.start) && Number.isFinite(range.end),
+		)
 		.map((range) => ({
 			start: Math.min(Math.max(range.start, 0), duration),
 			end: Math.min(Math.max(range.end, 0), duration),
