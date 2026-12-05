@@ -1,4 +1,3 @@
-/* eslint-disable opencut/prefer-object-params -- generator helpers mirror the positional test API. */
 /**
  * Deterministic signal generators for beat-detection tests.
  * Not re-exported from the package index.
@@ -43,11 +42,15 @@ export function clickTrack({
 	return samples;
 }
 
-export function whiteNoise(
-	seconds: number,
-	sampleRate: number,
-	seed: number,
-): Float32Array {
+export function whiteNoise({
+	seconds,
+	sampleRate,
+	seed,
+}: {
+	seconds: number;
+	sampleRate: number;
+	seed: number;
+}): Float32Array {
 	const length = Math.max(0, Math.round(seconds * sampleRate));
 	const samples = new Float32Array(length);
 	let state = seed >>> 0;

@@ -1,4 +1,3 @@
-/* eslint-disable opencut/prefer-object-params -- the signal-processing API is positional by design. */
 /**
  * Ellis 2007 dynamic-programming beat tracker.
  *
@@ -8,11 +7,15 @@
  */
 export const TIGHTNESS = 100;
 
-export function trackBeats(
-	envelope: Float32Array,
-	hopSeconds: number,
-	bpm: number,
-): number[] {
+export function trackBeats({
+	envelope,
+	hopSeconds,
+	bpm,
+}: {
+	envelope: Float32Array;
+	hopSeconds: number;
+	bpm: number;
+}): number[] {
 	const n = envelope.length;
 	if (bpm <= 0 || n === 0) return [];
 

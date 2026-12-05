@@ -1,5 +1,3 @@
-/* eslint-disable opencut/prefer-object-params -- the BS.1770 formulas read best positionally. */
-
 export interface Biquad {
 	b0: number;
 	b1: number;
@@ -57,7 +55,13 @@ function designHighPass(sampleRate: number): Biquad {
  * Apply a biquad in direct form I with zero initial state.
  * y[n] = b0 x[n] + b1 x[n-1] + b2 x[n-2] - a1 y[n-1] - a2 y[n-2]
  */
-export function applyBiquad(input: ArrayLike<number>, f: Biquad): Float64Array {
+export function applyBiquad({
+	input,
+	filter,
+}: {
+	input: ArrayLike<number>;
+	filter: Biquad;
+}): Float64Array {
 	const output = new Float64Array(input.length);
 	let x1 = 0;
 	let x2 = 0;
@@ -66,7 +70,12 @@ export function applyBiquad(input: ArrayLike<number>, f: Biquad): Float64Array {
 
 	for (let i = 0; i < input.length; i++) {
 		const x0 = input[i] as number;
-		const y0 = f.b0 * x0 + f.b1 * x1 + f.b2 * x2 - f.a1 * y1 - f.a2 * y2;
+		const y0 =
+			filter.b0 * x0 +
+			filter.b1 * x1 +
+			filter.b2 * x2 -
+			filter.a1 * y1 -
+			filter.a2 * y2;
 		output[i] = y0;
 		x2 = x1;
 		x1 = x0;

@@ -1,4 +1,3 @@
-/* eslint-disable opencut/prefer-object-params -- public API is positional by design. */
 import { applyBiquad, kWeightingFilters } from "./k-weighting";
 
 export const ABSOLUTE_GATE_LUFS = -70;
@@ -12,10 +11,13 @@ const HOP_SECONDS = 0.1;
  * Integrated loudness in LUFS (BS.1770-4 / EBU R128) for 1 or 2 channels.
  * Returns -Infinity when no gated block survives.
  */
-export function integratedLoudness(
-	channels: Float32Array[],
-	sampleRate: number,
-): number {
+export function integratedLoudness({
+	channels,
+	sampleRate,
+}: {
+	channels: Float32Array[];
+	sampleRate: number;
+}): number {
 	if (!Number.isFinite(sampleRate) || sampleRate <= 0) {
 		throw new RangeError("sampleRate must be a positive number");
 	}
@@ -31,7 +33,10 @@ export function integratedLoudness(
 	const [stage1, stage2] = kWeightingFilters(sampleRate);
 	const weighted = channels.map((channel) =>
 		// Stage 1 output stays in double precision going into stage 2.
-		applyBiquad(applyBiquad(channel, stage1), stage2),
+		applyBiquad({
+			input: applyBiquad({ input: channel, filter: stage1 }),
+			filter: stage2,
+		}),
 	);
 
 	const blockLength = Math.round(BLOCK_SECONDS * sampleRate);
@@ -75,7 +80,13 @@ export function integratedLoudness(
 	return toLoudness(mean);
 }
 
-export function gainToTarget(measuredLufs: number, targetLufs: number): number {
+export function gainToTarget({
+	measuredLufs,
+	targetLufs,
+}: {
+	measuredLufs: number;
+	targetLufs: number;
+}): number {
 	if (!Number.isFinite(measuredLufs)) return 0;
 	return targetLufs - measuredLufs;
 }

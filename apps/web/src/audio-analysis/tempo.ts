@@ -1,4 +1,3 @@
-/* eslint-disable opencut/prefer-object-params -- the signal-processing API is positional by design. */
 /**
  * Autocorrelation tempo estimation with a log-Gaussian prior around 120 BPM.
  */
@@ -13,19 +12,35 @@ export interface TempoEstimate {
 	confidence: number;
 }
 
-const lagWeight = (lag: number, hopSeconds: number): number => {
+const lagWeight = ({
+	lag,
+	hopSeconds,
+}: {
+	lag: number;
+	hopSeconds: number;
+}): number => {
 	const bpm = 60 / (lag * hopSeconds);
 	const octaves = Math.log2(bpm / PRIOR_BPM);
 	return Math.exp(-0.5 * (octaves * octaves));
 };
 
-const clamp = (value: number, min: number, max: number): number =>
-	value < min ? min : value > max ? max : value;
+const clamp = ({
+	value,
+	min,
+	max,
+}: {
+	value: number;
+	min: number;
+	max: number;
+}): number => (value < min ? min : value > max ? max : value);
 
-export function estimateTempo(
-	envelope: Float32Array,
-	hopSeconds: number,
-): TempoEstimate {
+export function estimateTempo({
+	envelope,
+	hopSeconds,
+}: {
+	envelope: Float32Array;
+	hopSeconds: number;
+}): TempoEstimate {
 	const n = envelope.length;
 	if (n === 0) return { bpm: 0, confidence: 0 };
 
@@ -68,7 +83,7 @@ export function estimateTempo(
 	if (maxLag < minLag) return { bpm: 0, confidence: 0 };
 
 	const score = (lag: number): number =>
-		lagEnergy(lag) * lagWeight(lag, hopSeconds);
+		lagEnergy(lag) * lagWeight({ lag, hopSeconds });
 
 	let bestLag = minLag;
 	let bestScore = Number.NEGATIVE_INFINITY;
@@ -96,6 +111,6 @@ export function estimateTempo(
 	if (refinedLag <= 0) return { bpm: 0, confidence: 0 };
 
 	const bpm = Math.round((60 / (refinedLag * hopSeconds)) * 10) / 10;
-	const confidence = clamp(acAt(bestLag) / ac0, 0, 1);
+	const confidence = clamp({ value: acAt(bestLag) / ac0, min: 0, max: 1 });
 	return { bpm, confidence };
 }

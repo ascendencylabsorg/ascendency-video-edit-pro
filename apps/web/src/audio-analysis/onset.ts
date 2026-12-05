@@ -1,4 +1,3 @@
-/* eslint-disable opencut/prefer-object-params -- the signal-processing API is positional by design. */
 /**
  * Spectral-flux onset strength envelope.
  *
@@ -32,10 +31,13 @@ const buildHannWindow = (): Float32Array => {
 
 const hannWindow = buildHannWindow();
 
-export function onsetEnvelope(
-	samples: Float32Array,
-	sampleRate: number,
-): OnsetEnvelope {
+export function onsetEnvelope({
+	samples,
+	sampleRate,
+}: {
+	samples: Float32Array;
+	sampleRate: number;
+}): OnsetEnvelope {
 	const hopSeconds = HOP_SIZE / sampleRate;
 	// Centred frames (zeros past either edge), so the last frame sits on the
 	// final hop position rather than a whole window before the end.

@@ -54,8 +54,11 @@ export function planLoudnessNormalization({
 
 		// The measurement is of the source at 0 dB, so the needed gain is the
 		// volume that reaches the target no matter what the clip is set to now.
-		const raw = gainToTarget(measuredLufs, targetLufs);
-		const volumeDb = roundTo(clamp(raw, VOLUME_DB_MIN, VOLUME_DB_MAX), 2);
+		const raw = gainToTarget({ measuredLufs, targetLufs });
+		const volumeDb = roundTo({
+			value: clamp({ value: raw, min: VOLUME_DB_MIN, max: VOLUME_DB_MAX }),
+			decimals: 2,
+		});
 		const clamped = raw < VOLUME_DB_MIN || raw > VOLUME_DB_MAX;
 
 		if (clamped) {
@@ -70,11 +73,25 @@ export function planLoudnessNormalization({
 	return { changes, warnings };
 }
 
-function clamp(value: number, min: number, max: number): number {
+function clamp({
+	value,
+	min,
+	max,
+}: {
+	value: number;
+	min: number;
+	max: number;
+}): number {
 	return Math.min(Math.max(value, min), max);
 }
 
-function roundTo(value: number, decimals: number): number {
+function roundTo({
+	value,
+	decimals,
+}: {
+	value: number;
+	decimals: number;
+}): number {
 	const factor = 10 ** decimals;
 	const rounded = Math.round(value * factor) / factor;
 	return rounded === 0 ? 0 : rounded;
