@@ -7,6 +7,30 @@ export const FADE_SHAPE_LABELS: Record<FadeShape, string> = {
 	"s-curve": "S-curve",
 };
 
+export type FadeLengthId = "short" | "medium" | "long";
+
+export const FADE_LENGTHS: readonly {
+	id: FadeLengthId;
+	label: string;
+	seconds: number;
+}[] = [
+	{ id: "short", label: "Short", seconds: 0.2 },
+	{ id: "medium", label: "Medium", seconds: 0.5 },
+	{ id: "long", label: "Long", seconds: 2 },
+];
+
+/** Keeps a preset fade within half the clip, so in and out always fit. */
+export function fadeLengthSeconds({
+	seconds,
+	durationSeconds,
+}: {
+	seconds: number;
+	durationSeconds: number;
+}): number {
+	const limit = Math.floor((durationSeconds / 2) * 100) / 100;
+	return Math.max(Math.min(seconds, limit), 0);
+}
+
 /** Clamps one fade length onto the room the other fade leaves, to 0.01 s. */
 export function clampFadeInput({
 	value,

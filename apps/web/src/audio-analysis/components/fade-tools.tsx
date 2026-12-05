@@ -22,8 +22,10 @@ import { findTrackInSceneTracks } from "@/timeline/track-element-update";
 import { fadeTargetIds } from "@/audio-analysis/fades/fade-targets";
 import { FADE_SHAPES, type FadeShape } from "@/audio-analysis/fades/curves";
 import {
+	FADE_LENGTHS,
 	FADE_SHAPE_LABELS,
 	clampFadeInput,
+	fadeLengthSeconds,
 	parseFadeInput,
 } from "@/audio-analysis/fades/fade-form";
 import type { AudioElement, VideoElement } from "@/timeline";
@@ -143,6 +145,33 @@ export function FadeTools({
 			</SectionHeader>
 			<SectionContent>
 				<SectionFields>
+					<SectionField label="Length">
+						<div className="flex flex-wrap gap-1">
+							{FADE_LENGTHS.map((option) => {
+								const value = fadeLengthSeconds({
+									seconds: option.seconds,
+									durationSeconds,
+								});
+								return (
+									<Button
+										key={option.id}
+										variant={
+											inSeconds === value && outSeconds === value
+												? "secondary"
+												: "ghost"
+										}
+										size="sm"
+										onClick={() => {
+											setInSeconds(value);
+											setOutSeconds(value);
+										}}
+									>
+										{option.label}
+									</Button>
+								);
+							})}
+						</div>
+					</SectionField>
 					<SectionField label="Fade in">
 						<NumberField
 							icon={<HugeiconsIcon icon={Clock01Icon} />}
