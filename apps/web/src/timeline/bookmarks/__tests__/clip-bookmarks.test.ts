@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
 	CLIP_BOOKMARK_COLOR,
 	CLIP_BOOKMARK_NOTE,
+	clipJumpTarget,
 	clipStartTicks,
 } from "../clip-bookmarks";
 
@@ -38,6 +39,63 @@ describe("clipStartTicks", () => {
 
 		expect(elements.map((element) => element.startTime)).toEqual(snapshot);
 		expect(elements).toHaveLength(3);
+	});
+});
+
+describe("clipJumpTarget", () => {
+	const elements = [
+		{ startTime: s(5) },
+		{ startTime: 0 },
+		{ startTime: s(2) },
+		{ startTime: s(2) },
+	];
+
+	test("jumps forward to the next clip start", () => {
+		expect(
+			clipJumpTarget({ elements, currentTicks: 0, direction: "next" }),
+		).toBe(s(2));
+	});
+
+	test("returns null when there is no clip after the last one", () => {
+		expect(
+			clipJumpTarget({
+				elements,
+				currentTicks: s(5),
+				direction: "next",
+			}),
+		).toBeNull();
+	});
+
+	test("jumps back to the previous clip start", () => {
+		expect(
+			clipJumpTarget({
+				elements,
+				currentTicks: s(5),
+				direction: "previous",
+			}),
+		).toBe(s(2));
+	});
+
+	test("returns null when there is no clip before the first one", () => {
+		expect(
+			clipJumpTarget({ elements, currentTicks: 0, direction: "previous" }),
+		).toBeNull();
+	});
+
+	test("skips the clip the playhead already sits on", () => {
+		expect(
+			clipJumpTarget({
+				elements,
+				currentTicks: s(2) + 1_000,
+				direction: "previous",
+			}),
+		).toBe(0);
+	});
+
+	test("returns null when there are no clips", () => {
+		expect(
+			clipJumpTarget({ elements: [], currentTicks: 0, direction: "next" }),
+		).toBeNull();
 	});
 });
 

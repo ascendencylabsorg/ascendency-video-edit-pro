@@ -1,3 +1,5 @@
+import { bookmarkJumpTarget } from "./jump";
+
 export const CLIP_BOOKMARK_NOTE = "Clip";
 export const CLIP_BOOKMARK_COLOR = "#A78BFA";
 
@@ -14,4 +16,26 @@ export function clipStartTicks({
 }): number[] {
 	const starts = elements.map((element) => element.startTime);
 	return Array.from(new Set(starts)).sort((a, b) => a - b);
+}
+
+/**
+ * Timeline ticks of the clip start to jump to from `currentTicks`.
+ *
+ * Shares the bookmark tolerance rules: returns null when there is no clip
+ * start further along (or back) in that direction.
+ */
+export function clipJumpTarget({
+	elements,
+	currentTicks,
+	direction,
+}: {
+	elements: readonly { startTime: number }[];
+	currentTicks: number;
+	direction: "previous" | "next";
+}): number | null {
+	return bookmarkJumpTarget({
+		times: clipStartTicks({ elements }),
+		currentTicks,
+		direction,
+	});
 }

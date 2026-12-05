@@ -29,6 +29,7 @@ import {
 	intervalBookmarkTicks,
 	shotTimesOnTimeline,
 } from "@/timeline/bookmarks";
+import { clipJumpTarget } from "@/timeline/bookmarks/clip-bookmarks";
 import {
 	shotListText,
 	shotListFileName,
@@ -330,6 +331,27 @@ export function ScenesTab({
 		editor.playback.seek({ time: mediaTime({ ticks: target }) });
 	};
 
+	const jumpToClip = ({
+		direction,
+	}: {
+		direction: "previous" | "next";
+	}) => {
+		const target = clipJumpTarget({
+			elements: editor.scenes.getActiveScene().tracks.main.elements,
+			currentTicks: editor.playback.getCurrentTime(),
+			direction,
+		});
+		if (target === null) {
+			toast.info(
+				direction === "next"
+					? "No clip after the playhead."
+					: "No clip before the playhead.",
+			);
+			return;
+		}
+		editor.playback.seek({ time: mediaTime({ ticks: target }) });
+	};
+
 	return (
 		<Section collapsible sectionKey={`${element.id}:scene-cuts`}>
 			<SectionHeader>
@@ -433,6 +455,22 @@ export function ScenesTab({
 							onClick={() => jumpToBookmark({ direction: "next" })}
 						>
 							Next bookmark
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={() => jumpToClip({ direction: "previous" })}
+						>
+							Previous clip
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={() => jumpToClip({ direction: "next" })}
+						>
+							Next clip
 						</Button>
 					</div>
 					{shots.length > 0 && (
