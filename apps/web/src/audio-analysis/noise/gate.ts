@@ -112,13 +112,15 @@ export function applyNoiseGate({
 	const threshold = dbToGain({ db: resolvedThresholdDb });
 	const reductionGain = dbToGain({ db: reductionDb });
 
-	// The peak follower snaps to each sample and decays over the window, so it
-	// opens the gate immediately but does not chatter on a single quiet sample.
+	// The envelope is the RMS over a short sliding window: the same measure the
+	// noise floor is estimated with, so steady hiss (whose peaks sit well above
+	// its RMS) stays under a threshold a few dB above the floor.
 	const windowSize = Math.max(
 		1,
 		Math.round(GATE_ENVELOPE_SECONDS * sampleRate),
 	);
-	const envelopeDecay = Math.exp(-1 / windowSize);
+	const squares = new Float64Array(windowSize);
+	let sumOfSquares = 0;
 
 	// Linear gain ramps, expressed as a change in gain per sample. Both ramps
 	// cover the whole closed-to-open span in their configured time.
@@ -134,12 +136,17 @@ export function applyNoiseGate({
 
 	// The gate starts closed: before any signal arrives there is nothing to open.
 	let gain = reductionGain;
-	let envelope = 0;
 	let holdRemaining = 0;
 
 	for (let i = 0; i < samples.length; i++) {
 		const sample = samples[i] as number;
-		envelope = Math.max(Math.abs(sample), envelope * envelopeDecay);
+		const slot = i % windowSize;
+		const square = sample * sample;
+		sumOfSquares += square - squares[slot];
+		squares[slot] = square;
+		const envelope = Math.sqrt(
+			Math.max(0, sumOfSquares) / Math.min(i + 1, windowSize),
+		);
 
 		if (envelope >= threshold) {
 			holdRemaining = holdSamples;

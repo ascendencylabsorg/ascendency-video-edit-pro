@@ -281,3 +281,24 @@ describe("applyNoiseGate", () => {
 		).toThrow(RangeError);
 	});
 });
+
+test("stays closed on Gaussian hiss whose peaks sit well above its RMS", () => {
+	let seed = 12345;
+	const random = () =>
+		(seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+	const sampleRate = 48_000;
+	const samples = new Float32Array(sampleRate * 2);
+	for (let i = 0; i < samples.length; i++) {
+		const u = Math.max(random(), 1e-12);
+		const v = random();
+		samples[i] = 0.01 * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+	}
+	const rms = (values: Float32Array) =>
+		Math.sqrt(
+			values.reduce((sum, value) => sum + value * value, 0) / values.length,
+		);
+
+	const gated = applyNoiseGate({ samples, sampleRate });
+
+	expect(rms(gated) / rms(samples)).toBeLessThan(dbToGain({ db: -18 }) * 1.25);
+});
