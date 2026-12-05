@@ -12,7 +12,8 @@
 
 import type { MotionKey, MotionPath, MotionPlan, RestingValues } from "./plan";
 
-export type KenBurnsPresetId = "zoom-in" | "zoom-out" | "pan-left" | "pan-right";
+export type KenBurnsPresetId =
+	"zoom-in" | "zoom-out" | "pan-left" | "pan-right";
 
 export interface KenBurnsPreset {
 	id: KenBurnsPresetId;
