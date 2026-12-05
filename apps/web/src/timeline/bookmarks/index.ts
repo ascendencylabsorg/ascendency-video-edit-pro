@@ -29,6 +29,11 @@ export {
 	SHOT_BOOKMARK_NOTE,
 	shotTimesOnTimeline,
 } from "./shot-bookmarks";
+export {
+	CLIP_BOOKMARK_COLOR,
+	CLIP_BOOKMARK_NOTE,
+	clipStartTicks,
+} from "./clip-bookmarks";
 export { MIN_BEAT_SEGMENT_TICKS, planBeatCuts } from "./beat-cuts";
 export { bookmarkSourceSeconds } from "./bookmark-cuts";
 export {
