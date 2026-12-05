@@ -5,4 +5,5 @@ export {
 	type WordCutOptions,
 } from "./word-cuts";
 export * from "./fillers";
+export * from "./search";
 export * from "./words";

@@ -37,9 +37,15 @@ import { DEFAULT_EXPORT_OPTIONS } from "@/export/defaults";
 import { toast } from "sonner";
 import {
 	buildTimelineFile,
+	safeFileBase,
 	TIMELINE_FILE_LABELS,
 	type TimelineFileKind,
 } from "@/interchange/timeline-file";
+import {
+	captionLinesFromTracks,
+	writeSrt,
+	writeVtt,
+} from "@/subtitles/write";
 
 function isExportFormat(value: string): value is ExportFormat {
 	return EXPORT_FORMAT_VALUES.some((formatValue) => formatValue === value);
@@ -180,6 +186,37 @@ function ExportPopover({
 			}
 		} catch (error) {
 			toast.error("Could not save the timeline file.");
+			console.error(error);
+		}
+	};
+
+	const handleCaptionFile = ({ kind }: { kind: "srt" | "vtt" }) => {
+		if (!activeProject) return;
+
+		try {
+			const lines = captionLinesFromTracks({
+				tracks: editor.scenes.getActiveScene().tracks,
+			});
+
+			if (lines.length === 0) {
+				toast.info("No captions to save. Add captions first.");
+				return;
+			}
+
+			const text =
+				kind === "srt" ? writeSrt({ lines }) : writeVtt({ lines });
+
+			downloadBuffer({
+				buffer: new TextEncoder().encode(text).buffer as ArrayBuffer,
+				filename: `${safeFileBase(activeProject.metadata.name)}.${kind}`,
+				mimeType: kind === "srt" ? "application/x-subrip" : "text/vtt",
+			});
+
+			toast.success(
+				`${kind === "srt" ? "SRT" : "WebVTT"} captions saved (${lines.length})`,
+			);
+		} catch (error) {
+			toast.error("Could not save the captions.");
 			console.error(error);
 		}
 	};
@@ -345,6 +382,38 @@ function ExportPopover({
 														onClick={() => handleTimelineFile("fcpxml")}
 													>
 														Final Cut Pro XML
+													</Button>
+												</div>
+											</div>
+										</SectionContent>
+									</Section>
+
+									<Section collapsible defaultOpen={false}>
+										<SectionHeader>
+											<SectionTitle>Captions</SectionTitle>
+										</SectionHeader>
+										<SectionContent>
+											<div className="flex flex-col gap-2">
+												<p className="text-muted-foreground text-xs">
+													Save the captions as a subtitle file for YouTube, players
+													and other editors.
+												</p>
+												<div className="flex gap-2">
+													<Button
+														variant="outline"
+														size="sm"
+														className="h-8 flex-1 text-xs"
+														onClick={() => handleCaptionFile({ kind: "srt" })}
+													>
+														SRT
+													</Button>
+													<Button
+														variant="outline"
+														size="sm"
+														className="h-8 flex-1 text-xs"
+														onClick={() => handleCaptionFile({ kind: "vtt" })}
+													>
+														WebVTT
 													</Button>
 												</div>
 											</div>
