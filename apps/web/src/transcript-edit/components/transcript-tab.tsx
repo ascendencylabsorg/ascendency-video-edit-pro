@@ -225,7 +225,9 @@ function TranscriptTabBody({
 											deleted.has(index)
 												? "text-muted-foreground line-through bg-destructive/15"
 												: "hover:bg-accent",
-											matched.has(index) && !deleted.has(index) && "bg-primary/20",
+											matched.has(index) &&
+												!deleted.has(index) &&
+												"bg-primary/20",
 										)}
 										onClick={(event) =>
 											selectWord({

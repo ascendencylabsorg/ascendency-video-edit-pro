@@ -60,11 +60,7 @@ export function findPhraseMatches({
 }
 
 /** Every matched index, ascending and unique. */
-export function flattenMatches({
-	matches,
-}: {
-	matches: number[][];
-}): number[] {
+export function flattenMatches({ matches }: { matches: number[][] }): number[] {
 	const found = new Set<number>();
 	for (const match of matches) {
 		for (const index of match) {
