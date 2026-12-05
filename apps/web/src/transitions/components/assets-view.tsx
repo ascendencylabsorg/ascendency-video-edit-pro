@@ -7,7 +7,8 @@ import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
 import { AddTransitionCommand } from "@/commands/timeline/element/transitions";
 import { useEditor } from "@/editor/use-editor";
 import { transitionPreviewService } from "@/services/renderer/transition-preview";
-import { groupPresets, loadTransitionPresets } from "@/transitions/presets";
+import { loadTransitionPresets } from "@/transitions/load-presets";
+import { groupPresets } from "@/transitions/presets";
 import { findTargetCut } from "@/transitions/target-cut";
 import {
 	TRANSITION_MESSAGES,

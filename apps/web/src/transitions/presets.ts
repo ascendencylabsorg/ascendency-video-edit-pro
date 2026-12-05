@@ -152,37 +152,3 @@ export function groupPresets(presets: TransitionPreset[]): PresetGroup[] {
 	}
 	return groups;
 }
-
-interface TransitionsWasm {
-	listTransitionPresets: () => string;
-}
-
-/**
- * Required rather than imported: the wasm bundle instantiates as soon as it is
- * evaluated, and this module also holds the pure helpers that tests (and the
- * panel before the tab opens) need without a GPU.
- */
-function loadTransitionsWasm(): TransitionsWasm {
-	// eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-unsafe-type-assertion -- the wasm package's typings are generated at build time.
-	return require("opencut-wasm") as TransitionsWasm;
-}
-
-let cachedPresets: TransitionPreset[] | null = null;
-let hasWarned = false;
-
-/** The engine's presets, loaded once. Missing wasm or GPU is an empty list. */
-export function loadTransitionPresets(): TransitionPreset[] {
-	if (cachedPresets) return cachedPresets;
-
-	try {
-		cachedPresets = parsePresets(loadTransitionsWasm().listTransitionPresets());
-		return cachedPresets;
-	} catch (error) {
-		if (!hasWarned) {
-			hasWarned = true;
-			console.warn("Transition presets unavailable", error);
-		}
-		cachedPresets = [];
-		return cachedPresets;
-	}
-}
