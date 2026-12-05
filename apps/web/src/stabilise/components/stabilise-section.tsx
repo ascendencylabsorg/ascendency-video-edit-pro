@@ -21,6 +21,7 @@ import {
 } from "@/components/section";
 import { removeStabilisation, stabiliseClip } from "@/stabilise/stabilise-clip";
 import type { StabiliseLevel } from "@/stabilise/motion";
+import { useClipJobsStore } from "@/timeline/clip-jobs";
 import type { VideoElement } from "@/timeline";
 
 const LEVEL_OPTIONS: Array<{ value: StabiliseLevel; label: string }> = [
@@ -48,12 +49,16 @@ export function StabiliseSection({
 	const [busy, setBusy] = useState(false);
 	const [progress, setProgress] = useState(0);
 	const abortRef = useRef<AbortController | null>(null);
+	const startJob = useClipJobsStore((s) => s.startJob);
+	const setJobProgress = useClipJobsStore((s) => s.setJobProgress);
+	const endJob = useClipJobsStore((s) => s.endJob);
 
 	const run = async () => {
 		const controller = new AbortController();
 		abortRef.current = controller;
 		setBusy(true);
 		setProgress(0);
+		startJob({ elementId: element.id, label: "Stabilising" });
 		try {
 			const result = await stabiliseClip({
 				editor,
@@ -61,7 +66,10 @@ export function StabiliseSection({
 				elementId: element.id,
 				level,
 				signal: controller.signal,
-				onProgress: setProgress,
+				onProgress: (fraction) => {
+					setProgress(fraction);
+					setJobProgress({ elementId: element.id, progress: fraction });
+				},
 			});
 			toast.success(
 				`Stabilised ${result.frames} frames at ${Math.round(result.zoom * 100)}% zoom`,
@@ -74,6 +82,7 @@ export function StabiliseSection({
 			toast.error("Could not stabilise this clip.");
 			console.error(error);
 		} finally {
+			endJob({ elementId: element.id });
 			abortRef.current = null;
 			setBusy(false);
 		}
