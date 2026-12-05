@@ -114,6 +114,45 @@ const TILT_IN_ANGLE = 15;
 /** Where fade zoom starts, as a multiple of the resting scale. */
 const FADE_ZOOM_SCALE = 1.2;
 
+/** Where squeeze tall starts, as a multiple of the resting scaleY. */
+const SQUEEZE_TALL_SCALE = 0.1;
+
+/** How far roll left and right start off rest, as a fraction of the width. */
+const ROLL_SHIFT = 0.3;
+
+/** How far roll left and right turn in from, in degrees. */
+const ROLL_ANGLE = 90;
+
+/** Where grow starts, as a multiple of the resting scale. */
+const GROW_SCALE = 0.01;
+
+/** Where shrink starts, as a multiple of the resting scale. */
+const SHRINK_SCALE = 2;
+
+/** How far tilt in (right) leans in from, in degrees. */
+const TILT_IN_RIGHT_ANGLE = 15;
+
+/** How far half spin turns in from, in degrees. */
+const HALF_SPIN_ANGLE = 180;
+
+/** Where stretch starts, as a multiple of the resting scale. */
+const STRETCH_SCALE_X = 1.6;
+
+/** Where stretch starts, as a multiple of the resting scaleY. */
+const STRETCH_SCALE_Y = 0.6;
+
+/** How far zoom from corner starts off rest, as a fraction of the canvas. */
+const CORNER_ZOOM_INSET = 0.3;
+
+/** Where zoom from corner starts, as a fraction of the resting scale. */
+const CORNER_ZOOM_SCALE = 0.5;
+
+/** How far slide zoom starts off rest, as a fraction of the width. */
+const SLIDE_ZOOM_SHIFT = 0.5;
+
+/** Where slide zoom starts, as a fraction of the resting scale. */
+const SLIDE_ZOOM_SCALE = 0.6;
+
 /**
  * Plans the keyframes an "in" or "out" animation needs for a clip.
  *
@@ -334,6 +373,86 @@ function startValues({
 			return {
 				"transform.scaleX": resting.scaleX * FADE_ZOOM_SCALE,
 				"transform.scaleY": resting.scaleY * FADE_ZOOM_SCALE,
+				opacity: 0,
+			};
+		case "squeeze-tall":
+			return {
+				"transform.scaleY": resting.scaleY * SQUEEZE_TALL_SCALE,
+				opacity: 0,
+			};
+		case "roll-left":
+			return {
+				"transform.positionX":
+					resting.positionX + side * ROLL_SHIFT * canvas.width,
+				"transform.rotate": resting.rotate + side * ROLL_ANGLE,
+				opacity: 0,
+			};
+		case "roll-right":
+			return {
+				"transform.positionX":
+					resting.positionX - side * ROLL_SHIFT * canvas.width,
+				"transform.rotate": resting.rotate - side * ROLL_ANGLE,
+				opacity: 0,
+			};
+		case "grow":
+			return {
+				"transform.scaleX": resting.scaleX * GROW_SCALE,
+				"transform.scaleY": resting.scaleY * GROW_SCALE,
+			};
+		case "shrink":
+			return {
+				"transform.scaleX": resting.scaleX * SHRINK_SCALE,
+				"transform.scaleY": resting.scaleY * SHRINK_SCALE,
+				opacity: 0,
+			};
+		case "tilt-in-right":
+			return {
+				"transform.rotate": resting.rotate + TILT_IN_RIGHT_ANGLE,
+				opacity: 0,
+			};
+		case "diagonal-in-tr":
+			return {
+				"transform.positionX":
+					resting.positionX + side * DIAGONAL_INSET * canvas.width,
+				"transform.positionY":
+					resting.positionY - side * DIAGONAL_INSET * canvas.height,
+				opacity: 0,
+			};
+		case "diagonal-in-bl":
+			return {
+				"transform.positionX":
+					resting.positionX - side * DIAGONAL_INSET * canvas.width,
+				"transform.positionY":
+					resting.positionY + side * DIAGONAL_INSET * canvas.height,
+				opacity: 0,
+			};
+		case "half-spin":
+			return {
+				"transform.rotate": resting.rotate - HALF_SPIN_ANGLE,
+				opacity: 0,
+			};
+		case "stretch":
+			return {
+				"transform.scaleX": resting.scaleX * STRETCH_SCALE_X,
+				"transform.scaleY": resting.scaleY * STRETCH_SCALE_Y,
+				opacity: 0,
+			};
+		case "corner-zoom":
+			return {
+				"transform.positionX":
+					resting.positionX - side * CORNER_ZOOM_INSET * canvas.width,
+				"transform.positionY":
+					resting.positionY - side * CORNER_ZOOM_INSET * canvas.height,
+				"transform.scaleX": resting.scaleX * CORNER_ZOOM_SCALE,
+				"transform.scaleY": resting.scaleY * CORNER_ZOOM_SCALE,
+				opacity: 0,
+			};
+		case "slide-zoom":
+			return {
+				"transform.positionX":
+					resting.positionX + side * SLIDE_ZOOM_SHIFT * canvas.width,
+				"transform.scaleX": resting.scaleX * SLIDE_ZOOM_SCALE,
+				"transform.scaleY": resting.scaleY * SLIDE_ZOOM_SCALE,
 				opacity: 0,
 			};
 	}

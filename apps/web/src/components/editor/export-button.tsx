@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TransitionTopIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Progress } from "@/components/ui/progress";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/utils/ui";
 import {
 	getExportMimeType,
@@ -23,9 +24,12 @@ import {
 	clampExportRange,
 	coverFileName,
 	coverSize,
+	gifPlan,
 	isCoverImageType,
 	buildProjectPack,
+	renderGif,
 	selectionExportRange,
+	splitViewFileName,
 	type CoverSource,
 	type ExportRange,
 } from "@/export";
@@ -53,6 +57,8 @@ import {
 	SectionTitle,
 } from "@/components/section";
 import { useEditor } from "@/editor/use-editor";
+import { CanvasRenderer } from "@/services/renderer/canvas-renderer";
+import { TICKS_PER_SECOND, mediaTime, mediaTimeToSeconds } from "@/wasm";
 import { DEFAULT_EXPORT_OPTIONS } from "@/export/defaults";
 import { exportFileBase } from "@/export/file-name";
 import { grabVideoFrame } from "@/media/freeze-frame-grab";
@@ -160,6 +166,7 @@ function ExportPopover({
 	const [shouldEvenOutVolume, setShouldEvenOutVolume] = useState<boolean>(
 		DEFAULT_EXPORT_OPTIONS.evenOutVolume ?? false,
 	);
+	const [shouldSplitView, setShouldSplitView] = useState<boolean>(false);
 	const [coverSource, setCoverSource] = useState<CoverSource>("none");
 	const [rangeChoice, setRangeChoice] = useState<"whole" | "selected">("whole");
 	const selectedElements = useEditor((e) => e.selection.getSelectedElements());
@@ -170,6 +177,13 @@ function ExportPopover({
 		name: string;
 	} | null>(null);
 	const coverInputRef = useRef<HTMLInputElement>(null);
+	const [isMakingGif, setIsMakingGif] = useState(false);
+	const [gifProgress, setGifProgress] = useState(0);
+	const gifAbortRef = useRef<AbortController | null>(null);
+
+	useEffect(() => {
+		return () => gifAbortRef.current?.abort();
+	}, []);
 
 	const handleCoverSourceChange = ({ value }: { value: string }) => {
 		if (value === "image") {
@@ -237,6 +251,34 @@ function ExportPopover({
 		void handleCoverImageChange({ file });
 	};
 
+	/**
+	 * The one-frame canvas path shared by the cover and the GIF: make a 2D
+	 * canvas of a frame's size, then let the caller paint that frame onto it.
+	 */
+	const renderFrameCanvas = async ({
+		width,
+		height,
+		paint,
+	}: {
+		width: number;
+		height: number;
+		paint: ({
+			context,
+		}: {
+			context: CanvasRenderingContext2D;
+		}) => Promise<void> | void;
+	}): Promise<HTMLCanvasElement> => {
+		const canvas = document.createElement("canvas");
+		canvas.width = width;
+		canvas.height = height;
+		const context = canvas.getContext("2d");
+		if (!context) {
+			throw new Error("That frame could not be made into an image");
+		}
+		await paint({ context });
+		return canvas;
+	};
+
 	const capturePlayheadCover = async (): Promise<Blob> => {
 		const project = editor.project.getActive();
 
@@ -291,15 +333,13 @@ function ExportPopover({
 			width: bitmap.width,
 			height: bitmap.height,
 		});
-		const canvas = document.createElement("canvas");
-		canvas.width = size.width;
-		canvas.height = size.height;
-		const context = canvas.getContext("2d");
-		if (!context) {
-			bitmap.close();
-			throw new Error("That frame could not be made into a cover image");
-		}
-		context.drawImage(bitmap, 0, 0, size.width, size.height);
+		const canvas = await renderFrameCanvas({
+			width: size.width,
+			height: size.height,
+			paint: ({ context }) => {
+				context.drawImage(bitmap, 0, 0, size.width, size.height);
+			},
+		});
 		bitmap.close();
 
 		return captureCoverFromCanvas({ canvas });
@@ -346,6 +386,111 @@ function ExportPopover({
 		);
 	};
 
+	/** One canvas renderer per GIF run, drawing frames through the preview tree. */
+	const createGifFrameRenderer = (): (({
+		seconds,
+	}: {
+		seconds: number;
+	}) => Promise<HTMLCanvasElement>) => {
+		const project = editor.project.getActive();
+		const renderTree = editor.renderer.getRenderTree();
+		if (!project || !renderTree) {
+			throw new Error("Nothing to render");
+		}
+
+		const { canvasSize, fps } = project.settings;
+		const renderer = new CanvasRenderer({
+			width: canvasSize.width,
+			height: canvasSize.height,
+			fps,
+		});
+
+		return async ({ seconds }) => {
+			const time = mediaTime({
+				ticks: Math.max(0, Math.round(seconds * TICKS_PER_SECOND)),
+			});
+
+			return renderFrameCanvas({
+				width: canvasSize.width,
+				height: canvasSize.height,
+				paint: async ({ context }) => {
+					await renderer.render({ node: renderTree, time });
+					context.drawImage(
+						renderer.getOutputCanvas(),
+						0,
+						0,
+						canvasSize.width,
+						canvasSize.height,
+					);
+				},
+			});
+		};
+	};
+
+	const handleDownloadGif = async () => {
+		if (!activeProject) return;
+
+		const range =
+			rangeChoice === "selected"
+				? selectionExportRange({
+						elements: editor.timeline
+							.getElementsWithTracks({ elements: selectedElements })
+							.map(({ element }) => element),
+					})
+				: null;
+		const startSeconds = range ? mediaTimeToSeconds({ time: range.start }) : 0;
+		const durationTicks = range
+			? range.end - range.start
+			: editor.timeline.getTotalDuration();
+		const durationSeconds = durationTicks / TICKS_PER_SECOND;
+		const { canvasSize } = activeProject.settings;
+		const plan = gifPlan({
+			width: canvasSize.width,
+			height: canvasSize.height,
+			durationSeconds,
+		});
+		const fileBase = exportFileBase({
+			typed: fileName,
+			projectName: activeProject.metadata.name,
+		});
+
+		const controller = new AbortController();
+		gifAbortRef.current = controller;
+		setGifProgress(0);
+		setIsMakingGif(true);
+
+		try {
+			const blob = await renderGif({
+				renderFrameToCanvas: createGifFrameRenderer(),
+				plan,
+				startSeconds,
+				onProgress: ({ progress }) => setGifProgress(progress),
+				signal: controller.signal,
+			});
+
+			downloadBuffer({
+				buffer: await blob.arrayBuffer(),
+				filename: `${fileBase}.gif`,
+				mimeType: "image/gif",
+			});
+
+			toast.success("GIF saved", {
+				description:
+					durationSeconds > 15 ? "Shows the first 15 seconds" : undefined,
+			});
+		} catch (error) {
+			if (!controller.signal.aborted) {
+				toast.error("Could not make the GIF");
+				console.error(error);
+			}
+		} finally {
+			if (gifAbortRef.current === controller) {
+				gifAbortRef.current = null;
+			}
+			setIsMakingGif(false);
+		}
+	};
+
 	const handleExport = async () => {
 		if (!activeProject) return;
 
@@ -362,6 +507,7 @@ function ExportPopover({
 				reduceHiss: shouldIncludeAudio && shouldReduceHiss,
 				evenOutVolume: shouldIncludeAudio && shouldEvenOutVolume,
 				range: selectedExportRange(),
+				splitView: shouldSplitView,
 			},
 		});
 
@@ -371,12 +517,15 @@ function ExportPopover({
 		}
 
 		if (result.success && result.buffer) {
+			const downloadName = `${exportFileBase({
+				typed: fileName,
+				projectName: activeProject.metadata.name,
+			})}${getExportFileExtension({ format })}`;
 			downloadBuffer({
 				buffer: result.buffer,
-				filename: `${exportFileBase({
-					typed: fileName,
-					projectName: activeProject.metadata.name,
-				})}${getExportFileExtension({ format })}`,
+				filename: shouldSplitView
+					? splitViewFileName({ name: downloadName })
+					: downloadName,
 				mimeType: getExportMimeType({ format }),
 			});
 
@@ -691,6 +840,16 @@ function ExportPopover({
 										</Button>
 									</div>
 								</SectionField>
+								<div className="flex items-center justify-between px-3">
+									<Label htmlFor="split-view">
+										Split view (before | after)
+									</Label>
+									<Switch
+										id="split-view"
+										checked={shouldSplitView}
+										onCheckedChange={setShouldSplitView}
+									/>
+								</div>
 								<div className="flex flex-col gap-1.5 px-3">
 									<Label>Cover</Label>
 									<RadioGroup
@@ -1052,6 +1211,20 @@ function ExportPopover({
 											</div>
 										</SectionContent>
 									</Section>
+								</div>
+
+								<div className="px-3">
+									<Button
+										variant="outline"
+										size="sm"
+										className="h-8 w-full text-xs"
+										onClick={handleDownloadGif}
+										disabled={isMakingGif}
+									>
+										{isMakingGif
+											? `Making GIF... ${Math.round(gifProgress * 100)}%`
+											: "Download GIF"}
+									</Button>
 								</div>
 
 								<div className="p-3 pt-0">

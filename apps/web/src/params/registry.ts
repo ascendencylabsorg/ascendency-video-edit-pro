@@ -226,6 +226,30 @@ const audioElementParams: ElementParamDefinition[] = [
 		default: false,
 		keyframable: false,
 	},
+	{
+		key: "voice",
+		label: "Voice changer",
+		type: "select",
+		default: "none",
+		options: [
+			{ value: "none", label: "None" },
+			{ value: "deep", label: "Deep" },
+			{ value: "low", label: "Low" },
+			{ value: "high", label: "High" },
+			{ value: "chipmunk", label: "Chipmunk" },
+		],
+		keyframable: false,
+	},
+];
+
+const videoElementParams: ElementParamDefinition[] = [
+	{
+		key: "frameBlend",
+		label: "Smooth slow motion",
+		type: "boolean",
+		default: false,
+		keyframable: false,
+	},
 ];
 
 const textElementParams: ElementParamDefinition[] = [
@@ -404,7 +428,11 @@ export const elementParamRegistry = new DefinitionRegistry<
 
 elementParamRegistry.register({
 	key: "video",
-	definition: [...visualElementParams, ...audioElementParams],
+	definition: [
+		...visualElementParams,
+		...audioElementParams,
+		...videoElementParams,
+	],
 });
 elementParamRegistry.register({
 	key: "image",

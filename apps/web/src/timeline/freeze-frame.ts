@@ -5,6 +5,59 @@ import { TICKS_PER_SECOND, type MediaTime } from "@/wasm";
 /** A 3.0 s still, in timeline ticks. */
 export const FREEZE_FRAME_TICKS = 360_000;
 
+/** The hold lengths the freeze picker offers, in the order it shows them. */
+export const FREEZE_LENGTH_SECONDS = [1, 2, 3, 5] as const;
+
+export type FreezeSeconds = (typeof FREEZE_LENGTH_SECONDS)[number];
+
+/** The hold the picker starts on: the same 3 s still freeze frames always used. */
+export const DEFAULT_FREEZE_SECONDS = 3;
+
+/** The parts of `Storage` a saved hold length needs; a fake object in tests has only these two. */
+export type FreezeStorage = Pick<Storage, "getItem" | "setItem">;
+
+const STORAGE_KEY = "vep.freeze-seconds.v1";
+
+function isFreezeSeconds(value: unknown): value is FreezeSeconds {
+	return FREEZE_LENGTH_SECONDS.some((seconds) => seconds === value);
+}
+
+/** The still's length in ticks; anything the picker does not offer falls back to 3 s. */
+export function freezeTicksFor({ seconds }: { seconds: number }): number {
+	return isFreezeSeconds(seconds)
+		? seconds * TICKS_PER_SECOND
+		: FREEZE_FRAME_TICKS;
+}
+
+/** Reads the saved hold length; missing or unreadable data reads as 3 s and never throws. */
+export function loadFreezeSeconds({
+	storage = globalThis.localStorage,
+}: {
+	storage?: FreezeStorage;
+} = {}): number {
+	try {
+		const parsed = Number(storage.getItem(STORAGE_KEY));
+		return isFreezeSeconds(parsed) ? parsed : DEFAULT_FREEZE_SECONDS;
+	} catch {
+		return DEFAULT_FREEZE_SECONDS;
+	}
+}
+
+/** Writes the picked hold length; a full or disabled storage leaves the picker working. */
+export function saveFreezeSeconds({
+	seconds,
+	storage = globalThis.localStorage,
+}: {
+	seconds: FreezeSeconds;
+	storage?: FreezeStorage;
+}): void {
+	try {
+		storage.setItem(STORAGE_KEY, String(seconds));
+	} catch {
+		// storage can be full or disabled; the picked length still works for this session.
+	}
+}
+
 export type FreezeFrameRefusalReason = "not-video" | "outside" | "at-edge";
 
 export type FreezeFramePlan =

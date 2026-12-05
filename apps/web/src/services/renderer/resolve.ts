@@ -6,7 +6,12 @@ import { resolveMaskParamsAtTime } from "@/animation/mask-param-channel";
 import { buildGaussianBlurPasses, intensityToSigma } from "@/effects/definitions/blur";
 import { effectsRegistry, resolveEffectPasses } from "@/effects";
 import type { Effect, EffectPass } from "@/effects/types";
-import { getSourceTimeAtClipTime } from "@/retime";
+import {
+	blendPlan,
+	getEffectiveRateAt,
+	getSourceTimeAtClipTime,
+	shouldBlendFrames,
+} from "@/retime";
 import { DEFAULT_GRAPHIC_SOURCE_SIZE, resolveGraphicElementParamsAtTime } from "@/graphics";
 import {
 	buildTextBackgroundFromElement,
@@ -18,6 +23,8 @@ import { resolveColorAtTime, resolveOpacityAtTime } from "@/animation/values";
 import { resolveTransformAtTime } from "@/rendering/animation-values";
 import { resolveCropAtTime } from "./crop-at-time";
 import { videoCache } from "@/services/video-cache/service";
+import type { DecodedFrame } from "@/services/video-cache/service";
+import { blendFrames } from "./frame-blend-canvas";
 import { findActiveTransition, sourceTimeAt } from "@/transitions/render-plan";
 import type { CanvasRenderer } from "./canvas-renderer";
 import type { AnyBaseNode } from "./nodes/base-node";
@@ -235,6 +242,56 @@ function resolveVisualState({
 	};
 }
 
+/**
+ * One decoded frame for the wanted source time, or - with "Smooth slow motion"
+ * on a slowed-down clip - the blend of the two frames that time sits between.
+ * A missing blend frame falls straight back to the single-frame path.
+ */
+async function getVideoFrame({
+	node,
+	sourceTime,
+	rate,
+}: {
+	node: VideoNode;
+	sourceTime: number;
+	rate: number;
+}): Promise<DecodedFrame | null> {
+	const media = {
+		mediaId: node.params.mediaId,
+		file: node.params.file,
+	};
+	const plan = shouldBlendFrames({ params: node.params, rate })
+		? blendPlan({
+				sourceSeconds: sourceTime,
+				fps: node.params.fps ?? 0,
+				rate,
+			})
+		: null;
+
+	if (plan) {
+		const first = await videoCache.getFrameAt({ ...media, time: plan.a });
+		const second = first
+			? await videoCache.getFrameAt({ ...media, time: plan.b })
+			: null;
+		if (first && second) {
+			return {
+				canvas: blendFrames({
+					a: first.canvas,
+					b: second.canvas,
+					weight: plan.weight,
+					width: first.canvas.width,
+					height: first.canvas.height,
+				}),
+				timestamp: first.timestamp,
+				duration: second.timestamp - first.timestamp,
+				contentVersion: second.contentVersion,
+			};
+		}
+	}
+
+	return videoCache.getFrameAt({ ...media, time: sourceTime });
+}
+
 async function resolveVideoNode({
 	node,
 	context,
@@ -254,10 +311,13 @@ async function resolveVideoNode({
 		retimeSourceTime: (value) =>
 			getSourceTimeAtClipTime({ clipTime: value, retime: node.params.retime }),
 	});
-	const frame = await videoCache.getFrameAt({
-		mediaId: node.params.mediaId,
-		file: node.params.file,
-		time: mediaTimeToSeconds({ time: roundMediaTime({ time: sourceTimeTicks }) }),
+	const sourceTime = mediaTimeToSeconds({
+		time: roundMediaTime({ time: sourceTimeTicks }),
+	});
+	const frame = await getVideoFrame({
+		node,
+		sourceTime,
+		rate: getEffectiveRateAt({ clipTime, retime: node.params.retime }),
 	});
 	if (!frame) {
 		return null;
