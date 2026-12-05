@@ -1,0 +1,116 @@
+"use client";
+
+import { toast } from "sonner";
+import { useEditor } from "@/editor/use-editor";
+import { Button } from "@/components/ui/button";
+import {
+	Section,
+	SectionContent,
+	SectionFields,
+	SectionHeader,
+	SectionTitle,
+} from "@/components/section";
+import { ApplyMotionCommand } from "@/commands/timeline/element/apply-motion";
+import { MOTION_PRESETS, planMotion } from "@/motion";
+import type { MotionPhase, MotionPresetId } from "@/motion";
+import { restingValuesOf } from "@/motion/resting-values";
+import type { VisualElement } from "@/timeline";
+
+export function AnimationsTab({
+	element,
+	trackId,
+}: {
+	element: VisualElement;
+	trackId: string;
+}) {
+	const editor = useEditor();
+
+	const apply = ({
+		presetId,
+		phase,
+	}: {
+		presetId: MotionPresetId;
+		phase: MotionPhase;
+	}) => {
+		const label =
+			MOTION_PRESETS.find((preset) => preset.id === presetId)?.label ??
+			presetId;
+		try {
+			const canvas = editor.project.getActive().settings.canvasSize;
+			const plans = planMotion({
+				presetId,
+				phase,
+				elementDuration: element.duration,
+				resting: restingValuesOf({ params: element.params }),
+				canvas,
+			});
+			editor.command.execute({
+				command: new ApplyMotionCommand({
+					trackId,
+					elementId: element.id,
+					plans,
+					phase,
+				}),
+			});
+			toast.success(`${label} ${phase === "in" ? "in" : "out"} added`);
+		} catch (error) {
+			console.error(error);
+			toast.error("Could not add this animation.");
+		}
+	};
+
+	return (
+		<>
+			<Section collapsible sectionKey={`${element.id}:animation-in`}>
+				<SectionHeader>
+					<SectionTitle>In</SectionTitle>
+				</SectionHeader>
+				<SectionContent>
+					<SectionFields>
+						<div className="grid grid-cols-2 gap-2">
+							{MOTION_PRESETS.map((preset) => (
+								<Button
+									key={preset.id}
+									variant="outline"
+									size="sm"
+									className="justify-start"
+									onClick={() => apply({ presetId: preset.id, phase: "in" })}
+								>
+									{preset.label}
+								</Button>
+							))}
+						</div>
+						<p className="text-muted-foreground text-xs">
+							Plays over the first half second of the clip.
+						</p>
+					</SectionFields>
+				</SectionContent>
+			</Section>
+			<Section collapsible sectionKey={`${element.id}:animation-out`}>
+				<SectionHeader>
+					<SectionTitle>Out</SectionTitle>
+				</SectionHeader>
+				<SectionContent>
+					<SectionFields>
+						<div className="grid grid-cols-2 gap-2">
+							{MOTION_PRESETS.map((preset) => (
+								<Button
+									key={preset.id}
+									variant="outline"
+									size="sm"
+									className="justify-start"
+									onClick={() => apply({ presetId: preset.id, phase: "out" })}
+								>
+									{preset.label}
+								</Button>
+							))}
+						</div>
+						<p className="text-muted-foreground text-xs">
+							Plays over the last half second of the clip.
+						</p>
+					</SectionFields>
+				</SectionContent>
+			</Section>
+		</>
+	);
+}

@@ -122,7 +122,7 @@ export function planMotion({
 	);
 	const segmentStart = elementDuration - duration;
 
-	const starts = startValues({ presetId, resting, canvas });
+	const starts = startValues({ presetId, phase, resting, canvas });
 
 	const plans: MotionPlan[] = [];
 	for (const path of MOTION_PATH_ORDER) {
@@ -155,29 +155,41 @@ export function planMotion({
 }
 
 /**
- * The pose the clip starts from when the animation begins: for "in" that is
- * where it comes from, for "out" that is where it goes.
+ * The off-pose of the animation: for "in" it is where the clip comes from, for
+ * "out" where it goes. A slide moves the way its name says in both phases, so
+ * "slide left" enters from the right and leaves to the left.
  */
 function startValues({
 	presetId,
+	phase,
 	resting,
 	canvas,
 }: {
 	presetId: MotionPresetId;
+	phase: MotionPhase;
 	resting: RestingValues;
 	canvas: { width: number; height: number };
 }): Partial<Record<MotionPath, number>> {
+	const side = phase === "in" ? 1 : -1;
 	switch (presetId) {
 		case "fade":
 			return { opacity: 0 };
 		case "slide-left":
-			return { "transform.positionX": resting.positionX + canvas.width };
+			return {
+				"transform.positionX": resting.positionX + side * canvas.width,
+			};
 		case "slide-right":
-			return { "transform.positionX": resting.positionX - canvas.width };
+			return {
+				"transform.positionX": resting.positionX - side * canvas.width,
+			};
 		case "slide-up":
-			return { "transform.positionY": resting.positionY + canvas.height };
+			return {
+				"transform.positionY": resting.positionY + side * canvas.height,
+			};
 		case "slide-down":
-			return { "transform.positionY": resting.positionY - canvas.height };
+			return {
+				"transform.positionY": resting.positionY - side * canvas.height,
+			};
 		case "zoom":
 			return {
 				"transform.scaleX": resting.scaleX * 0.5,
