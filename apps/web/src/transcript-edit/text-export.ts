@@ -171,9 +171,14 @@ function transcriptBase({ clipName }: { clipName: string }): string {
 	return safeFileBase(clipName.replace(/\.[^./]+$/, ""));
 }
 
+/** The shared download name for a clip's export, e.g. "talk transcript". */
+function transcriptDownloadBase({ clipName }: { clipName: string }): string {
+	return `${transcriptBase({ clipName })} transcript`;
+}
+
 /** The download name for a clip's transcript, e.g. "talk transcript.txt". */
 export function transcriptFileName({ clipName }: { clipName: string }): string {
-	return `${transcriptBase({ clipName })} transcript.txt`;
+	return `${transcriptDownloadBase({ clipName })}.txt`;
 }
 
 /** The download name for a clip's subtitles, e.g. "talk transcript.srt". */
@@ -182,5 +187,14 @@ export function transcriptSrtFileName({
 }: {
 	clipName: string;
 }): string {
-	return `${transcriptBase({ clipName })} transcript.srt`;
+	return `${transcriptDownloadBase({ clipName })}.srt`;
+}
+
+/** The download name for a clip's WebVTT captions, e.g. "talk transcript.vtt". */
+export function transcriptVttFileName({
+	clipName,
+}: {
+	clipName: string;
+}): string {
+	return `${transcriptDownloadBase({ clipName })}.vtt`;
 }
