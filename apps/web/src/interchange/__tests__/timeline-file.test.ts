@@ -74,7 +74,11 @@ const textElement = (): TextElement => ({
 	params: { content: "Hello" },
 });
 
-const scene = ({ overlay = [] }: { overlay?: TScene["tracks"]["overlay"] }): TScene => ({
+const scene = ({
+	overlay = [],
+}: {
+	overlay?: TScene["tracks"]["overlay"];
+}): TScene => ({
 	id: "scene-1",
 	name: "Scene 1",
 	isMain: true,
