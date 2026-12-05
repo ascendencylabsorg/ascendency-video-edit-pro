@@ -11,14 +11,40 @@ import type { EffectDefinition } from "@/effects/types";
 import { BACKGROUND_EFFECT_TYPE } from "@/effects/definitions/background";
 import { Button } from "@/components/ui/button";
 import { findElement } from "@/editing/stage";
+import { LOOKS, lookKey, type LookDefinition } from "@/colour/looks";
+import { LOOK_EFFECT_TYPE } from "@/editing/constants";
+import { buildLookClip } from "@/effects/look-clip";
+import type { ParamValues } from "@/params";
 
 export function EffectsView() {
 	const effects = effectsRegistry.getAll();
 
 	return (
 		<PanelView title="Effects">
-			<EffectsGrid effects={effects} />
+			<div className="flex flex-col gap-4">
+				<section className="flex flex-col gap-2">
+					<h3 className="text-xs font-medium text-muted-foreground">Filters</h3>
+					<FiltersGrid />
+				</section>
+				<section className="flex flex-col gap-2">
+					<h3 className="text-xs font-medium text-muted-foreground">Effects</h3>
+					<EffectsGrid effects={effects} />
+				</section>
+			</div>
 		</PanelView>
+	);
+}
+
+function FiltersGrid() {
+	return (
+		<div
+			className="grid gap-2"
+			style={{ gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))" }}
+		>
+			{LOOKS.map((look) => (
+				<LookItem key={lookKey(look)} look={look} />
+			))}
+		</div>
 	);
 }
 
@@ -67,15 +93,22 @@ function BackgroundEffectItem() {
 	);
 }
 
-function EffectPreviewCanvas({ effectType }: { effectType: string }) {
+function EffectPreviewCanvas({
+	effectType,
+	params = {},
+}: {
+	effectType: string;
+	params?: ParamValues;
+}) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
+	const paramsKey = JSON.stringify(params);
 
 	useEffect(() => {
 		const render = () => {
 			if (canvasRef.current) {
 				effectPreviewService.renderPreview({
 					effectType,
-					params: {},
+					params,
 					targetCanvas: canvasRef.current,
 				});
 			}
@@ -83,7 +116,9 @@ function EffectPreviewCanvas({ effectType }: { effectType: string }) {
 
 		render();
 		return effectPreviewService.onPreviewImageReady({ callback: render });
-	}, [effectType]);
+		// params is compared by value: its object identity changes on every render.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [effectType, paramsKey]);
 
 	return <canvas ref={canvasRef} className="size-full" />;
 }
@@ -115,6 +150,48 @@ function EffectItem({ effect }: { effect: EffectDefinition }) {
 				name: effect.name,
 				type: "effect",
 				effectType: effect.type,
+				targetElementTypes: EFFECT_TARGET_ELEMENT_TYPES,
+			}}
+			onAddToTimeline={handleAddToTimeline}
+			aspectRatio={1}
+			isRounded
+			variant="card"
+			containerClassName="w-full"
+		/>
+	);
+}
+
+function LookItem({ look }: { look: LookDefinition }) {
+	const editor = useEditor();
+
+	const handleAddToTimeline = useCallback(() => {
+		const element = buildLookClip({
+			look,
+			startTime: editor.playback.getCurrentTime(),
+		});
+
+		editor.timeline.insertElement({
+			placement: { mode: "auto", trackType: "effect" },
+			element,
+		});
+	}, [editor, look]);
+
+	const preview = (
+		<EffectPreviewCanvas
+			effectType={LOOK_EFFECT_TYPE}
+			params={{ look: lookKey(look) }}
+		/>
+	);
+
+	return (
+		<DraggableItem
+			name={look.name}
+			preview={preview}
+			dragData={{
+				id: `look-${lookKey(look)}`,
+				name: look.name,
+				type: "effect",
+				effectType: LOOK_EFFECT_TYPE,
 				targetElementTypes: EFFECT_TARGET_ELEMENT_TYPES,
 			}}
 			onAddToTimeline={handleAddToTimeline}
