@@ -81,9 +81,21 @@ export interface SceneTracks {
 	audio: AudioTrack[];
 }
 
+/**
+ * Speed multipliers sampled at evenly spaced positions along a source span.
+ * Point i sits at u = i / (points.length - 1) across the span.
+ */
+export interface SpeedCurve {
+	points: number[];
+	/** Source length the curve covers, in the same unit as sourceTime. */
+	sourceSpan: number;
+}
+
 export interface RetimeConfig {
 	rate: number;
 	maintainPitch?: boolean;
+	/** When usable, overrides `rate` with a source-time-relative speed curve. */
+	curve?: SpeedCurve;
 }
 
 interface BaseAudioElement extends BaseTimelineElement {
