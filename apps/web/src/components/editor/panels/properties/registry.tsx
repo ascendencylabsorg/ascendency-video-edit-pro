@@ -44,6 +44,7 @@ import { BeatTools } from "@/audio-analysis/components/beat-tools";
 import { TranscriptTab } from "@/transcript-edit/components/transcript-tab";
 import { LoudnessTools } from "@/audio-analysis/components/loudness-tools";
 import { GraphicTab } from "@/graphics/components/graphic-tab";
+import { ReframeSection } from "@/reframe/components/reframe-section";
 import { OcShapesIcon } from "@/components/icons";
 
 const TRANSFORM_PARAM_KEYS = [
@@ -115,20 +116,25 @@ export type ElementPropertiesConfig = {
 
 function buildTransformTab({
 	element,
+	after,
 }: {
 	element: VisualElement;
+	after?: (props: TabContentProps) => ReactNode;
 }): PropertiesTabDef {
 	return {
 		id: "transform",
 		label: "Transform",
 		icon: <HugeiconsIcon icon={ArrowExpandIcon} size={16} />,
 		content: ({ trackId }) => (
-			<ElementParamsTab
-				element={element}
-				trackId={trackId}
-				paramKeys={TRANSFORM_PARAM_KEYS}
-				sectionKey="transform"
-			/>
+			<>
+				<ElementParamsTab
+					element={element}
+					trackId={trackId}
+					paramKeys={TRANSFORM_PARAM_KEYS}
+					sectionKey="transform"
+				/>
+				{after?.({ trackId })}
+			</>
 		),
 	};
 }
@@ -356,7 +362,12 @@ function getVideoConfig({
 	return {
 		defaultTab: "transform",
 		tabs: [
-			buildTransformTab({ element }),
+			buildTransformTab({
+				element,
+				after: ({ trackId }) => (
+					<ReframeSection element={element} trackId={trackId} />
+				),
+			}),
 			buildAnimationsTab({ element }),
 			...(showAudioTab ? [buildAudioTab({ element })] : []),
 			...(showAudioTab ? [buildTranscriptTab({ element })] : []),
