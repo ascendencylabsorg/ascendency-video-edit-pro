@@ -47,6 +47,8 @@ export type QuadTransformDescriptor = {
 	rotationDegrees: number;
 	flipX: boolean;
 	flipY: boolean;
+	/** Source-texture-space crop bounds `[u0, v0, u1, v1]`. */
+	crop: [number, number, number, number];
 };
 
 export type LayerMaskDescriptor = {

@@ -433,20 +433,37 @@ function computeVisualTransform({
 	const absWidth = Math.abs(scaledWidth);
 	const absHeight = Math.abs(scaledHeight);
 
+	const crop = resolved.transform.crop ?? {
+		left: 0,
+		right: 0,
+		top: 0,
+		bottom: 0,
+	};
+	// The shader applies the crop after the flip, in source-texture space, so a
+	// horizontal mirror swaps the left/right insets (and vertical the top/bottom).
+	const flipX = combineFlip({
+		negativeScale: scaledWidth < 0,
+		flipped: resolved.transform.flipX === true,
+	});
+	const flipY = combineFlip({
+		negativeScale: scaledHeight < 0,
+		flipped: resolved.transform.flipY === true,
+	});
+
 	return {
 		centerX: renderer.width / 2 + resolved.transform.position.x,
 		centerY: renderer.height / 2 + resolved.transform.position.y,
-		width: absWidth,
-		height: absHeight,
+		width: absWidth * (1 - crop.left - crop.right),
+		height: absHeight * (1 - crop.top - crop.bottom),
 		rotationDegrees: resolved.transform.rotate,
-		flipX: combineFlip({
-			negativeScale: scaledWidth < 0,
-			flipped: resolved.transform.flipX === true,
-		}),
-		flipY: combineFlip({
-			negativeScale: scaledHeight < 0,
-			flipped: resolved.transform.flipY === true,
-		}),
+		flipX,
+		flipY,
+		crop: [
+			flipX ? crop.right : crop.left,
+			flipY ? crop.bottom : crop.top,
+			flipX ? 1 - crop.left : 1 - crop.right,
+			flipY ? 1 - crop.top : 1 - crop.bottom,
+		],
 	};
 }
 
@@ -461,6 +478,7 @@ function fullCanvasTransform(
 		rotationDegrees: 0,
 		flipX: false,
 		flipY: false,
+		crop: [0, 0, 1, 1],
 	};
 }
 
@@ -656,7 +674,7 @@ function drawTransformedCanvas({
 }
 
 function transformHash(transform: QuadTransformDescriptor): string {
-	return `${transform.centerX}:${transform.centerY}:${transform.width}:${transform.height}:${transform.rotationDegrees}:${transform.flipX ? 1 : 0}:${transform.flipY ? 1 : 0}`;
+	return `${transform.centerX}:${transform.centerY}:${transform.width}:${transform.height}:${transform.rotationDegrees}:${transform.flipX ? 1 : 0}:${transform.flipY ? 1 : 0}:${transform.crop.join(",")}`;
 }
 
 // Stable identity key for CanvasImageSource. Using a WeakMap → counter keeps

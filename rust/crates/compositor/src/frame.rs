@@ -68,6 +68,13 @@ pub struct QuadTransformDescriptor {
     pub rotation_degrees: f32,
     pub flip_x: bool,
     pub flip_y: bool,
+    /// Source-texture-space crop bounds `[u0, v0, u1, v1]`.
+    #[serde(default = "full_crop")]
+    pub crop: [f32; 4],
+}
+
+fn full_crop() -> [f32; 4] {
+    [0.0, 0.0, 1.0, 1.0]
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

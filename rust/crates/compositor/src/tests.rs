@@ -125,6 +125,35 @@ fn layer_descriptor_still_deserialises() {
     assert_eq!(layer.texture_id, "source");
     assert_eq!(layer.blend_mode, BlendMode::Normal);
     assert_eq!(layer.transform.height, 1080.0);
+    assert_eq!(layer.transform.crop, [0.0, 0.0, 1.0, 1.0]);
+}
+
+#[test]
+fn layer_descriptor_crop_deserialises_and_round_trips() {
+    // Missing crop means the whole source texture.
+    let item = format!(r#"{{"type": "layer", {LAYER_FIELDS}}}"#);
+    let frame = serde_json::from_str::<FrameDescriptor>(&frame_json(&item)).unwrap();
+    let FrameItemDescriptor::Layer(layer) = &frame.items[0] else {
+        panic!("expected a layer item");
+    };
+    assert_eq!(layer.transform.crop, [0.0, 0.0, 1.0, 1.0]);
+
+    let cropped_fields = LAYER_FIELDS.replace(
+        "\"flipY\": false",
+        "\"flipY\": false, \"crop\": [0.25, 0.0, 1.0, 1.0]",
+    );
+    let item = format!(r#"{{"type": "layer", {cropped_fields}}}"#);
+    let frame = serde_json::from_str::<FrameDescriptor>(&frame_json(&item)).unwrap();
+    let FrameItemDescriptor::Layer(layer) = &frame.items[0] else {
+        panic!("expected a layer item");
+    };
+    assert_eq!(layer.transform.crop, [0.25, 0.0, 1.0, 1.0]);
+
+    let serialised = serde_json::to_value(layer).unwrap();
+    assert_eq!(
+        serialised["transform"]["crop"],
+        serde_json::json!([0.25, 0.0, 1.0, 1.0])
+    );
 }
 
 #[test]
@@ -222,6 +251,7 @@ fn full_canvas_layer(texture_id: &str) -> LayerDescriptor {
             rotation_degrees: 0.0,
             flip_x: false,
             flip_y: false,
+            crop: [0.0, 0.0, 1.0, 1.0],
         },
         opacity: 1.0,
         blend_mode: BlendMode::Normal,
@@ -324,6 +354,85 @@ fn native_gpu_transition_item_fades() {
                 );
             }
             assert_eq!(pixel[3], 255, "progress {progress} pixel {index} alpha");
+        }
+    }
+}
+
+/// An 8×1 source: the left four texels are red, the right four blue. The crop
+/// boundary (0.5) then falls exactly between two texel centres, so linear
+/// filtering never blends the halves and a half-crop reads pure colours.
+fn half_red_half_blue_texture(context: &GpuContext) -> wgpu::Texture {
+    const TEXELS: u32 = 8;
+    let (red, blue) = if context.texture_format() == wgpu::TextureFormat::Bgra8Unorm {
+        ([0u8, 0, 255, 255], [255u8, 0, 0, 255])
+    } else {
+        ([255u8, 0, 0, 255], [0u8, 0, 255, 255])
+    };
+    let texture = context.create_render_texture(TEXELS, 1, "crop-test-source");
+    let pixels: Vec<u8> = red
+        .iter()
+        .chain(red.iter())
+        .chain(red.iter())
+        .chain(red.iter())
+        .chain(blue.iter())
+        .chain(blue.iter())
+        .chain(blue.iter())
+        .chain(blue.iter())
+        .copied()
+        .collect();
+    context.queue().write_texture(
+        texture.as_image_copy(),
+        &pixels,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(TEXELS * 4),
+            rows_per_image: Some(1),
+        },
+        texture.size(),
+    );
+    texture
+}
+
+fn crop_frame(crop: [f32; 4]) -> FrameDescriptor {
+    let mut layer = full_canvas_layer("half-half");
+    layer.transform.crop = crop;
+    FrameDescriptor {
+        width: SIZE,
+        height: SIZE,
+        clear: CanvasClearDescriptor {
+            color: [0.0, 0.0, 0.0, 1.0],
+        },
+        items: vec![FrameItemDescriptor::Layer(layer)],
+    }
+}
+
+#[test]
+#[ignore = "requires a native GPU; run cargo test -p compositor native_gpu_layer_crop -- --ignored --nocapture"]
+fn native_gpu_layer_crop() {
+    let context = block_on(GpuContext::new()).expect("native GPU adapter required");
+    let mut compositor = Compositor::new(&context);
+    compositor.upsert_texture("half-half".to_string(), half_red_half_blue_texture(&context));
+
+    let bgra = context.texture_format() == wgpu::TextureFormat::Bgra8Unorm;
+    for (crop, expected) in [
+        ([0.5_f32, 0.0, 1.0, 1.0], [0_u8, 0, 255]),
+        ([0.0, 0.0, 0.5, 1.0], [255, 0, 0]),
+    ] {
+        let output = compositor
+            .render_frame_to_texture(&context, &crop_frame(crop))
+            .unwrap();
+        let pixels = read_pixels(&context, &output);
+        for (index, pixel) in pixels.chunks_exact(4).enumerate() {
+            for channel in 0..3 {
+                let offset = if bgra { 2 - channel } else { channel };
+                let actual = pixel[offset] as f32 / 255.0;
+                let expected = expected[channel] as f32 / 255.0;
+                assert!(
+                    (actual - expected).abs() <= 2.0 / 255.0,
+                    "crop {crop:?} pixel {index} channel {channel}: {actual} != {expected}"
+                );
+            }
+            assert_eq!(pixel[3], 255, "crop {crop:?} pixel {index} alpha");
         }
     }
 }

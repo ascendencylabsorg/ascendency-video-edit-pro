@@ -47,5 +47,6 @@ export function resolveTransformAtTime({
 		}),
 		flipX: baseTransform.flipX,
 		flipY: baseTransform.flipY,
+		crop: baseTransform.crop,
 	};
 }
