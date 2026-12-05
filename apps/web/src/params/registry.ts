@@ -216,6 +216,13 @@ const audioElementParams: ElementParamDefinition[] = [
 		default: false,
 		keyframable: false,
 	},
+	{
+		key: "reduceNoise",
+		label: "Reduce noise",
+		type: "boolean",
+		default: false,
+		keyframable: false,
+	},
 ];
 
 const textElementParams: ElementParamDefinition[] = [
