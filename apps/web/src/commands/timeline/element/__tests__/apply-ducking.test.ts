@@ -3,7 +3,11 @@ import { getElementKeyframes } from "@/animation/keyframe-query";
 import { UpsertKeyframeCommand } from "@/commands/timeline/element/keyframes";
 import { ApplyDuckingCommand } from "@/commands/timeline/element";
 import { EditorCore } from "@/core";
-import { fakeEditor, sampleTracks, videoClip } from "@/editing/__tests__/fixtures";
+import {
+	fakeEditor,
+	sampleTracks,
+	videoClip,
+} from "@/editing/__tests__/fixtures";
 import type { SceneTracks } from "@/timeline";
 import { mediaTime, TICKS_PER_SECOND } from "@/wasm";
 
@@ -81,7 +85,12 @@ test("writes every plan point as a linear volume keyframe offset by the base vol
 		-3, -3, -15, -15, -3, -3,
 	]);
 	expect(keyframes.map((keyframe) => keyframe.interpolation)).toEqual([
-		"linear", "linear", "linear", "linear", "linear", "linear",
+		"linear",
+		"linear",
+		"linear",
+		"linear",
+		"linear",
+		"linear",
 	]);
 });
 
@@ -110,9 +119,7 @@ test("replaces existing volume keyframes instead of composing with them", () => 
 	expect(keyframes.map((keyframe) => Number(keyframe.time))).toEqual([
 		0, 210_000, 240_000, 516_000, 588_000, 1_200_000,
 	]);
-	expect(
-		keyframes.some((keyframe) => keyframe.time === 600_000),
-	).toBe(false);
+	expect(keyframes.some((keyframe) => keyframe.time === 600_000)).toBe(false);
 });
 
 test("clamps a quiet base and a deep duck to the minimum gain", () => {
@@ -124,9 +131,9 @@ test("clamps a quiet base and a deep duck to the minimum gain", () => {
 		points: [{ time: 0, gainDb: -12 }],
 	}).execute();
 
-	expect(volumeKeyframes({ editor }).map((keyframe) => keyframe.value)).toEqual([
-		-60,
-	]);
+	expect(volumeKeyframes({ editor }).map((keyframe) => keyframe.value)).toEqual(
+		[-60],
+	);
 });
 
 test("clamps a point past the clip end to the element duration", () => {
@@ -138,9 +145,9 @@ test("clamps a point past the clip end to the element duration", () => {
 		points: [{ time: 12, gainDb: 0 }],
 	}).execute();
 
-	expect(volumeKeyframes({ editor }).map((keyframe) => Number(keyframe.time))).toEqual([
-		1_200_000,
-	]);
+	expect(
+		volumeKeyframes({ editor }).map((keyframe) => Number(keyframe.time)),
+	).toEqual([1_200_000]);
 });
 
 test("undo restores the exact original tracks and redo reapplies the same keyframes", () => {
