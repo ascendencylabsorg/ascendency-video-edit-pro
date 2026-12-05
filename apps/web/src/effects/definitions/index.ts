@@ -6,6 +6,7 @@ import { finishingEffectDefinition } from "./finishing";
 import { hslEffectDefinition } from "./hsl";
 import { curvesEffectDefinition } from "./curves";
 import { colourAdjustEffectDefinition } from "./colour-adjust";
+import { denoiseEffectDefinition } from "./denoise";
 
 const defaultEffects = [
 	blurEffectDefinition,
@@ -15,6 +16,7 @@ const defaultEffects = [
 	hslEffectDefinition,
 	curvesEffectDefinition,
 	colourAdjustEffectDefinition,
+	denoiseEffectDefinition,
 ];
 
 export function registerDefaultEffects(): void {

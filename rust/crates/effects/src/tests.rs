@@ -1177,3 +1177,177 @@ fn native_gpu_colour_adjust() {
 
     println!("colour-adjust GPU checks passed");
 }
+
+#[test]
+fn denoise_bytes() {
+    let pass = EffectPass {
+        shader: "denoise".into(),
+        uniforms: HashMap::from([(
+            "u_denoise".into(),
+            UniformValue::Vector(vec![0.5, 0.25, -0.125, 1.0]),
+        )]),
+    };
+    let expected: [f32; 8] = [1920., 1080., 0., 0., 0.5, 0.25, -0.125, 1.0];
+    assert_eq!(
+        pack_effect_uniforms(&pass, 1920, 1080).unwrap(),
+        bytemuck::bytes_of(&expected)
+    );
+}
+
+#[test]
+fn denoise_uniform_validation() {
+    let valid = || EffectPass {
+        shader: "denoise".into(),
+        uniforms: HashMap::from([(
+            "u_denoise".into(),
+            UniformValue::Vector(vec![0.5, 0., 0., 0.]),
+        )]),
+    };
+
+    let mut unknown = valid();
+    unknown
+        .uniforms
+        .insert("u_unknown".into(), UniformValue::Number(0.));
+    assert!(matches!(
+        pack_effect_uniforms(&unknown, 1, 1),
+        Err(EffectsError::UnsupportedUniform { .. })
+    ));
+
+    let mut missing = valid();
+    missing.uniforms.remove("u_denoise");
+    assert!(matches!(
+        pack_effect_uniforms(&missing, 1, 1),
+        Err(EffectsError::MissingUniform { .. })
+    ));
+
+    for bad in [
+        UniformValue::Number(1.),
+        UniformValue::Vector(vec![0.; 3]),
+        UniformValue::Vector(vec![0.; 5]),
+    ] {
+        let mut invalid = valid();
+        invalid.uniforms.insert("u_denoise".into(), bad);
+        assert!(matches!(
+            pack_effect_uniforms(&invalid, 1, 1),
+            Err(EffectsError::InvalidVectorUniform {
+                expected_length: 4,
+                ..
+            })
+        ));
+    }
+
+    let mut non_finite = valid();
+    non_finite.uniforms.insert(
+        "u_denoise".into(),
+        UniformValue::Vector(vec![0., f32::NAN, 0., 0.]),
+    );
+    assert!(matches!(
+        pack_effect_uniforms(&non_finite, 1, 1),
+        Err(EffectsError::NonFiniteUniform { .. })
+    ));
+}
+
+#[test]
+#[ignore = "requires a native GPU; run cargo test -p effects native_gpu_denoise -- --ignored --nocapture"]
+fn native_gpu_denoise() {
+    let context = block_on(GpuContext::new()).expect("native GPU adapter required");
+    println!("GPU adapter: {:?}", context.adapter().get_info());
+    let pipeline = EffectPipeline::new(&context);
+    let side = 8u32;
+    let bgra = context.texture_format() == wgpu::TextureFormat::Bgra8Unorm;
+
+    let write_texture = |pixels: &[[u8; 4]], label: &'static str| {
+        let mut bytes = Vec::new();
+        for pixel in pixels {
+            bytes.extend_from_slice(&if bgra {
+                [pixel[2], pixel[1], pixel[0], pixel[3]]
+            } else {
+                *pixel
+            });
+        }
+        let texture = context.create_render_texture(side, side, label);
+        context.queue().write_texture(
+            texture.as_image_copy(),
+            &bytes,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(side * 4),
+                rows_per_image: Some(side),
+            },
+            texture.size(),
+        );
+        texture
+    };
+
+    let render = |source: &wgpu::Texture, strength: f32| {
+        let pass = EffectPass {
+            shader: "denoise".into(),
+            uniforms: HashMap::from([(
+                "u_denoise".into(),
+                UniformValue::Vector(vec![strength, 0., 0., 0.]),
+            )]),
+        };
+        let output = pipeline
+            .apply(
+                &context,
+                ApplyEffectsOptions {
+                    source,
+                    width: side,
+                    height: side,
+                    passes: &[pass],
+                },
+            )
+            .unwrap();
+        read_rgba(&context, &output, side, side)
+    };
+
+    // Strength 0 leaves a noisy image byte-identical.
+    let noisy: Vec<[u8; 4]> = (0..side * side)
+        .map(|index| {
+            let x = index % side;
+            let y = index / side;
+            let level = 96 + ((x * 37 + y * 91) % 48) as u8;
+            [level, level, level, 255]
+        })
+        .collect();
+    let noisy_source = write_texture(&noisy, "denoise-noisy");
+    assert_eq!(render(&noisy_source, 0.0), noisy);
+
+    // Strength 1 smooths a lone spike: 200 over a 128 field, with the specified
+    // weights (spatial sigma 1.5, sigma_r 0.35), must drop below 170.
+    let mut spiked = vec![[128u8, 128, 128, 255]; (side * side) as usize];
+    spiked[(4 * side + 4) as usize] = [200, 200, 200, 255];
+    let spiked_source = write_texture(&spiked, "denoise-spike");
+    let smoothed = render(&spiked_source, 1.0);
+    let spike = smoothed[(4 * side + 4) as usize];
+    assert!(
+        spike[0] < 170 && spike[1] < 170 && spike[2] < 170,
+        "spike not smoothed: {spike:?}"
+    );
+    assert_eq!(spike[3], 255, "spike alpha");
+
+    // Strength 1 keeps a hard vertical edge sharp two columns either side.
+    let edge: Vec<[u8; 4]> = (0..side * side)
+        .map(|index| {
+            let x = index % side;
+            let level = if x < side / 2 { 0 } else { 255 };
+            [level, level, level, 255]
+        })
+        .collect();
+    let edge_source = write_texture(&edge, "denoise-edge");
+    let kept = render(&edge_source, 1.0);
+    for y in 0..side {
+        let left = kept[(y * side + side / 2 - 2) as usize];
+        let right = kept[(y * side + side / 2 + 1) as usize];
+        assert!(
+            left[0] <= 10 && left[1] <= 10 && left[2] <= 10,
+            "edge left y {y}: {left:?}"
+        );
+        assert!(
+            right[0] >= 245 && right[1] >= 245 && right[2] >= 245,
+            "edge right y {y}: {right:?}"
+        );
+    }
+
+    println!("denoise GPU checks passed");
+}
