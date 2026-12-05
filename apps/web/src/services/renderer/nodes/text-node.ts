@@ -1,4 +1,4 @@
-import { readTextAppearance } from "@/text/appearance";
+import type { TextAppearance } from "@/text/appearance";
 import { BaseNode } from "./base-node";
 import type { TextElement } from "@/timeline";
 import type { EffectPass } from "@/effects/types";
@@ -21,6 +21,8 @@ export interface ResolvedTextNodeState {
 	textColor: string;
 	backgroundColor: string;
 	effectPasses: EffectPass[][];
+	/** Stroke, shadow, glow and curve resolved at this frame's local time. */
+	appearance: TextAppearance;
 	measuredText: MeasuredTextElement;
 }
 
@@ -53,7 +55,7 @@ export function renderTextToContext({
 		ctx,
 		layout: resolved.measuredText,
 		textColor: resolved.textColor,
-		appearance: readTextAppearance({ params: node.params.params }),
+		appearance: resolved.appearance,
 		background: resolved.measuredText.resolvedBackground,
 		backgroundColor: resolved.backgroundColor,
 		textBaseline: baseline,
