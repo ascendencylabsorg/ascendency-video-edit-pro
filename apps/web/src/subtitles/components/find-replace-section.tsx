@@ -21,7 +21,7 @@ import {
 } from "../find-replace";
 import { buildContentUpdates, clampCurrent } from "../find-replace-state";
 
-function toParamValues({
+export function toParamValues({
 	params,
 }: {
 	params: Record<string, unknown>;
@@ -39,7 +39,7 @@ function toParamValues({
 	return values;
 }
 
-function toTimelineUpdates({
+export function toTimelineUpdates({
 	updates,
 }: {
 	updates: ReturnType<typeof buildContentUpdates>;
