@@ -5,6 +5,7 @@ import {
 	UNITY_VOLUME_DB,
 	planLoudnessNormalization,
 	resetVolumeChange,
+	resetVolumeChanges,
 } from "..";
 
 function measurement({
@@ -159,5 +160,20 @@ describe("resetVolumeChange", () => {
 
 	it("uses unity gain as the reset volume", () => {
 		expect(UNITY_VOLUME_DB).toBe(0);
+	});
+});
+
+describe("resetVolumeChanges", () => {
+	it("resets every listed clip to unity gain", () => {
+		expect(
+			resetVolumeChanges({ trackId: "t", elementIds: ["a", "b"] }),
+		).toEqual([
+			{ trackId: "t", elementId: "a", volumeDb: 0, clamped: false },
+			{ trackId: "t", elementId: "b", volumeDb: 0, clamped: false },
+		]);
+	});
+
+	it("returns no changes for an empty list", () => {
+		expect(resetVolumeChanges({ trackId: "t", elementIds: [] })).toEqual([]);
 	});
 });
