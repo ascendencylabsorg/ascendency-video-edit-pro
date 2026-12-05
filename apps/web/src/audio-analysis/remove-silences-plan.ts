@@ -29,7 +29,7 @@ export function planRemoveSilencesForElement({
 	};
 	fps: { numerator: number; denominator: number };
 }): SilenceRemovalPlan {
-	const { silent } = detectActivity([samples], sampleRate);
+	const { silent } = detectActivity({ channels: [samples], sampleRate });
 
 	return planSilenceRemoval({
 		silent,
