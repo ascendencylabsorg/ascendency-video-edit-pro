@@ -19,6 +19,7 @@ import { EffectLayerNode } from "./nodes/effect-layer-node";
 import type { AnyBaseNode } from "./nodes/base-node";
 import type { TBackground, TCanvasSize } from "@/project/types";
 import { DEFAULT_BACKGROUND_BLUR_INTENSITY } from "@/background/blur";
+import { tracksWithoutEffects } from "./compare";
 import {
 	buildTransformFromParams,
 	readBlendModeFromParams,
@@ -298,6 +299,7 @@ export type BuildSceneParams = {
 	duration: number;
 	background: TBackground;
 	isPreview?: boolean;
+	bypassEffects?: boolean;
 };
 
 export function buildScene({
@@ -307,15 +309,17 @@ export function buildScene({
 	duration,
 	background,
 	isPreview,
+	bypassEffects = false,
 }: BuildSceneParams) {
 	const rootNode = new RootNode({ duration });
 	const mediaMap = new Map(mediaAssets.map((m) => [m.id, m]));
+	const sceneTracks = bypassEffects ? tracksWithoutEffects({ tracks }) : tracks;
 
-	const overlayTracks = tracks.overlay.filter(
+	const overlayTracks = sceneTracks.overlay.filter(
 		(track) => !("hidden" in track && track.hidden),
 	);
 	const orderedOverlayTracksBottomToTop = overlayTracks.slice().reverse();
-	const mainTrack = tracks.main.hidden ? undefined : tracks.main;
+	const mainTrack = sceneTracks.main.hidden ? undefined : sceneTracks.main;
 
 	if (background.type === "blur") {
 		const blurNodes = buildBlurBackgroundNodes({

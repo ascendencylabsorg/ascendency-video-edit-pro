@@ -15,7 +15,15 @@ export type MotionPresetId =
 	| "slide-down"
 	| "zoom"
 	| "pop"
-	| "spin";
+	| "spin"
+	| "zoom-out"
+	| "rotate"
+	| "swing"
+	| "fade-left"
+	| "fade-right"
+	| "fade-up"
+	| "fade-down"
+	| "squeeze";
 
 export interface MotionPreset {
 	id: MotionPresetId;
@@ -31,6 +39,14 @@ export const MOTION_PRESETS: readonly MotionPreset[] = [
 	{ id: "zoom", label: "Zoom" },
 	{ id: "pop", label: "Pop" },
 	{ id: "spin", label: "Spin" },
+	{ id: "zoom-out", label: "Zoom out" },
+	{ id: "rotate", label: "Rotate" },
+	{ id: "swing", label: "Swing" },
+	{ id: "fade-left", label: "Fade left" },
+	{ id: "fade-right", label: "Fade right" },
+	{ id: "fade-up", label: "Fade up" },
+	{ id: "fade-down", label: "Fade down" },
+	{ id: "squeeze", label: "Squeeze" },
 ];
 
 /** How long an animation runs when the caller does not say. */

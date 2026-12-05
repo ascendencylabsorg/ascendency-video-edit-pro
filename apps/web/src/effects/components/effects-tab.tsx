@@ -5,6 +5,7 @@ import type { ParamValues } from "@/params";
 import type { Effect } from "@/effects/types";
 import type { EffectElement, VisualElement } from "@/timeline";
 import { effectsRegistry } from "@/effects";
+import { effectToTrackUpdates } from "@/effects/apply-to-all";
 import { useEditor } from "@/editor/use-editor";
 import { useElementPreview } from "@/timeline/hooks/use-element-preview";
 import {
@@ -18,12 +19,14 @@ import { PropertyParamField } from "@/components/editor/panels/properties/compon
 import { Button } from "@/components/ui/button";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
+	Copy01Icon,
 	Delete02Icon,
 	ViewIcon,
 	ViewOffSlashIcon,
 	MagicWand05Icon,
 } from "@hugeicons/core-free-icons";
 import { cn } from "@/utils/ui";
+import { generateUUID } from "@/utils/id";
 import { Separator } from "@/components/ui/separator";
 import { useAssetsPanelStore } from "@/components/editor/panels/assets/assets-panel-store";
 
@@ -109,6 +112,30 @@ export function ClipEffectsTab({
 			previewUpdates({ effects: updatedEffects });
 		};
 
+	const handleApplyToAll = ({ effect }: { effect: Effect }) => {
+		const sceneTracks = editor.scenes.getActiveScene().tracks;
+		const track = [
+			sceneTracks.main,
+			...sceneTracks.overlay,
+			...sceneTracks.audio,
+		].find((candidate) => candidate.id === trackId);
+		if (!track) {
+			return;
+		}
+
+		const updates = effectToTrackUpdates({
+			track,
+			sourceElementId: element.id,
+			effect,
+			makeId: generateUUID,
+		});
+		if (updates.length === 0) {
+			return;
+		}
+
+		editor.timeline.updateElements({ updates });
+	};
+
 	const handleDragStart = ({ index }: { index: number }) => setDragIndex(index);
 
 	const handleDragOver = ({
@@ -186,6 +213,7 @@ export function ClipEffectsTab({
 											effectId: effect.id,
 										})
 									}
+									onApplyToAll={() => handleApplyToAll({ effect })}
 									onRemove={() =>
 										editor.timeline.removeClipEffect({
 											trackId,
@@ -236,6 +264,7 @@ function EffectSection({
 	previewParam,
 	onCommit,
 	onToggle,
+	onApplyToAll,
 	onRemove,
 }: {
 	effect: Effect;
@@ -243,6 +272,7 @@ function EffectSection({
 	previewParam: (key: string) => (value: number | string | boolean) => void;
 	onCommit: () => void;
 	onToggle?: () => void;
+	onApplyToAll?: () => void;
 	onRemove?: () => void;
 }) {
 	const definition = effectsRegistry.get(effect.type);
@@ -266,6 +296,14 @@ function EffectSection({
 								<HugeiconsIcon
 									icon={effect.enabled ? ViewIcon : ViewOffSlashIcon}
 								/>
+							</Button>
+							<Button
+								variant="ghost"
+								size="icon"
+								aria-label={`Apply ${definition.name} to all clips on this track`}
+								onClick={onApplyToAll}
+							>
+								<HugeiconsIcon icon={Copy01Icon} />
 							</Button>
 							<Button
 								variant="ghost"

@@ -76,6 +76,14 @@ describe("MOTION_PRESETS", () => {
 			"zoom",
 			"pop",
 			"spin",
+			"zoom-out",
+			"rotate",
+			"swing",
+			"fade-left",
+			"fade-right",
+			"fade-up",
+			"fade-down",
+			"squeeze",
 		]);
 		expect(MOTION_PRESETS.map((preset) => preset.label)).toEqual([
 			"Fade",
@@ -86,6 +94,14 @@ describe("MOTION_PRESETS", () => {
 			"Zoom",
 			"Pop",
 			"Spin",
+			"Zoom out",
+			"Rotate",
+			"Swing",
+			"Fade left",
+			"Fade right",
+			"Fade up",
+			"Fade down",
+			"Squeeze",
 		]);
 	});
 

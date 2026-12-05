@@ -27,6 +27,14 @@ describe("exportSizeFor", () => {
 	});
 
 	test("lands on exact 16:9 sizes for a 1920x1080 canvas", () => {
+		expect(sizeFor({ width: 1920, height: 1080, resolution: "360p" })).toEqual({
+			width: 640,
+			height: 360,
+		});
+		expect(sizeFor({ width: 1920, height: 1080, resolution: "480p" })).toEqual({
+			width: 854,
+			height: 480,
+		});
 		expect(sizeFor({ width: 1920, height: 1080, resolution: "720p" })).toEqual({
 			width: 1280,
 			height: 720,
@@ -42,6 +50,10 @@ describe("exportSizeFor", () => {
 	});
 
 	test("scales by the short side for a portrait 1080x1920 canvas", () => {
+		expect(sizeFor({ width: 1080, height: 1920, resolution: "360p" })).toEqual({
+			width: 360,
+			height: 640,
+		});
 		expect(sizeFor({ width: 1080, height: 1920, resolution: "720p" })).toEqual({
 			width: 720,
 			height: 1280,
@@ -59,6 +71,13 @@ describe("exportSizeFor", () => {
 				height: 1080,
 			},
 		);
+	});
+
+	test("keeps a square canvas square at 480p", () => {
+		expect(sizeFor({ width: 1080, height: 1080, resolution: "480p" })).toEqual({
+			width: 480,
+			height: 480,
+		});
 	});
 
 	test("rounds an odd-sized scale to an even width near the target", () => {
@@ -94,6 +113,8 @@ describe("ExportResolution values", () => {
 	});
 
 	test("isExportResolution accepts known values and rejects unknown ones", () => {
+		expect(isExportResolution("360p")).toBe(true);
+		expect(isExportResolution("480p")).toBe(true);
 		expect(isExportResolution("4k")).toBe(true);
 		expect(isExportResolution("8k")).toBe(false);
 	});

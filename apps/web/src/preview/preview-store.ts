@@ -19,8 +19,10 @@ interface PreviewState {
 	activeGuide: GuideId | null;
 	overlays: PreviewOverlaysState;
 	gridConfig: GridConfig;
+	showOriginal: boolean;
 	toggleGuide: (guideId: GuideId) => void;
 	setGridConfig: (config: Partial<GridConfig>) => void;
+	setShowOriginal: ({ value }: { value: boolean }) => void;
 	setOverlayVisibility: ({
 		overlayId,
 		isVisible,
@@ -52,6 +54,7 @@ export const usePreviewStore = create<PreviewState>()(
 			activeGuide: null,
 			overlays: DEFAULT_PREVIEW_OVERLAYS,
 			gridConfig: DEFAULT_GRID_CONFIG,
+			showOriginal: false,
 			toggleGuide: (guideId) => {
 				set((state) => ({
 					activeGuide: state.activeGuide === guideId ? null : guideId,
@@ -61,6 +64,9 @@ export const usePreviewStore = create<PreviewState>()(
 				set((state) => ({
 					gridConfig: { ...state.gridConfig, ...config },
 				}));
+			},
+			setShowOriginal: ({ value }) => {
+				set({ showOriginal: value });
 			},
 			setOverlayVisibility: ({ overlayId, isVisible }) => {
 				set((state) => ({

@@ -220,6 +220,49 @@ function startValues({
 				"transform.rotate": resting.rotate - 180,
 				opacity: 0,
 			};
+		case "zoom-out":
+			return {
+				"transform.scaleX": resting.scaleX * 1.5,
+				"transform.scaleY": resting.scaleY * 1.5,
+				opacity: 0,
+			};
+		case "rotate":
+			return {
+				"transform.rotate": resting.rotate - 90,
+				"transform.scaleX": resting.scaleX * 0.8,
+				"transform.scaleY": resting.scaleY * 0.8,
+				opacity: 0,
+			};
+		case "swing":
+			return {
+				"transform.rotate": resting.rotate - 15,
+				opacity: 0,
+			};
+		case "fade-left":
+			return {
+				"transform.positionX": resting.positionX + side * canvas.width * 0.15,
+				opacity: 0,
+			};
+		case "fade-right":
+			return {
+				"transform.positionX": resting.positionX - side * canvas.width * 0.15,
+				opacity: 0,
+			};
+		case "fade-up":
+			return {
+				"transform.positionY": resting.positionY + side * canvas.height * 0.15,
+				opacity: 0,
+			};
+		case "fade-down":
+			return {
+				"transform.positionY": resting.positionY - side * canvas.height * 0.15,
+				opacity: 0,
+			};
+		case "squeeze":
+			return {
+				"transform.scaleX": resting.scaleX * 0.1,
+				opacity: 0,
+			};
 	}
 }
 

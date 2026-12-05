@@ -24,6 +24,7 @@ import { buildCaptionChunks } from "@/transcription/caption";
 import { insertCaptionChunksAsTextTrack } from "@/subtitles/insert";
 import { parseSubtitleFile } from "@/subtitles/parse";
 import { FindReplaceSection } from "@/subtitles/components/find-replace-section";
+import { CaptionListSection } from "@/subtitles/components/caption-list-section";
 import { Spinner } from "@/components/ui/spinner";
 import {
 	Section,
@@ -340,6 +341,7 @@ export function Captions() {
 				</SectionContent>
 			</Section>
 			<FindReplaceSection />
+			<CaptionListSection />
 		</PanelView>
 	);
 }
