@@ -15,6 +15,7 @@ pub const EFFECT_SHADERS: &[(&str, &str)] = &[
     ("hsl", include_str!("shaders/hsl.wgsl")),
     ("curves", include_str!("shaders/curves.wgsl")),
     ("colour-adjust", include_str!("shaders/colour_adjust.wgsl")),
+    ("denoise", include_str!("shaders/denoise.wgsl")),
 ];
 
 pub struct ApplyEffectsOptions<'a> {
@@ -571,6 +572,54 @@ fn pack_effect_uniforms(
                 }
                 packed[slot * 4..slot * 4 + 4].copy_from_slice(values);
             }
+            Ok(bytemuck::bytes_of(&packed).to_vec())
+        }
+        "denoise" => {
+            for name in pass.uniforms.keys() {
+                if name != "u_denoise" {
+                    return Err(EffectsError::UnsupportedUniform {
+                        shader: pass.shader.clone(),
+                        uniform: name.clone(),
+                    });
+                }
+            }
+            let value =
+                pass.uniforms
+                    .get("u_denoise")
+                    .ok_or_else(|| EffectsError::MissingUniform {
+                        shader: pass.shader.clone(),
+                        uniform: "u_denoise".to_string(),
+                    })?;
+            let UniformValue::Vector(values) = value else {
+                return Err(EffectsError::InvalidVectorUniform {
+                    shader: pass.shader.clone(),
+                    uniform: "u_denoise".to_string(),
+                    expected_length: 4,
+                });
+            };
+            if values.len() != 4 {
+                return Err(EffectsError::InvalidVectorUniform {
+                    shader: pass.shader.clone(),
+                    uniform: "u_denoise".to_string(),
+                    expected_length: 4,
+                });
+            }
+            if values.iter().any(|value| !value.is_finite()) {
+                return Err(EffectsError::NonFiniteUniform {
+                    shader: pass.shader.clone(),
+                    uniform: "u_denoise".to_string(),
+                });
+            }
+            let packed: [f32; 8] = [
+                width as f32,
+                height as f32,
+                0.0,
+                0.0,
+                values[0],
+                values[1],
+                values[2],
+                values[3],
+            ];
             Ok(bytemuck::bytes_of(&packed).to_vec())
         }
         _ => Err(EffectsError::UnknownEffectShader {
