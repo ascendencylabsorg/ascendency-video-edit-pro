@@ -59,6 +59,8 @@ describe("loop presets", () => {
 			"float",
 			"wobble",
 			"shake",
+			"bounce",
+			"breathe",
 		]);
 		expect(LOOP_PRESETS.map((preset) => preset.label)).toEqual([
 			"Pulse",
@@ -66,14 +68,17 @@ describe("loop presets", () => {
 			"Float",
 			"Wobble",
 			"Shake",
+			"Bounce",
+			"Breathe",
 		]);
 	});
 
-	test("ends with the shake preset", () => {
-		expect(LOOP_PRESETS[LOOP_PRESETS.length - 1]).toEqual({
-			id: "shake",
-			label: "Shake",
-		});
+	test("ends with the shake, bounce and breathe presets", () => {
+		expect(LOOP_PRESETS.slice(-3).map((preset) => preset.label)).toEqual([
+			"Shake",
+			"Bounce",
+			"Breathe",
+		]);
 	});
 
 	test("has the default period and easing curve", () => {
@@ -205,6 +210,60 @@ describe("planLoop", () => {
 		expect(
 			valuesOf({ plans, path: "transform.positionX" }).slice(0, 4),
 		).toEqual([0, 8, 0, -8]);
+	});
+
+	test("bounce hops the clip up twice a second", () => {
+		const plans = planFor({
+			presetId: "bounce",
+			elementDuration: 144_000,
+			resting: { ...RESTING, positionY: 10 },
+		});
+
+		expect(LOOP_PERIOD_SECONDS.bounce).toBe(0.6);
+		expect(plans.map((plan) => plan.path)).toEqual(["transform.positionY"]);
+
+		// A 0.6 s period is 72_000 ticks, so a one-sided wave keys every 36_000.
+		expect(timesOf({ plans, path: "transform.positionY" })).toEqual([
+			0, 36_000, 72_000, 108_000, 144_000,
+		]);
+		// Negative Y is up: the peak lifts the clip 24 above its resting 10.
+		expect(valuesOf({ plans, path: "transform.positionY" })).toEqual([
+			10, -14, 10, -14, 10,
+		]);
+	});
+
+	test("breathe swells the scale slowly on both axes", () => {
+		const plans = planFor({
+			presetId: "breathe",
+			elementDuration: 720_000,
+			resting: { ...RESTING, scaleX: 2, scaleY: 2 },
+		});
+
+		expect(LOOP_PERIOD_SECONDS.breathe).toBe(3);
+		expect(plans.map((plan) => plan.path)).toEqual([
+			"transform.scaleX",
+			"transform.scaleY",
+		]);
+
+		// A 3 s period is 360_000 ticks, so a one-sided wave keys every 180_000.
+		expect(timesOf({ plans, path: "transform.scaleX" })).toEqual([
+			0, 180_000, 360_000, 540_000, 720_000,
+		]);
+		expect(valuesOf({ plans, path: "transform.scaleX" })).toEqual([
+			2, 2.06, 2, 2.06, 2,
+		]);
+		expect(valuesOf({ plans, path: "transform.scaleY" })).toEqual([
+			2, 2.06, 2, 2.06, 2,
+		]);
+	});
+
+	test("breathe caps its long period to a short clip", () => {
+		const plans = planFor({ presetId: "breathe", elementDuration: 120_000 });
+
+		expect(timesOf({ plans, path: "transform.scaleX" })).toEqual([
+			0, 60_000, 120_000,
+		]);
+		expect(valuesOf({ plans, path: "transform.scaleX" })).toEqual([1, 1.03, 1]);
 	});
 
 	test("pulse keeps the one second default period", () => {
