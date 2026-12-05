@@ -1,2 +1,2 @@
 [test]
-preload = ["./test/wasm-preload.ts"]
+preload = ["./test/wasm-preload.ts", "./test/canvas-preload.ts"]
