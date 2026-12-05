@@ -51,10 +51,12 @@ import {
 	Layers01Icon,
 	Chart03Icon,
 	Unlink02Icon,
+	Clock01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { OcRippleIcon } from "@/components/icons";
 import { GraphEditorPopover } from "./graph-editor/popover";
+import { HistoryPopover } from "@/history/components/history-popover";
 import { PopoverTrigger } from "@/components/ui/popover";
 import { useGraphEditorController } from "./graph-editor/use-controller";
 
@@ -294,6 +296,18 @@ function ToolbarLeftSection() {
 							}
 						/>
 					</GraphEditorPopover>
+				)}
+
+				{visibleItemIdSet.has("history") && (
+					<HistoryPopover>
+						<ToolbarButton
+							icon={<HugeiconsIcon icon={Clock01Icon} />}
+							tooltip="History"
+							buttonWrapper={(button) => (
+								<PopoverTrigger asChild>{button}</PopoverTrigger>
+							)}
+						/>
+					</HistoryPopover>
 				)}
 			</TooltipProvider>
 		</div>
