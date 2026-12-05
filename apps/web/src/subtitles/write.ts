@@ -128,6 +128,16 @@ function escapeVttText({ text }: { text: string }): string {
 	);
 }
 
+/** Cue texts as plain lines, ordered by start, trimmed, blanks dropped. */
+export function writePlainText({ lines }: { lines: CaptionLine[] }): string {
+	return lines
+		.slice()
+		.sort((a, b) => a.start - b.start)
+		.map((line) => line.text.trim())
+		.filter((text) => text.length > 0)
+		.join("\n");
+}
+
 export function writeSrt({ lines }: { lines: CaptionLine[] }): string {
 	return lines
 		.map(
