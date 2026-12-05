@@ -22,7 +22,7 @@ import {
 	bookmarkSourceSeconds,
 	shotTimesOnTimeline,
 } from "@/timeline/bookmarks";
-import { shotRows, type ShotRow } from "@/media-index/shot-list";
+import { shotListText, shotRows, type ShotRow } from "@/media-index/shot-list";
 import { hasMediaId } from "@/timeline/element-utils";
 import { mediaTime } from "@/wasm";
 import type { VideoElement } from "@/timeline";
@@ -221,23 +221,42 @@ export function ScenesTab({
 						</Button>
 					</div>
 					{shots.length > 0 && (
-						<div className="flex flex-col gap-1">
-							{shots.map((row) => (
-								<Button
-									key={row.index}
-									variant="ghost"
-									size="sm"
-									className="h-7 justify-start text-xs"
-									onClick={() =>
-										editor.playback.seek({
-											time: mediaTime({ ticks: row.start }),
-										})
+						<>
+							<div className="flex flex-col gap-1">
+								{shots.map((row) => (
+									<Button
+										key={row.index}
+										variant="ghost"
+										size="sm"
+										className="h-7 justify-start text-xs"
+										onClick={() =>
+											editor.playback.seek({
+												time: mediaTime({ ticks: row.start }),
+											})
+										}
+									>
+										{row.label}
+									</Button>
+								))}
+							</div>
+							<Button
+								variant="ghost"
+								size="sm"
+								className="h-7 justify-start text-xs"
+								onClick={async () => {
+									try {
+										await navigator.clipboard.writeText(
+											shotListText({ rows: shots }),
+										);
+										toast.success(`Copied ${shots.length} shots`);
+									} catch {
+										toast.error("Could not copy the shot list.");
 									}
-								>
-									{row.label}
-								</Button>
-							))}
-						</div>
+								}}
+							>
+								Copy shot list
+							</Button>
+						</>
 					)}
 				</SectionFields>
 			</SectionContent>
