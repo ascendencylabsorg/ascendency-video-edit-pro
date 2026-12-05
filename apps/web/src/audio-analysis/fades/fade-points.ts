@@ -28,13 +28,7 @@ function assertFiniteNonNegative({
 	}
 }
 
-function fadeTimes({
-	from,
-	to,
-}: {
-	from: number;
-	to: number;
-}): number[] {
+function fadeTimes({ from, to }: { from: number; to: number }): number[] {
 	const step = 1 / FADE_POINTS_PER_SECOND;
 	const times: number[] = [];
 	for (let index = 0; ; index++) {
@@ -67,7 +61,9 @@ export function fadeGainPoints({
 	assertFiniteNonNegative({ value: inSeconds, name: "inSeconds" });
 	assertFiniteNonNegative({ value: outSeconds, name: "outSeconds" });
 	if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
-		throw new RangeError("durationSeconds must be a finite number greater than 0");
+		throw new RangeError(
+			"durationSeconds must be a finite number greater than 0",
+		);
 	}
 
 	const { inSeconds: fadeInSeconds, outSeconds: fadeOutSeconds } =

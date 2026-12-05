@@ -80,9 +80,9 @@ test("writes a linear fade in offset by the base volume", () => {
 	expect(
 		keyframes.find((keyframe) => Number(keyframe.time) === 120_000)?.value,
 	).toBe(-3);
-	expect(keyframes.every((keyframe) => keyframe.interpolation === "linear")).toBe(
-		true,
-	);
+	expect(
+		keyframes.every((keyframe) => keyframe.interpolation === "linear"),
+	).toBe(true);
 });
 
 test("keeps ducking keyframes in the flat middle and replaces ones inside the fade", () => {
@@ -148,9 +148,8 @@ test("keeps a keyframe in the flat middle when fading out too", () => {
 
 	const keyframes = volumeKeyframes({ editor });
 	expect(
-		keyframes.find(
-			(keyframe) => Number(keyframe.time) === 5 * TICKS_PER_SECOND,
-		)?.value,
+		keyframes.find((keyframe) => Number(keyframe.time) === 5 * TICKS_PER_SECOND)
+			?.value,
 	).toBe(-15);
 	expect(keyframes[keyframes.length - 1]?.value).toBe(-60);
 });

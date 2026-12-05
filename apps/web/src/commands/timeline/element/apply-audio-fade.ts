@@ -99,8 +99,7 @@ export class ApplyAudioFadeCommand extends Command {
 						}
 						const time = Number(keyframe.time);
 						const inFadeIn = fade.inSeconds > 0 && time <= fadeInEnd;
-						const inFadeOut =
-							fade.outSeconds > 0 && time >= fadeOutStart;
+						const inFadeOut = fade.outSeconds > 0 && time >= fadeOutStart;
 						return inFadeIn || inFadeOut;
 					},
 				);
