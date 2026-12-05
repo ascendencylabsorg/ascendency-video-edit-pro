@@ -4,9 +4,11 @@ import {
 	KEN_BURNS_PAN,
 	KEN_BURNS_PRESETS,
 	KEN_BURNS_SCALE,
+	KEN_BURNS_SCOPES,
 	KEN_BURNS_STRENGTHS,
 	type KenBurnsPresetId,
 	type KenBurnsStrengthId,
+	kenBurnsImageIds,
 	planKenBurns,
 } from "../ken-burns";
 
@@ -72,6 +74,43 @@ describe("ken burns presets", () => {
 	test("has the documented scale and pan distances", () => {
 		expect(KEN_BURNS_SCALE).toBe(1.15);
 		expect(KEN_BURNS_PAN).toBe(60);
+	});
+});
+
+describe("KEN_BURNS_SCOPES", () => {
+	test("offers the clip and track scopes in display order", () => {
+		expect(KEN_BURNS_SCOPES.map((scope) => scope.id)).toEqual(["clip", "track"]);
+	});
+});
+
+describe("kenBurnsImageIds", () => {
+	test("lists image ids only, ordered by start time", () => {
+		const elements = [
+			{ id: "video", type: "video", startTime: 0 },
+			{ id: "B", type: "image", startTime: 240_000 },
+			{ id: "text", type: "text", startTime: 0 },
+			{ id: "A", type: "image", startTime: 0 },
+		];
+
+		expect(kenBurnsImageIds({ elements })).toEqual(["A", "B"]);
+	});
+
+	test("an empty track yields no ids", () => {
+		expect(kenBurnsImageIds({ elements: [] })).toEqual([]);
+	});
+
+	test("leaves the input list untouched", () => {
+		const elements = [
+			{ id: "B", type: "image", startTime: 240_000 },
+			{ id: "video", type: "video", startTime: 0 },
+			{ id: "A", type: "image", startTime: 0 },
+		];
+		const snapshot = structuredClone(elements);
+
+		kenBurnsImageIds({ elements });
+
+		expect(elements).toEqual(snapshot);
+		expect(elements.map((element) => element.id)).toEqual(["B", "video", "A"]);
 	});
 });
 
