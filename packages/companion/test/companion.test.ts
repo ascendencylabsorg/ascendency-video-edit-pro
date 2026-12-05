@@ -77,7 +77,7 @@ beforeAll(async () => {
 afterAll(() => proc.kill());
 
 describe("companion", () => {
-	test("speaks MCP: initialize records the agent's name and lists exactly seven tools", async () => {
+	test("speaks MCP: initialize records the agent's name and lists exactly eight tools", async () => {
 		const init = await mcp("initialize", {
 			protocolVersion: "2025-06-18",
 			clientInfo: { name: "claude-code", version: "test" },
@@ -98,6 +98,7 @@ describe("companion", () => {
 			"propose_edit_plan",
 			"get_edit_history",
 			"list_bookmarks",
+			"get_playhead",
 		]);
 	});
 

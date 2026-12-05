@@ -264,6 +264,11 @@ const toolSchemas: Record<AgentTool, object> = {
 		properties: {},
 		additionalProperties: false,
 	},
+	get_playhead: {
+		type: "object",
+		properties: {},
+		additionalProperties: false,
+	},
 };
 
 const write = (message: object) =>
