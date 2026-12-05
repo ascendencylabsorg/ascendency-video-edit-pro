@@ -1,0 +1,113 @@
+import { importFcpxml } from "@/interchange/fcpxml/import";
+import {
+	importOtioTimeline,
+	type ImportMediaAsset,
+	type ImportOtioResult,
+} from "@/interchange/otio/import";
+import { parseOtio } from "@/interchange/otio/validate";
+import type { TScene } from "@/timeline/types";
+
+/** A timeline file larger than this is not one anyone could edit, and not one we read. */
+export const MAX_TIMELINE_FILE_BYTES = 50_000_000;
+
+export type TimelineImportKind = "otio" | "fcpxml";
+
+export interface ImportTimelineFileTextInput {
+	text: string;
+	kind: TimelineImportKind;
+	fileName: string;
+	mediaAssets: ImportMediaAsset[];
+	makeId: () => string;
+}
+
+export type ImportTimelineFileTextResult =
+	| {
+			ok: true;
+			scene: Omit<TScene, "createdAt" | "updatedAt">;
+			warnings: string[];
+			unmatched: string[];
+	  }
+	| { ok: false; error: string };
+
+/** Which importer a file name belongs to, from its extension alone. */
+export function kindFromFileName({
+	name,
+}: {
+	name: string;
+}): TimelineImportKind | undefined {
+	const lower = name.toLowerCase();
+	if (lower.endsWith(".otio")) return "otio";
+	if (lower.endsWith(".fcpxml") || lower.endsWith(".xml")) return "fcpxml";
+	return undefined;
+}
+
+/** `"My edit.fcpxml"` -> `"My edit"`; a file with no extension keeps its whole name. */
+function nameWithoutExtension({ fileName }: { fileName: string }): string {
+	const dot = fileName.lastIndexOf(".");
+	return dot === -1 ? fileName : fileName.slice(0, dot);
+}
+
+/** What the importers call a timeline that carries no name of its own. */
+const NAMELESS_TIMELINE = "Imported timeline";
+
+/**
+ * The imported scene decides its name when it has one; otherwise the file does.
+ * A scene is never named nothing. A timeline the importers had to name
+ * themselves did not really carry a name, so the file's name is better.
+ */
+function sceneNameFor({
+	importedName,
+	fileName,
+}: {
+	importedName: string;
+	fileName: string;
+}): string {
+	const imported = importedName.trim();
+	if (imported.length > 0 && imported !== NAMELESS_TIMELINE) {
+		return importedName;
+	}
+	const fromFile = nameWithoutExtension({ fileName }).trim();
+	return fromFile.length > 0 ? fromFile : NAMELESS_TIMELINE;
+}
+
+/**
+ * Untrusted timeline text in, a scene ready to be added to the project out.
+ * Pure: reads only its arguments, and never makes the imported scene main.
+ */
+export function importTimelineFileText({
+	text,
+	kind,
+	fileName,
+	mediaAssets,
+	makeId,
+}: ImportTimelineFileTextInput): ImportTimelineFileTextResult {
+	let imported: ImportOtioResult;
+	let warnings: string[];
+
+	if (kind === "otio") {
+		const parsed = parseOtio(text);
+		if (!parsed.ok) return { ok: false, error: parsed.error };
+		imported = importOtioTimeline({
+			timeline: parsed.timeline,
+			mediaAssets,
+			makeId,
+		});
+		warnings = [...parsed.warnings, ...imported.warnings];
+	} else {
+		const result = importFcpxml({ text, mediaAssets, makeId });
+		if (!result.ok) return { ok: false, error: result.error };
+		imported = result.result;
+		warnings = [...imported.warnings];
+	}
+
+	return {
+		ok: true,
+		scene: {
+			...imported.scene,
+			name: sceneNameFor({ importedName: imported.scene.name, fileName }),
+			isMain: false,
+		},
+		warnings,
+		unmatched: imported.unmatched,
+	};
+}

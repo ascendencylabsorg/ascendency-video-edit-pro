@@ -1,4 +1,5 @@
 export { CreateSceneCommand } from "./create-scene";
+export { ImportSceneCommand } from "./import-scene";
 export { DeleteSceneCommand } from "./delete-scene";
 export { RenameSceneCommand } from "./rename-scene";
 export { ToggleBookmarkCommand } from "./toggle-bookmark";
