@@ -2,7 +2,9 @@ import { describe, expect, it } from "bun:test";
 import {
 	DEFAULT_TARGET_LUFS,
 	type LoudnessMeasurement,
+	UNITY_VOLUME_DB,
 	planLoudnessNormalization,
+	resetVolumeChange,
 } from "..";
 
 function measurement({
@@ -142,5 +144,20 @@ describe("planLoudnessNormalization", () => {
 			"silence",
 			"third",
 		]);
+	});
+});
+
+describe("resetVolumeChange", () => {
+	it("targets unity gain for a single clip", () => {
+		expect(resetVolumeChange({ trackId: "t", elementId: "e" })).toEqual({
+			trackId: "t",
+			elementId: "e",
+			volumeDb: 0,
+			clamped: false,
+		});
+	});
+
+	it("uses unity gain as the reset volume", () => {
+		expect(UNITY_VOLUME_DB).toBe(0);
 	});
 });
