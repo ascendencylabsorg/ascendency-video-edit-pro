@@ -6,12 +6,13 @@ import {
 	type ImportOtioResult,
 } from "@/interchange/otio/import";
 import { parseOtio } from "@/interchange/otio/validate";
+import { parseXmeml, xmemlToOtio } from "@/interchange/xmeml/import";
 import type { TScene } from "@/timeline/types";
 
 /** A timeline file larger than this is not one anyone could edit, and not one we read. */
 export const MAX_TIMELINE_FILE_BYTES = 50_000_000;
 
-export type TimelineImportKind = "otio" | "fcpxml" | "edl";
+export type TimelineImportKind = "otio" | "fcpxml" | "xmeml" | "edl";
 
 export interface ImportTimelineFileTextInput {
 	text: string;
@@ -41,6 +42,26 @@ export function kindFromFileName({
 	if (lower.endsWith(".fcpxml") || lower.endsWith(".xml")) return "fcpxml";
 	if (lower.endsWith(".edl")) return "edl";
 	return undefined;
+}
+
+/** How much of the file is read to tell the two XML formats apart. */
+const XML_KIND_PEEK = 2000;
+
+/**
+ * Which importer a file belongs to. The extension decides, except that both
+ * Final Cut Pro 7 XML and FCPXML are ".xml": the root element tells them apart.
+ */
+export function kindFromFile({
+	name,
+	text,
+}: {
+	name: string;
+	text: string;
+}): TimelineImportKind | undefined {
+	const kind = kindFromFileName({ name });
+	if (kind !== "fcpxml") return kind;
+	const head = text.slice(0, XML_KIND_PEEK);
+	return head.includes("<xmeml") ? "xmeml" : kind;
 }
 
 /** `"My edit.fcpxml"` -> `"My edit"`; a file with no extension keeps its whole name. */
@@ -110,6 +131,19 @@ export function importTimelineFileText({
 		if (!parsed.ok) return { ok: false, error: parsed.error };
 		imported = importOtioTimeline({
 			timeline: parsed.timeline,
+			mediaAssets,
+			makeId,
+		});
+		warnings = [...parsed.warnings, ...imported.warnings];
+	} else if (kind === "xmeml") {
+		const parsed = parseXmeml({ text });
+		if (!parsed.ok) return { ok: false, error: parsed.error };
+		imported = importOtioTimeline({
+			timeline: xmemlToOtio({
+				title: parsed.title,
+				events: parsed.events,
+				fps: parsed.fps,
+			}),
 			mediaAssets,
 			makeId,
 		});
