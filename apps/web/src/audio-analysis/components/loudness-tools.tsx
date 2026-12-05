@@ -24,6 +24,7 @@ import {
 	UNITY_VOLUME_DB,
 	planLoudnessNormalization,
 	resetVolumeChange,
+	resetVolumeChanges,
 } from "@/audio-analysis/loudness/normalize";
 import {
 	LOUDNESS_TARGETS,
@@ -32,8 +33,10 @@ import {
 	type LoudnessTargetId,
 } from "@/audio-analysis/loudness/targets";
 import { NormalizeLoudnessCommand } from "@/commands/timeline/element/normalize-loudness";
+import { fadeTargetIds } from "@/audio-analysis/fades/fade-targets";
 import { createAudioContext } from "@/media/audio";
 import { hasMediaId } from "@/timeline/element-utils";
+import { findTrackInSceneTracks } from "@/timeline/track-element-update";
 import type { AudioElement, VideoElement } from "@/timeline";
 
 type MeasuredLoudness = { lufs: number; truePeakDb: number };
@@ -159,6 +162,33 @@ export function LoudnessTools({
 		}
 	};
 
+	const resetTrackVolume = () => {
+		const ids = fadeTargetIds({
+			elements:
+				findTrackInSceneTracks({
+					tracks: editor.scenes.getActiveScene().tracks,
+					trackId,
+				})?.elements ?? [],
+		});
+		if (ids.length === 0) {
+			toast.info("No sound clips on this track.");
+			return;
+		}
+		try {
+			editor.command.execute({
+				command: new NormalizeLoudnessCommand({
+					changes: resetVolumeChanges({ trackId, elementIds: ids }),
+				}),
+			});
+			toast.success(
+				`Volume reset to 0 dB on ${ids.length} clip${ids.length === 1 ? "" : "s"}`,
+			);
+		} catch (error) {
+			console.error(error);
+			toast.error("Could not reset the volume.");
+		}
+	};
+
 	return (
 		<Section collapsible sectionKey={`${element.id}:loudness`}>
 			<SectionHeader>
@@ -244,6 +274,14 @@ export function LoudnessTools({
 							onClick={resetVolume}
 						>
 							Reset volume
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={resetTrackVolume}
+						>
+							Reset every clip on this track
 						</Button>
 					</div>
 				</SectionFields>

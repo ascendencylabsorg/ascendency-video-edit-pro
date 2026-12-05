@@ -89,6 +89,19 @@ export function resetVolumeChange({
 	return { trackId, elementId, volumeDb: UNITY_VOLUME_DB, clamped: false };
 }
 
+/**
+ * Changes that return every listed clip on a track to its recorded level.
+ */
+export function resetVolumeChanges({
+	trackId,
+	elementIds,
+}: {
+	trackId: string;
+	elementIds: readonly string[];
+}): VolumeChange[] {
+	return elementIds.map((elementId) => resetVolumeChange({ trackId, elementId }));
+}
+
 function clamp({
 	value,
 	min,
