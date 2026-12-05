@@ -42,14 +42,16 @@ describe("curveChoiceOf", () => {
 
 describe("SPEED_CURVE_OPTIONS", () => {
 	test("lists None first then every preset in key order", () => {
-		expect(SPEED_CURVE_OPTIONS).toHaveLength(7);
+		expect(SPEED_CURVE_OPTIONS).toHaveLength(9);
 		expect(SPEED_CURVE_OPTIONS[0]).toEqual({ value: NO_CURVE, label: "None" });
 		expect(SPEED_CURVE_OPTIONS.map((option) => option.label)).toEqual([
 			"None",
 			"Ramp up",
 			"Ramp down",
+			"Montage",
 			"Hero",
 			"Bullet time",
+			"Jump cut",
 			"Flash in",
 			"Flash out",
 		]);

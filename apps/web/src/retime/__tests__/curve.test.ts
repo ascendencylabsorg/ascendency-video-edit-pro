@@ -18,8 +18,10 @@ import type { RetimeConfig, SpeedCurve } from "@/timeline";
 const PRESET_IDS: SpeedCurvePresetId[] = [
 	"ramp-up",
 	"ramp-down",
+	"montage",
 	"hero",
 	"bullet-time",
+	"jump-cut",
 	"flash-in",
 	"flash-out",
 ];
