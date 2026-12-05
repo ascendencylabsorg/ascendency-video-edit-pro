@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+	isTransitionBookmark,
 	TRANSITION_BOOKMARK_COLOR,
 	TRANSITION_BOOKMARK_NOTE,
 	transitionCutTicks,
@@ -57,5 +58,23 @@ describe("transition bookmark constants", () => {
 	test("names and colours transition bookmarks", () => {
 		expect(TRANSITION_BOOKMARK_NOTE).toBe("Transition");
 		expect(TRANSITION_BOOKMARK_COLOR).toBe("#F472B6");
+	});
+});
+
+describe("isTransitionBookmark", () => {
+	test("matches the transition bookmark note", () => {
+		expect(isTransitionBookmark({ note: "Transition" })).toBe(true);
+	});
+
+	test("rejects the clip bookmark note", () => {
+		expect(isTransitionBookmark({ note: "Clip" })).toBe(false);
+	});
+
+	test("rejects a missing note", () => {
+		expect(isTransitionBookmark({})).toBe(false);
+	});
+
+	test("is case sensitive", () => {
+		expect(isTransitionBookmark({ note: "transition" })).toBe(false);
 	});
 });

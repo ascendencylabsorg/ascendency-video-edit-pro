@@ -346,6 +346,19 @@ export function ScenesTab({
 		toast.success(`Cleared ${n} bookmark${n === 1 ? "" : "s"}`);
 	};
 
+	const clearTransitionBookmarks = () => {
+		const command = new ClearBookmarksCommand({
+			note: TRANSITION_BOOKMARK_NOTE,
+		});
+		editor.command.execute({ command });
+		const n = command.getRemovedCount();
+		if (n === 0) {
+			toast.info("No transition bookmarks to clear.");
+			return;
+		}
+		toast.success(`Cleared ${n} bookmark${n === 1 ? "" : "s"}`);
+	};
+
 	const jumpToBookmark = ({
 		direction,
 	}: {
@@ -490,6 +503,14 @@ export function ScenesTab({
 							onClick={clearClipBookmarks}
 						>
 							Clear clip bookmarks
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={clearTransitionBookmarks}
+						>
+							Clear transition bookmarks
 						</Button>
 						<Button
 							variant="ghost"
