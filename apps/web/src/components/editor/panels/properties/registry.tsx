@@ -22,12 +22,14 @@ import {
 	MusicNote03Icon,
 	MagicWand05Icon,
 	DashboardSpeed02Icon,
+	Motion02Icon,
 } from "@hugeicons/core-free-icons";
 import { ElementParamsTab } from "./components/element-params-tab";
 import { ClipEffectsTab, StandaloneEffectTab } from "@/effects/components/effects-tab";
 import { MasksTab } from "@/masks/components/masks-tab";
 import { SpeedTab } from "@/speed/components/speed-tab";
 import { TransitionTab } from "@/transitions/components/transition-tab";
+import { AnimationsTab } from "@/motion/components/animations-tab";
 import { SilenceTools } from "@/audio-analysis/components/silence-tools";
 import { GraphicTab } from "@/graphics/components/graphic-tab";
 import { OcShapesIcon } from "@/components/icons";
@@ -104,6 +106,21 @@ function buildTransformTab({
 				paramKeys={TRANSFORM_PARAM_KEYS}
 				sectionKey="transform"
 			/>
+		),
+	};
+}
+
+function buildAnimationsTab({
+	element,
+}: {
+	element: VisualElement;
+}): PropertiesTabDef {
+	return {
+		id: "animations",
+		label: "Animations",
+		icon: <HugeiconsIcon icon={Motion02Icon} size={16} />,
+		content: ({ trackId }) => (
+			<AnimationsTab element={element} trackId={trackId} />
 		),
 	};
 }
@@ -261,6 +278,7 @@ function getTextConfig({
 		tabs: [
 			buildTextTab({ element }),
 			buildTransformTab({ element }),
+			buildAnimationsTab({ element }),
 			buildBlendingTab({ element }),
 		],
 	};
@@ -278,6 +296,7 @@ function getVideoConfig({
 		defaultTab: "transform",
 		tabs: [
 			buildTransformTab({ element }),
+			buildAnimationsTab({ element }),
 			...(showAudioTab ? [buildAudioTab({ element })] : []),
 			buildSpeedTab({ element }),
 			buildBlendingTab({ element }),
@@ -297,6 +316,7 @@ function getImageConfig({
 		defaultTab: "transform",
 		tabs: [
 			buildTransformTab({ element }),
+			buildAnimationsTab({ element }),
 			buildBlendingTab({ element }),
 			buildMasksTab({ element }),
 			buildClipEffectsTab({ element }),
@@ -314,6 +334,7 @@ function getStickerConfig({
 		defaultTab: "transform",
 		tabs: [
 			buildTransformTab({ element }),
+			buildAnimationsTab({ element }),
 			buildBlendingTab({ element }),
 			buildClipEffectsTab({ element }),
 		],
