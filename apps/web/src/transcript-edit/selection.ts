@@ -27,3 +27,31 @@ export function invertSelection({
 	}
 	return next;
 }
+
+/**
+ * The marked words as one line of text.
+ *
+ * Indexes in `deleted` that fall outside `words` are skipped, each remaining
+ * word is trimmed, and the results are joined with a single space in ascending
+ * index order. Nothing marked means an empty string.
+ */
+export function markedWordsText({
+	words,
+	deleted,
+}: {
+	words: readonly { text: string }[];
+	deleted: ReadonlySet<number>;
+}): string {
+	const marked: string[] = [];
+	for (const index of [...deleted].sort((left, right) => left - right)) {
+		const word = words[index];
+		if (!word) continue;
+
+		const text = word.text.trim();
+		if (text !== "") {
+			marked.push(text);
+		}
+	}
+
+	return marked.join(" ");
+}
