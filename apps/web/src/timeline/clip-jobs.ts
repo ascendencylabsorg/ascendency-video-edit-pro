@@ -54,6 +54,24 @@ export function useClipJob({
 	return useClipJobsStore((state) => state.jobs[elementId]);
 }
 
+export function trackClipJob({
+	elementId,
+	label,
+}: {
+	elementId: string;
+	label: string;
+}): {
+	onProgress: (fraction: number) => void;
+	end: () => void;
+} {
+	const { startJob, setJobProgress, endJob } = useClipJobsStore.getState();
+	startJob({ elementId, label });
+	return {
+		onProgress: (fraction) => setJobProgress({ elementId, progress: fraction }),
+		end: () => endJob({ elementId }),
+	};
+}
+
 export function jobText({ job }: { job: ClipJob }): string {
 	return `${job.label} ${Math.round(job.progress * 100)}%`;
 }

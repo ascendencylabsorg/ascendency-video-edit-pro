@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "bun:test";
-import { jobText, useClipJobsStore } from "@/timeline/clip-jobs";
+import { jobText, trackClipJob, useClipJobsStore } from "@/timeline/clip-jobs";
 
 const actions = () => useClipJobsStore.getState();
 const jobs = () => useClipJobsStore.getState().jobs;
@@ -45,4 +45,38 @@ test("keeps jobs independent and ends only its own", () => {
 
 	expect(jobs().a).toBeUndefined();
 	expect(jobs().b).toEqual({ label: "Stabilising", progress: 0.8 });
+});
+
+test("trackClipJob starts a job straight away", () => {
+	trackClipJob({ elementId: "a", label: "Reframing" });
+
+	expect(jobs().a).toEqual({ label: "Reframing", progress: 0 });
+});
+
+test("trackClipJob forwards progress and clamps it", () => {
+	const job = trackClipJob({ elementId: "a", label: "Reframing" });
+
+	job.onProgress(0.5);
+	expect(jobs().a?.progress).toBe(0.5);
+
+	job.onProgress(2);
+	expect(jobs().a?.progress).toBe(1);
+
+	job.onProgress(-1);
+	expect(jobs().a?.progress).toBe(0);
+});
+
+test("trackClipJob ends the job once and again harmlessly", () => {
+	const job = trackClipJob({ elementId: "a", label: "Reframing" });
+
+	job.end();
+	expect(jobs().a).toBeUndefined();
+
+	expect(() => job.end()).not.toThrow();
+});
+
+test("renders the job label with a rounded percentage", () => {
+	expect(jobText({ job: { label: "Reframing", progress: 0.256 } })).toBe(
+		"Reframing 26%",
+	);
 });

@@ -13,6 +13,7 @@ import {
 } from "@/components/section";
 import { useEditor } from "@/editor/use-editor";
 import { followObject, stopFollowing } from "@/tracking/follow-clip";
+import { trackClipJob } from "@/timeline/clip-jobs";
 import type { TextElement } from "@/timeline";
 
 const POSITION_PATHS = ["transform.positionX", "transform.positionY"];
@@ -38,12 +39,16 @@ export function FollowSection({
 	const run = async () => {
 		setBusy(true);
 		setProgress(0);
+		const job = trackClipJob({ elementId: element.id, label: "Following" });
 		try {
 			const result = await followObject({
 				editor,
 				element,
 				trackId,
-				onProgress: setProgress,
+				onProgress: (fraction) => {
+					setProgress(fraction);
+					job.onProgress(fraction);
+				},
 			});
 			if (!result) return;
 			toast.success(`Followed the object for ${result.frames} frames`);
@@ -51,6 +56,7 @@ export function FollowSection({
 			toast.error("Could not follow an object in this clip.");
 			console.error(error);
 		} finally {
+			job.end();
 			setBusy(false);
 		}
 	};

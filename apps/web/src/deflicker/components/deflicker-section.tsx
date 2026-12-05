@@ -16,6 +16,7 @@ import {
 	hasDeflickerFix,
 	removeDeflicker,
 } from "@/deflicker/deflicker-clip";
+import { trackClipJob } from "@/timeline/clip-jobs";
 import type { VideoElement } from "@/timeline";
 
 export function DeflickerSection({
@@ -33,12 +34,19 @@ export function DeflickerSection({
 	const run = async () => {
 		setBusy(true);
 		setProgress(0);
+		const job = trackClipJob({
+			elementId: element.id,
+			label: "Removing flicker",
+		});
 		try {
 			const result = await deflickerClip({
 				editor,
 				element,
 				trackId,
-				onProgress: setProgress,
+				onProgress: (fraction) => {
+					setProgress(fraction);
+					job.onProgress(fraction);
+				},
 			});
 			if (!result.applied) {
 				toast.info("No flicker found in this clip.");
@@ -49,6 +57,7 @@ export function DeflickerSection({
 			toast.error("Could not remove flicker from this clip.");
 			console.error(error);
 		} finally {
+			job.end();
 			setBusy(false);
 		}
 	};

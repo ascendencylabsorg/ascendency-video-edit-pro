@@ -27,6 +27,7 @@ import {
 	trackCamera,
 } from "@/reframe/reframe-clip";
 import type { CameraTarget, ReframeAspect } from "@/reframe/path";
+import { trackClipJob } from "@/timeline/clip-jobs";
 import type { VideoElement } from "@/timeline";
 
 const ASPECT_OPTIONS: { value: ReframeAspect; label: string }[] = [
@@ -77,6 +78,7 @@ export function ReframeSection({
 		controllerRef.current = controller;
 		setBusy(true);
 		setProgress(0);
+		const job = trackClipJob({ elementId: element.id, label: "Reframing" });
 		try {
 			const result = await reframeClip({
 				editor,
@@ -85,7 +87,10 @@ export function ReframeSection({
 				aspect,
 				changeCanvas,
 				signal: controller.signal,
-				onProgress: setProgress,
+				onProgress: (fraction) => {
+					setProgress(fraction);
+					job.onProgress(fraction);
+				},
 			});
 			toast.success(
 				changeCanvas
@@ -102,6 +107,7 @@ export function ReframeSection({
 			});
 			console.error(error);
 		} finally {
+			job.end();
 			controllerRef.current = null;
 			setBusy(false);
 		}
