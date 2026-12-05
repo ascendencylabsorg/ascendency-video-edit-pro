@@ -9,14 +9,7 @@
 export type OtioMetadata = Record<string, unknown>;
 
 export type OtioMarkerColor =
-	| "RED"
-	| "GREEN"
-	| "BLUE"
-	| "CYAN"
-	| "MAGENTA"
-	| "YELLOW"
-	| "BLACK"
-	| "WHITE";
+	"RED" | "GREEN" | "BLUE" | "CYAN" | "MAGENTA" | "YELLOW" | "BLACK" | "WHITE";
 
 export type OtioTransitionType = "SMPTE_Dissolve" | "Custom";
 
@@ -60,9 +53,7 @@ export interface OtioMissingReference {
 }
 
 export type OtioMediaReference =
-	| OtioExternalReference
-	| OtioGeneratorReference
-	| OtioMissingReference;
+	OtioExternalReference | OtioGeneratorReference | OtioMissingReference;
 
 export interface OtioLinearTimeWarp {
 	OTIO_SCHEMA: "LinearTimeWarp.1";

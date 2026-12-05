@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { fromRational, otioRate, TICKS_PER_SECOND, toRange, toRational } from "../time";
+import {
+	fromRational,
+	otioRate,
+	TICKS_PER_SECOND,
+	toRange,
+	toRational,
+} from "../time";
 
 const S = TICKS_PER_SECOND;
 

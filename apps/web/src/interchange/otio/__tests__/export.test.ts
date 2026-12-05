@@ -253,10 +253,7 @@ describe("exportSceneToOtio", () => {
 
 	test("a fade between adjacent clips becomes a SMPTE_Dissolve transition", () => {
 		const timeline = exportScene({
-			main: [
-				video("A", 0, 2, { transitionOut: fade(1) }),
-				video("B", 2, 2),
-			],
+			main: [video("A", 0, 2, { transitionOut: fade(1) }), video("B", 2, 2)],
 		});
 
 		const track = trackAt(timeline, 0);
@@ -280,10 +277,7 @@ describe("exportSceneToOtio", () => {
 	test("stacks main, overlays reversed, then audio", () => {
 		const timeline = exportScene({
 			main: [video("A", 0, 2)],
-			overlay: [
-				videoTrack("Top", []),
-				videoTrack("Lower", []),
-			],
+			overlay: [videoTrack("Top", []), videoTrack("Lower", [])],
 			audio: [audioTrack("Music", [audioElement("M", 0, 2)])],
 		});
 

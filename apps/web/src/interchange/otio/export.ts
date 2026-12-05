@@ -1,6 +1,11 @@
 /* eslint-disable opencut/prefer-object-params -- internal builders mirror the OTIO schema fields. */
 import type { TProject } from "@/project/types";
-import type { Bookmark, TimelineElement, TimelineTrack, TScene } from "@/timeline/types";
+import type {
+	Bookmark,
+	TimelineElement,
+	TimelineTrack,
+	TScene,
+} from "@/timeline/types";
 import { areAdjacent } from "@/transitions/rules";
 import type { Transition } from "@/transitions/types";
 import { otioRate, toRange, toRational } from "./time";
