@@ -4,7 +4,12 @@ import type {
 	ScalarAnimationChannel,
 } from "@/animation/types";
 import { mediaTime } from "@/wasm";
-import { hasMotion, MOTION_PATHS, motionElementIds, withoutMotion } from "../clear";
+import {
+	hasMotion,
+	MOTION_PATHS,
+	motionElementIds,
+	withoutMotion,
+} from "../clear";
 
 function channelAt({
 	time,
