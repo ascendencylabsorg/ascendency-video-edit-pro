@@ -7,12 +7,22 @@
  */
 
 import { safeFileBase } from "@/interchange/timeline-file";
+import type { CaptionLine } from "@/subtitles/write";
 
 /** A silent gap this long always starts a new paragraph. */
 export const PARAGRAPH_GAP_SECONDS = 1.5;
 
 /** A sentence ending only starts a new paragraph once silence passes this. */
 const SENTENCE_GAP_SECONDS = 0.6;
+
+/** Most words a subtitle line may hold. */
+export const SRT_MAX_WORDS = 7;
+
+/** Most characters a subtitle line may hold. */
+export const SRT_MAX_CHARS = 42;
+
+/** A silent gap this long always starts a new subtitle line. */
+export const SRT_GAP_SECONDS = 0.6;
 
 /** True when the word closes a sentence, e.g. " here.". */
 function endsSentence({ text }: { text: string }): boolean {
@@ -96,8 +106,81 @@ export function transcriptToText({
 		.join(separator);
 }
 
+/**
+ * The kept words as subtitle lines, each a single caption cue. Breaks on the
+ * word count, the character budget, a long gap, or the end of a sentence.
+ */
+export function transcriptToCaptionLines({
+	words,
+	deleted,
+}: {
+	words: { text: string; start: number; end: number }[];
+	deleted?: ReadonlySet<number>;
+}): CaptionLine[] {
+	const kept = words.filter((_, index) => !deleted?.has(index));
+	if (kept.length === 0) return [];
+
+	const lines: CaptionLine[] = [];
+	let current: { start: number; end: number; words: string[] } | null = null;
+	let previous: { text: string; start: number; end: number } | null = null;
+
+	for (const word of kept) {
+		const text = word.text.trim();
+		if (current !== null && previous !== null) {
+			const full = current.words.length >= SRT_MAX_WORDS;
+			const tooLong = [...current.words, text].join(" ").length > SRT_MAX_CHARS;
+			const longGap = word.start - previous.end >= SRT_GAP_SECONDS;
+
+			if (
+				!full &&
+				!tooLong &&
+				!longGap &&
+				!endsSentence({ text: previous.text })
+			) {
+				current.words.push(text);
+				current.end = word.end;
+				previous = word;
+				continue;
+			}
+		}
+
+		if (current !== null) {
+			lines.push({
+				start: current.start,
+				end: current.end,
+				text: current.words.join(" "),
+			});
+		}
+		current = { start: word.start, end: word.end, words: [text] };
+		previous = word;
+	}
+
+	if (current !== null) {
+		lines.push({
+			start: current.start,
+			end: current.end,
+			text: current.words.join(" "),
+		});
+	}
+
+	return lines;
+}
+
+/** The clip name without its extension, sanitized for a file name. */
+function transcriptBase({ clipName }: { clipName: string }): string {
+	return safeFileBase(clipName.replace(/\.[^./]+$/, ""));
+}
+
 /** The download name for a clip's transcript, e.g. "talk transcript.txt". */
 export function transcriptFileName({ clipName }: { clipName: string }): string {
-	const base = safeFileBase(clipName.replace(/\.[^./]+$/, ""));
-	return `${base} transcript.txt`;
+	return `${transcriptBase({ clipName })} transcript.txt`;
+}
+
+/** The download name for a clip's subtitles, e.g. "talk transcript.srt". */
+export function transcriptSrtFileName({
+	clipName,
+}: {
+	clipName: string;
+}): string {
+	return `${transcriptBase({ clipName })} transcript.srt`;
 }

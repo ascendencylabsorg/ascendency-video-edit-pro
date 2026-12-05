@@ -26,7 +26,13 @@ import { planTranscriptCut } from "../word-cuts";
 import { findFillerIndices } from "../fillers";
 import { findPhraseMatches, flattenMatches } from "../search";
 import { wordTimelineTicks } from "../seek";
-import { transcriptToText, transcriptFileName } from "../text-export";
+import {
+	transcriptFileName,
+	transcriptSrtFileName,
+	transcriptToCaptionLines,
+	transcriptToText,
+} from "../text-export";
+import { writeSrt } from "@/subtitles/write";
 import { toggleRange, toggleWord, wordsFromResult } from "../words";
 
 interface CachedTranscript {
@@ -197,6 +203,21 @@ function TranscriptTabBody({
 			filename: transcriptFileName({ clipName: element.name }),
 		});
 		toast.success("Transcript downloaded");
+	};
+
+	const downloadSubtitles = () => {
+		const lines = transcriptToCaptionLines({ words: words ?? [], deleted });
+		if (lines.length === 0) {
+			toast.info("Nothing to download.");
+			return;
+		}
+		downloadBlob({
+			blob: new Blob([writeSrt({ lines })], {
+				type: "application/x-subrip;charset=utf-8",
+			}),
+			filename: transcriptSrtFileName({ clipName: element.name }),
+		});
+		toast.success("Subtitles downloaded");
 	};
 
 	const selectWord = ({
@@ -381,6 +402,14 @@ function TranscriptTabBody({
 									onClick={downloadTranscript}
 								>
 									Download .txt
+								</Button>
+								<Button
+									variant="ghost"
+									size="sm"
+									disabled={busy}
+									onClick={downloadSubtitles}
+								>
+									Download .srt
 								</Button>
 							</div>
 						</>
