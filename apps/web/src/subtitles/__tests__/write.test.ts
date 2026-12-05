@@ -3,6 +3,7 @@ import type { SceneTracks, TextElement, TextTrack } from "@/timeline/types";
 import { parseSrt } from "../srt";
 import {
 	captionLinesFromTracks,
+	captionsTextFileName,
 	formatSrtTime,
 	formatVttTime,
 	writePlainText,
@@ -172,6 +173,16 @@ describe("writePlainText", () => {
 			{ start: 2, end: 3, text: " second " },
 			{ start: 0, end: 1, text: "first" },
 		]);
+	});
+});
+
+describe("captionsTextFileName", () => {
+	test("appends -captions.txt to the base", () => {
+		expect(captionsTextFileName({ base: "Promo" })).toBe("Promo-captions.txt");
+	});
+
+	test("an empty base falls back to captions.txt", () => {
+		expect(captionsTextFileName({ base: "" })).toBe("captions.txt");
 	});
 });
 
