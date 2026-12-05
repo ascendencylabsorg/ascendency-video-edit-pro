@@ -52,3 +52,8 @@ export function shotRows({
 
 	return rows;
 }
+
+/** One labelled line per shot, for pasting into notes and briefs. */
+export function shotListText({ rows }: { rows: ShotRow[] }): string {
+	return rows.map((row) => row.label).join("\n");
+}

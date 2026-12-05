@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { shotRows } from "../shot-list";
+import { shotListText, shotRows } from "../shot-list";
 
 describe("shotRows", () => {
 	test("splits the clip at a cut into two labelled rows", () => {
@@ -65,5 +65,23 @@ describe("shotRows", () => {
 		expect(
 			shotRows({ cutTicks: [], clipStart: 1_200_000, clipEnd: 0 }),
 		).toEqual([]);
+	});
+});
+
+describe("shotListText", () => {
+	test("joins the two shot labels with newlines", () => {
+		const rows = shotRows({
+			cutTicks: [600_000],
+			clipStart: 0,
+			clipEnd: 1_200_000,
+		});
+
+		expect(shotListText({ rows })).toBe(
+			"Shot 1 · 0:00.0–0:05.0\nShot 2 · 0:05.0–0:10.0",
+		);
+	});
+
+	test("is empty when there are no shots", () => {
+		expect(shotListText({ rows: [] })).toBe("");
 	});
 });
