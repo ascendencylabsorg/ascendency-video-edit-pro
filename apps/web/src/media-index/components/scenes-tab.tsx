@@ -15,6 +15,12 @@ import { findSceneCuts, loadVideoElement } from "@/media-index/analyse-video";
 import { sampleSize } from "@/media-index/sample-times";
 import { videoFrameSource } from "@/media-index/sample-frames";
 import { SplitAtCutsCommand } from "@/commands/timeline/element/split-at-cuts";
+import { AddBeatBookmarksCommand } from "@/commands/scene/add-beat-bookmarks";
+import {
+	SHOT_BOOKMARK_COLOR,
+	SHOT_BOOKMARK_NOTE,
+	shotTimesOnTimeline,
+} from "@/timeline/bookmarks";
 import { hasMediaId } from "@/timeline/element-utils";
 import type { VideoElement } from "@/timeline";
 
@@ -29,9 +35,8 @@ export function ScenesTab({
 	const [busy, setBusy] = useState(false);
 	const [progress, setProgress] = useState(0);
 
-	const run = async () => {
-		setBusy(true);
-		setProgress(0);
+	/** Source seconds where the shot changes, or null once an error was shown. */
+	const findCuts = async (): Promise<number[] | null> => {
 		try {
 			const asset = hasMediaId(element)
 				? editor.media
@@ -40,7 +45,7 @@ export function ScenesTab({
 				: undefined;
 			if (!asset || !asset.file) {
 				toast.error("The media for this clip is not available.");
-				return;
+				return null;
 			}
 
 			const { video, dispose } = await loadVideoElement({ file: asset.file });
@@ -57,25 +62,67 @@ export function ScenesTab({
 					videoHeight: video.videoHeight,
 					onProgress: setProgress,
 				});
-				if (cuts.length === 0) {
-					toast.info("No shot changes found.");
-					return;
-				}
-
-				const command = new SplitAtCutsCommand({
-					trackId,
-					elementId: element.id,
-					cutSeconds: cuts.map((cut) => cut.time),
-					fps: editor.project.getActive().settings.fps,
-				});
-				editor.command.execute({ command });
-				toast.success(`Split into ${command.getPieceIds().length} shots`);
+				return cuts.map((cut) => cut.time);
 			} finally {
 				dispose();
 			}
 		} catch (error) {
 			toast.error("Could not analyse this video.");
 			console.error(error);
+			return null;
+		}
+	};
+
+	const run = async () => {
+		setBusy(true);
+		setProgress(0);
+		try {
+			const cuts = await findCuts();
+			if (!cuts) return;
+			if (cuts.length === 0) {
+				toast.info("No shot changes found.");
+				return;
+			}
+
+			const command = new SplitAtCutsCommand({
+				trackId,
+				elementId: element.id,
+				cutSeconds: cuts,
+				fps: editor.project.getActive().settings.fps,
+			});
+			editor.command.execute({ command });
+			toast.success(`Split into ${command.getPieceIds().length} shots`);
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	const mark = async () => {
+		setBusy(true);
+		setProgress(0);
+		try {
+			const cuts = await findCuts();
+			if (!cuts) return;
+			if (cuts.length === 0) {
+				toast.info("No shot changes found.");
+				return;
+			}
+
+			const times = shotTimesOnTimeline({
+				cutSeconds: cuts,
+				element,
+				fps: editor.project.getActive().settings.fps,
+			});
+			editor.command.execute({
+				command: new AddBeatBookmarksCommand({
+					times,
+					note: SHOT_BOOKMARK_NOTE,
+					color: SHOT_BOOKMARK_COLOR,
+				}),
+			});
+			toast.success(
+				`Marked ${times.length} shot change${times.length === 1 ? "" : "s"}`,
+			);
 		} finally {
 			setBusy(false);
 		}
@@ -89,7 +136,8 @@ export function ScenesTab({
 			<SectionContent>
 				<SectionFields>
 					<p className="text-muted-foreground text-xs">
-						Finds where the shot changes and cuts the clip there.
+						Finds where the shot changes, then cuts the clip there or marks each
+						change with a bookmark.
 					</p>
 					<div className="flex items-center gap-2">
 						<Button
@@ -101,6 +149,14 @@ export function ScenesTab({
 							{busy
 								? `Looking… ${Math.round(progress * 100)}%`
 								: "Split at shot changes"}
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={() => void mark()}
+						>
+							Mark shot changes
 						</Button>
 					</div>
 				</SectionFields>

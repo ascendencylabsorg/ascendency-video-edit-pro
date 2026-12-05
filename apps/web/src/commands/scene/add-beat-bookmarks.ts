@@ -7,12 +7,24 @@ import { mergeBeatBookmarks } from "@/timeline/bookmarks/index";
 export class AddBeatBookmarksCommand extends Command {
 	private savedScenes: TScene[] | null = null;
 
-	constructor({ times }: { times: number[] }) {
+	constructor({
+		times,
+		note,
+		color,
+	}: {
+		times: number[];
+		note?: string;
+		color?: string;
+	}) {
 		super();
 		this.times = times;
+		this.note = note;
+		this.color = color;
 	}
 
 	private times: number[];
+	private note: string | undefined;
+	private color: string | undefined;
 
 	execute(): CommandResult | undefined {
 		const editor = EditorCore.getInstance();
@@ -29,6 +41,8 @@ export class AddBeatBookmarksCommand extends Command {
 		const updatedBookmarks = mergeBeatBookmarks({
 			bookmarks: activeScene.bookmarks,
 			times: this.times,
+			note: this.note,
+			color: this.color,
 		});
 
 		const updatedScenes = updateSceneInArray({
