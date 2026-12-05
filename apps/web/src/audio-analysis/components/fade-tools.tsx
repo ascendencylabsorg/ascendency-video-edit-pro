@@ -17,6 +17,9 @@ import {
 } from "@/components/section";
 import { usePropertyDraft } from "@/components/editor/panels/properties/hooks/use-property-draft";
 import { ApplyAudioFadeCommand } from "@/commands/timeline/element/apply-audio-fade";
+import { BatchCommand } from "@/commands";
+import { findTrackInSceneTracks } from "@/timeline/track-element-update";
+import { fadeTargetIds } from "@/audio-analysis/fades/fade-targets";
 import { FADE_SHAPES, type FadeShape } from "@/audio-analysis/fades/curves";
 import {
 	FADE_SHAPE_LABELS,
@@ -98,6 +101,41 @@ export function FadeTools({
 		}
 	};
 
+	const applyToTrack = () => {
+		try {
+			const track = findTrackInSceneTracks({
+				tracks: editor.scenes.getActiveScene().tracks,
+				trackId,
+			});
+			const ids = fadeTargetIds({ elements: track?.elements ?? [] });
+			if (ids.length === 0) {
+				toast.info("No clips with sound on this track.");
+				return;
+			}
+
+			editor.command.execute({
+				command: new BatchCommand(
+					ids.map(
+						(elementId) =>
+							new ApplyAudioFadeCommand({
+								trackId,
+								elementId,
+								inSeconds,
+								outSeconds,
+								shape,
+							}),
+					),
+				),
+			});
+			toast.success(
+				`Fades applied to ${ids.length} clip${ids.length === 1 ? "" : "s"}`,
+			);
+		} catch (error) {
+			toast.error("Could not apply the fades.");
+			console.error(error);
+		}
+	};
+
 	return (
 		<Section collapsible sectionKey={`${element.id}:fades`}>
 			<SectionHeader>
@@ -150,6 +188,9 @@ export function FadeTools({
 					<div className="flex items-center gap-2">
 						<Button variant="secondary" size="sm" onClick={apply}>
 							Apply fades
+						</Button>
+						<Button variant="ghost" size="sm" onClick={applyToTrack}>
+							Apply to every clip on this track
 						</Button>
 					</div>
 				</SectionFields>
