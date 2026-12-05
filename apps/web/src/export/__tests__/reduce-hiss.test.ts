@@ -37,7 +37,8 @@ const gaussianHiss = ({
 	for (let i = 0; i < samples.length; i++) {
 		const u1 = nextUniform(state);
 		const u2 = nextUniform(state);
-		samples[i] = sigma * Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+		samples[i] =
+			sigma * Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
 	}
 	return samples;
 };
@@ -290,9 +291,7 @@ describe("reduceHissInChannels", () => {
 				end,
 			});
 			const powerAfter = noiseBandPower({ samples: channel, start, end });
-			expect(toDb({ ratio: powerAfter / powerBefore })).toBeLessThanOrEqual(
-				-8,
-			);
+			expect(toDb({ ratio: powerAfter / powerBefore })).toBeLessThanOrEqual(-8);
 
 			const amplitude = toneAmplitude({ samples: channel, start, end });
 			expect(
