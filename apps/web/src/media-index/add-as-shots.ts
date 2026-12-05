@@ -5,6 +5,7 @@ import { buildElementFromMedia } from "@/timeline/element-utils";
 import { DEFAULT_NEW_ELEMENT_DURATION } from "@/timeline/creation";
 import { mediaTimeFromSeconds, type MediaTime } from "@/wasm";
 import { SplitAtCutsCommand } from "@/commands/timeline/element/split-at-cuts";
+import type { InsertElementPlacement } from "@/commands/timeline/element/insert-element";
 import { findSceneCuts, loadVideoElement } from "./analyse-video";
 import { sampleSize } from "./sample-times";
 import { videoFrameSource } from "./sample-frames";
@@ -51,15 +52,20 @@ export function shotSummary({ cutCount }: { cutCount: number }): string {
  * Places one media asset on the timeline at `startTime`, exactly the way the
  * media panel already adds a media item to the timeline. Shared so the shot
  * split never grows a second insert path.
+ *
+ * `placement` defaults to the existing auto placement (the first track with
+ * room); the media panel passes `overlayPlacement()` for "Add as overlay".
  */
 export function addAssetToTimeline({
 	editor,
 	asset,
 	startTime,
+	placement = { mode: "auto" },
 }: {
 	editor: EditorCore;
 	asset: MediaAsset;
 	startTime: MediaTime;
+	placement?: InsertElementPlacement;
 }): void {
 	const duration =
 		asset.duration != null
@@ -74,7 +80,7 @@ export function addAssetToTimeline({
 	});
 	editor.timeline.insertElement({
 		element,
-		placement: { mode: "auto" },
+		placement,
 	});
 }
 
