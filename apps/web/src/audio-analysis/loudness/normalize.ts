@@ -99,7 +99,9 @@ export function resetVolumeChanges({
 	trackId: string;
 	elementIds: readonly string[];
 }): VolumeChange[] {
-	return elementIds.map((elementId) => resetVolumeChange({ trackId, elementId }));
+	return elementIds.map((elementId) =>
+		resetVolumeChange({ trackId, elementId }),
+	);
 }
 
 function clamp({
