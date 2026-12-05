@@ -3,6 +3,7 @@ import { EXPORT_MIME_TYPES } from "./mime-types";
 import type { ExportResolution } from "./resolution";
 
 export * from "./resolution";
+export * from "./frame-rate";
 
 export const EXPORT_QUALITY_VALUES = [
 	"low",
