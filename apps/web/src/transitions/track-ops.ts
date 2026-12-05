@@ -265,11 +265,10 @@ export function removeTransition({ track, elementId }: OpInput): OpResult {
  * works on the track the previous one returned. Elements without a transition
  * are left alone and the input track is never mutated.
  */
-export function removeAllTransitions({
-	track,
-}: {
+export function removeAllTransitions({ track }: { track: VideoTrack }): {
 	track: VideoTrack;
-}): { track: VideoTrack; removedCount: number } {
+	removedCount: number;
+} {
 	const elementIds = byStartTime(track.elements)
 		.filter((entry) => entry.element.transitionOut)
 		.map((entry) => entry.element.id);
