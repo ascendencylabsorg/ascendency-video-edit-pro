@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { transitionCount, transitionCountLabel } from "../count";
+import {
+	appliedToAllLabel,
+	transitionCount,
+	transitionCountLabel,
+} from "../count";
 
 describe("transitionCount", () => {
 	test("counts only elements with a transitionOut", () => {
@@ -36,6 +40,26 @@ describe("transitionCountLabel", () => {
 	test("describes several transitions", () => {
 		expect(transitionCountLabel({ count: 3 })).toBe(
 			"3 transitions on the main track.",
+		);
+	});
+});
+
+describe("appliedToAllLabel", () => {
+	test("reports when no cut received the transition", () => {
+		expect(appliedToAllLabel({ count: 0, presetName: "Fade" })).toBe(
+			"Fade could not be added to any cut.",
+		);
+	});
+
+	test("uses the singular for a single cut", () => {
+		expect(appliedToAllLabel({ count: 1, presetName: "Fade" })).toBe(
+			"Fade added to 1 cut.",
+		);
+	});
+
+	test("uses the plural for several cuts", () => {
+		expect(appliedToAllLabel({ count: 3, presetName: "Crossfade" })).toBe(
+			"Crossfade added to 3 cuts.",
 		);
 	});
 });
