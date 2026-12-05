@@ -1,0 +1,138 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+	Section,
+	SectionContent,
+	SectionHeader,
+	SectionTitle,
+} from "@/components/section";
+import { useEditor } from "@/editor/use-editor";
+import type { MediaTime } from "@/wasm";
+import {
+	type CaptionListRow,
+	captionListRows,
+	contentPatchIfChanged,
+} from "../caption-list";
+import { collectTextClips } from "../find-replace";
+import { buildContentUpdates } from "../find-replace-state";
+import { toTimelineUpdates } from "./find-replace-section";
+
+function toMediaTime({ ticks }: { ticks: number }): MediaTime {
+	// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- MediaTime is a plain integer at runtime.
+	return ticks as MediaTime;
+}
+
+function CaptionRow({
+	row,
+	onCommit,
+	onSeek,
+}: {
+	row: CaptionListRow;
+	onCommit: ({
+		row,
+		nextContent,
+	}: {
+		row: CaptionListRow;
+		nextContent: string;
+	}) => void;
+	onSeek: ({ row }: { row: CaptionListRow }) => void;
+}) {
+	const [draft, setDraft] = useState(row.content);
+	const [seededContent, setSeededContent] = useState(row.content);
+
+	// Re-seed the draft when the stored caption changes (e.g. a find/replace).
+	if (seededContent !== row.content) {
+		setSeededContent(row.content);
+		setDraft(row.content);
+	}
+
+	const commit = () => {
+		onCommit({ row, nextContent: draft });
+	};
+
+	return (
+		<div className="flex items-center gap-2">
+			<Button
+				type="button"
+				variant="text"
+				className="text-muted-foreground w-14 shrink-0 text-xs tabular-nums"
+				aria-label={`Jump to ${row.timeLabel}`}
+				onClick={() => onSeek({ row })}
+			>
+				{row.timeLabel}
+			</Button>
+			<Input
+				aria-label={`Caption at ${row.timeLabel}`}
+				value={draft}
+				onChange={(event) => setDraft(event.target.value)}
+				onBlur={commit}
+				onKeyDown={(event) => {
+					if (event.key === "Enter") {
+						commit();
+					}
+				}}
+				className="h-8 flex-1"
+			/>
+		</div>
+	);
+}
+
+export function CaptionListSection() {
+	const editor = useEditor();
+	const sceneTracks = useEditor((e) => e.scenes.getActiveScene().tracks);
+	const tracks = [
+		sceneTracks.main,
+		...sceneTracks.overlay,
+		...sceneTracks.audio,
+	];
+
+	const rows = captionListRows({ clips: collectTextClips({ tracks }) });
+
+	const commit = ({
+		row,
+		nextContent,
+	}: {
+		row: CaptionListRow;
+		nextContent: string;
+	}) => {
+		const patch = contentPatchIfChanged({ row, nextContent });
+		if (!patch) {
+			return;
+		}
+
+		editor.timeline.updateElements({
+			updates: toTimelineUpdates({
+				updates: buildContentUpdates({ tracks, patches: [patch] }),
+			}),
+		});
+	};
+
+	const seek = ({ row }: { row: CaptionListRow }) => {
+		editor.playback.seek({ time: toMediaTime({ ticks: row.startTime }) });
+	};
+
+	return (
+		<Section showTopBorder showBottomBorder={false}>
+			<SectionHeader>
+				<SectionTitle>Caption list</SectionTitle>
+			</SectionHeader>
+			<SectionContent className="flex flex-col gap-2">
+				{rows.length === 0 ? (
+					<p className="text-muted-foreground text-xs">No captions yet</p>
+				) : (
+					<div className="flex max-h-80 flex-col gap-1 overflow-y-auto">
+						{rows.map((row) => (
+							<CaptionRow
+								key={`${row.trackId}-${row.elementId}`}
+								row={row}
+								onCommit={commit}
+								onSeek={seek}
+							/>
+						))}
+					</div>
+				)}
+			</SectionContent>
+		</Section>
+	);
+}
