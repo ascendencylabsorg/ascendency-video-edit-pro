@@ -1,3 +1,4 @@
+import { edlToOtio, parseEdl } from "@/interchange/edl/import";
 import { importFcpxml } from "@/interchange/fcpxml/import";
 import {
 	importOtioTimeline,
@@ -10,7 +11,7 @@ import type { TScene } from "@/timeline/types";
 /** A timeline file larger than this is not one anyone could edit, and not one we read. */
 export const MAX_TIMELINE_FILE_BYTES = 50_000_000;
 
-export type TimelineImportKind = "otio" | "fcpxml";
+export type TimelineImportKind = "otio" | "fcpxml" | "edl";
 
 export interface ImportTimelineFileTextInput {
 	text: string;
@@ -38,6 +39,7 @@ export function kindFromFileName({
 	const lower = name.toLowerCase();
 	if (lower.endsWith(".otio")) return "otio";
 	if (lower.endsWith(".fcpxml") || lower.endsWith(".xml")) return "fcpxml";
+	if (lower.endsWith(".edl")) return "edl";
 	return undefined;
 }
 
@@ -49,6 +51,9 @@ function nameWithoutExtension({ fileName }: { fileName: string }): string {
 
 /** What the importers call a timeline that carries no name of its own. */
 const NAMELESS_TIMELINE = "Imported timeline";
+
+/** An EDL has no frame rate of its own, so it is read at a fixed one. */
+const EDL_FRAME_RATE_WARNING = "EDL read at 30 fps.";
 
 /**
  * The imported scene decides its name when it has one; otherwise the file does.
@@ -84,7 +89,23 @@ export function importTimelineFileText({
 	let imported: ImportOtioResult;
 	let warnings: string[];
 
-	if (kind === "otio") {
+	if (kind === "edl") {
+		// An EDL carries no frame rate of its own, and the project's is not part
+		// of this input, so it is read at the only rate we can assume.
+		const fps = 30;
+		const parsed = parseEdl({ text, fps });
+		if (!parsed.ok) return { ok: false, error: parsed.error };
+		imported = importOtioTimeline({
+			timeline: edlToOtio({ title: parsed.title, events: parsed.events, fps }),
+			mediaAssets,
+			makeId,
+		});
+		warnings = [
+			EDL_FRAME_RATE_WARNING,
+			...parsed.warnings,
+			...imported.warnings,
+		];
+	} else if (kind === "otio") {
 		const parsed = parseOtio(text);
 		if (!parsed.ok) return { ok: false, error: parsed.error };
 		imported = importOtioTimeline({

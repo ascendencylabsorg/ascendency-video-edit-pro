@@ -120,7 +120,7 @@ const importText = ({
 	fileName,
 }: {
 	text: string;
-	kind: "otio" | "fcpxml";
+	kind: "otio" | "fcpxml" | "edl";
 	fileName: string;
 }) =>
 	importTimelineFileText({
@@ -159,11 +159,27 @@ const otioText = ({
 		}),
 	);
 
+/** Two clips with a hole between them, named after the media we can match. */
+const edlText = (): string =>
+	[
+		"TITLE: Launch",
+		"FCM: NON-DROP FRAME",
+		"",
+		"001  AX       V     C        00:00:00:00 00:00:02:00 01:00:00:00 01:00:02:00",
+		"* FROM CLIP NAME: clip.mp4",
+		"",
+		"002  AX       V     C        00:00:00:00 00:00:01:00 01:00:03:00 01:00:04:00",
+		"* FROM CLIP NAME: clip.mp4",
+		"",
+		"",
+	].join("\n");
+
 describe("kindFromFileName", () => {
 	test("reads the extension in any case", () => {
 		expect(kindFromFileName({ name: ".OTIO" })).toBe("otio");
 		expect(kindFromFileName({ name: "a.fcpxml" })).toBe("fcpxml");
 		expect(kindFromFileName({ name: "b.xml" })).toBe("fcpxml");
+		expect(kindFromFileName({ name: "d.EDL" })).toBe("edl");
 	});
 
 	test("is undefined for anything else", () => {
@@ -206,6 +222,21 @@ describe("importTimelineFileText round trip", () => {
 		expect(result.scene.tracks.main.elements).toHaveLength(
 			scene().tracks.main.elements.length,
 		);
+		expect(result.scene.isMain).toBe(false);
+	});
+
+	test("imports an exported EDL back to the same edit", () => {
+		const result = importText({
+			text: edlText(),
+			kind: "edl",
+			fileName: "my-edit.edl",
+		});
+		if (!result.ok) throw new Error(result.error);
+
+		expect(result.unmatched).toEqual([]);
+		expect(result.scene.tracks.main.elements).toHaveLength(2);
+		expect(result.warnings).toContain("EDL read at 30 fps.");
+		expect(result.scene.name).toBe("Launch");
 		expect(result.scene.isMain).toBe(false);
 	});
 
@@ -273,5 +304,18 @@ describe("importTimelineFileText rejects bad text", () => {
 		});
 
 		expect(result.ok).toBe(false);
+	});
+
+	test("an EDL with no events in it", () => {
+		const result = importText({
+			text: "TITLE: Nothing\nFCM: NON-DROP FRAME\n",
+			kind: "edl",
+			fileName: "bad.edl",
+		});
+
+		expect(result).toEqual({
+			ok: false,
+			error: "No edit events found in this EDL.",
+		});
 	});
 });

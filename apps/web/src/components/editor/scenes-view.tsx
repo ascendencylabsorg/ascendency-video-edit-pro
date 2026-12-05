@@ -222,7 +222,7 @@ export function ScenesView({ children }: { children: React.ReactNode }) {
 								<input
 									ref={fileInputRef}
 									type="file"
-									accept=".otio,.fcpxml,.xml"
+									accept=".otio,.fcpxml,.xml,.edl"
 									className="hidden"
 									onChange={handleImportFile}
 								/>
