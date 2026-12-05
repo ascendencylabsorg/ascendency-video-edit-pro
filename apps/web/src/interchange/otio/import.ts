@@ -40,13 +40,7 @@ export interface ImportOtioResult {
 }
 
 type ElementTypeName =
-	| "video"
-	| "image"
-	| "audio"
-	| "text"
-	| "sticker"
-	| "graphic"
-	| "effect";
+	"video" | "image" | "audio" | "text" | "sticker" | "graphic" | "effect";
 
 const MAX_TEXT_CHARACTERS = 10_000;
 
@@ -515,9 +509,7 @@ function elementFromReference(input: ClipInput): TimelineElement | null {
 function clipToElement(input: ClipInput): TimelineElement | null {
 	const ascendency = record(record(input.clip.metadata)?.ascendency);
 	const type =
-		ascendency === undefined
-			? undefined
-			: readElementType(ascendency.type);
+		ascendency === undefined ? undefined : readElementType(ascendency.type);
 	if (ascendency !== undefined && type !== undefined) {
 		return restoreFromAscendency({ input, ascendency, type });
 	}
@@ -557,7 +549,8 @@ function attachTransition({
 
 	const ascendency = record(record(item.metadata)?.ascendency);
 	const presetId = textOf(ascendency?.presetId) || "fade";
-	const duration = (ticksOf(item.in_offset) ?? 0) + (ticksOf(item.out_offset) ?? 0);
+	const duration =
+		(ticksOf(item.in_offset) ?? 0) + (ticksOf(item.out_offset) ?? 0);
 	const params = record(ascendency?.params);
 
 	const transition: Transition = {

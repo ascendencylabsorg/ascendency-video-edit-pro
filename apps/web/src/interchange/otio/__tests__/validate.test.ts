@@ -63,7 +63,16 @@ const track = (children: unknown[], name = "V1") => ({
 
 const timeline = ({
 	children = [],
-	tracks = { OTIO_SCHEMA: "Stack.1", name: "tracks", source_range: null, effects: [], markers: [], enabled: true, metadata: {}, children },
+	tracks = {
+		OTIO_SCHEMA: "Stack.1",
+		name: "tracks",
+		source_range: null,
+		effects: [],
+		markers: [],
+		enabled: true,
+		metadata: {},
+		children,
+	},
 	metadata = {},
 	schema = "Timeline.1",
 }: {
@@ -175,7 +184,7 @@ describe("parseOtio", () => {
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;
 		expect(result.warnings).toEqual([
-			'Skipped an unsupported item (Effect.1) on track V1.',
+			"Skipped an unsupported item (Effect.1) on track V1.",
 		]);
 	});
 

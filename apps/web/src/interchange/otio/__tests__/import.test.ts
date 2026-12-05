@@ -145,7 +145,7 @@ const timelineOf = ({
 			metadata: {},
 			children: tracks,
 		},
-		}) as unknown as OtioTimeline;
+	}) as unknown as OtioTimeline;
 
 describe("importOtioTimeline", () => {
 	test("imports the hand-written fixture", () => {
@@ -212,9 +212,7 @@ describe("importOtioTimeline", () => {
 					]),
 				],
 			}),
-			mediaAssets: [
-				{ id: "media-1", name: "my clip.mp4", type: "video" },
-			],
+			mediaAssets: [{ id: "media-1", name: "my clip.mp4", type: "video" }],
 			makeId: makeIds(),
 		});
 
