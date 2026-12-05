@@ -9,6 +9,7 @@ import type {
 	RetimeConfig,
 } from "@/timeline";
 import { calculateTotalDuration } from "@/timeline";
+import { reconcileSceneTracks } from "@/transitions";
 import { TimelineDragSource } from "@/timeline/drag-source";
 import { findTrackInSceneTracks } from "@/timeline/track-element-update";
 import { lastFrameMediaTime, type MediaTime, ZERO_MEDIA_TIME } from "@/wasm";
@@ -971,7 +972,8 @@ export class TimelineManager {
 		return this.publishTracks({ tracks: newTracks, allowProtectionChange: true });
 	}
 
-	private publishTracks({ tracks, allowProtectionChange }: { tracks: SceneTracks; allowProtectionChange: boolean }): boolean {
+	private publishTracks({ tracks: edited, allowProtectionChange }: { tracks: SceneTracks; allowProtectionChange: boolean }): boolean {
+		const tracks = reconcileSceneTracks(edited);
 		this.previewOverlay.clear();
 		this.previewTracks = null;
 		this.proposal = null;
