@@ -17,9 +17,7 @@ const FIXTURE = JSON.stringify([
 		id: "fade",
 		name: "Fade",
 		category: "basic",
-		params: [
-			{ name: "softness", kind: "float", default: 0.5, min: 0, max: 1 },
-		],
+		params: [{ name: "softness", kind: "float", default: 0.5, min: 0, max: 1 }],
 	},
 	{
 		id: "push",
@@ -44,7 +42,9 @@ describe("parsePresets", () => {
 		const presets = parsePresets(FIXTURE);
 
 		expect(presets.map((entry) => entry.id)).toEqual(["fade", "push", "cube"]);
-		expect(presets.every((entry) => entry.defaultDuration === 60_000)).toBe(true);
+		expect(presets.every((entry) => entry.defaultDuration === 60_000)).toBe(
+			true,
+		);
 		expect(presets.every((entry) => entry.isOverlap === false)).toBe(true);
 
 		expect(presets[0]).toEqual({
@@ -53,7 +53,9 @@ describe("parsePresets", () => {
 			category: "basic",
 			defaultDuration: mt(60_000),
 			isOverlap: false,
-			params: [{ name: "softness", kind: "float", default: 0.5, min: 0, max: 1 }],
+			params: [
+				{ name: "softness", kind: "float", default: 0.5, min: 0, max: 1 },
+			],
 		});
 		expect(presets[1]?.params).toEqual([
 			{ name: "direction", kind: "vec2", default: [1, 0] },

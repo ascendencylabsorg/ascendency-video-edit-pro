@@ -9,10 +9,7 @@ const S = 120_000;
 // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- MediaTime is a plain number at runtime.
 const mt = (value: number): MediaTime => value as MediaTime;
 
-const transition = (
-	durationSec: number,
-	isOverlap = false,
-): Transition => ({
+const transition = (durationSec: number, isOverlap = false): Transition => ({
 	id: `fade-${durationSec}-${isOverlap ? "overlap" : "cut"}`,
 	presetId: "fade",
 	duration: mt(durationSec * S),

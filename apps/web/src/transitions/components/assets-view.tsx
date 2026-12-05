@@ -9,7 +9,10 @@ import { useEditor } from "@/editor/use-editor";
 import { transitionPreviewService } from "@/services/renderer/transition-preview";
 import { groupPresets, loadTransitionPresets } from "@/transitions/presets";
 import { findTargetCut } from "@/transitions/target-cut";
-import { TRANSITION_MESSAGES, type TransitionPreset } from "@/transitions/types";
+import {
+	TRANSITION_MESSAGES,
+	type TransitionPreset,
+} from "@/transitions/types";
 import type { TimelineDragData } from "@/timeline/drag";
 
 /** One sweep of a card's preview, then a beat at the end before it repeats. */
@@ -23,8 +26,7 @@ export function TransitionsView() {
 		return (
 			<PanelView title="Transitions">
 				<p className="text-muted-foreground p-4 text-sm">
-					Transitions need the GPU renderer, which did not load in this
-					browser.
+					Transitions need the GPU renderer, which did not load in this browser.
 				</p>
 			</PanelView>
 		);
@@ -42,7 +44,9 @@ export function TransitionsView() {
 					</h3>
 					<div
 						className="grid gap-2"
-						style={{ gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))" }}
+						style={{
+							gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))",
+						}}
 					>
 						{group.presets.map((preset) => (
 							<TransitionItem key={preset.id} preset={preset} />

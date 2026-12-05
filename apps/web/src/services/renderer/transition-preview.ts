@@ -92,7 +92,13 @@ class TransitionPreviewService {
 		context.drawImage(frame, 0, 0, size, size);
 	}
 
-	private warnOnce({ presetId, error }: { presetId: string; error: unknown }): void {
+	private warnOnce({
+		presetId,
+		error,
+	}: {
+		presetId: string;
+		error: unknown;
+	}): void {
 		if (this.warnedPresets.has(presetId)) return;
 		this.warnedPresets.add(presetId);
 		console.warn("Failed to render transition preview", { presetId, error });

@@ -53,7 +53,9 @@ function toParamKind(value: unknown): ParamKind | null {
 function toParamDefault(value: unknown): number | number[] | null {
 	if (typeof value === "number") return value;
 	if (!Array.isArray(value)) return null;
-	const numbers = value.filter((entry): entry is number => typeof entry === "number");
+	const numbers = value.filter(
+		(entry): entry is number => typeof entry === "number",
+	);
 	return numbers.length === value.length ? numbers : null;
 }
 
@@ -79,7 +81,11 @@ function parsePreset(value: unknown): TransitionPreset | null {
 	if (!isRecord(value)) return null;
 
 	const { id, name, category } = value;
-	if (typeof id !== "string" || typeof name !== "string" || typeof category !== "string") {
+	if (
+		typeof id !== "string" ||
+		typeof name !== "string" ||
+		typeof category !== "string"
+	) {
 		return null;
 	}
 
@@ -134,7 +140,11 @@ export function groupPresets(presets: TransitionPreset[]): PresetGroup[] {
 	for (const category of CATEGORY_ORDER) {
 		const members = byCategory.get(category);
 		if (!members) continue;
-		groups.push({ category, label: CATEGORY_LABELS[category], presets: members });
+		groups.push({
+			category,
+			label: CATEGORY_LABELS[category],
+			presets: members,
+		});
 		byCategory.delete(category);
 	}
 	for (const [category, members] of byCategory) {
