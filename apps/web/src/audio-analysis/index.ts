@@ -7,3 +7,4 @@ export * from "./waveform";
 export * from "./activity";
 export * from "./fades";
 export * from "./ducking";
+export * from "./noise";
