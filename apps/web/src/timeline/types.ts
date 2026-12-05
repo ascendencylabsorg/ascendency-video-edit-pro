@@ -4,6 +4,7 @@ import type { Mask } from "@/masks/types";
 import type { ParamValues } from "@/params";
 import type { MediaTime } from "@/wasm";
 import type { ElementProtection } from "@/editing/protection";
+import type { Transition } from "@/transitions/types";
 
 export type ElementRef = {
 	trackId: string;
@@ -125,6 +126,8 @@ export interface VideoElement extends BaseTimelineElement {
 	retime?: RetimeConfig;
 	effects?: Effect[];
 	masks?: Mask[];
+	/** Transition into the next clip on the main track; stored on the outgoing clip. */
+	transitionOut?: Transition;
 }
 
 export interface ImageElement extends BaseTimelineElement {
@@ -133,6 +136,8 @@ export interface ImageElement extends BaseTimelineElement {
 	hidden?: boolean;
 	effects?: Effect[];
 	masks?: Mask[];
+	/** Transition into the next clip on the main track; stored on the outgoing clip. */
+	transitionOut?: Transition;
 }
 
 export interface TextElement extends BaseTimelineElement {
