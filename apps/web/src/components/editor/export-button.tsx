@@ -79,8 +79,14 @@ import {
 	writeVtt,
 } from "@/subtitles/write";
 import { chaptersFromBookmarks } from "@/timeline/bookmarks";
-import { bookmarksCsv, bookmarksCsvFileName } from "@/timeline/bookmarks/csv";
+import {
+	bookmarksCsv,
+	bookmarksCsvFileName,
+	parseBookmarksCsv,
+} from "@/timeline/bookmarks/csv";
 import { chaptersFileName } from "@/timeline/bookmarks/chapters";
+import { reviewPageHtml } from "@/review/page";
+import { ImportBookmarksCommand } from "@/commands/scene";
 
 function isExportFormat(value: string): value is ExportFormat {
 	return EXPORT_FORMAT_VALUES.some((formatValue) => formatValue === value);
@@ -177,6 +183,7 @@ function ExportPopover({
 		name: string;
 	} | null>(null);
 	const coverInputRef = useRef<HTMLInputElement>(null);
+	const commentsInputRef = useRef<HTMLInputElement>(null);
 	const [isMakingGif, setIsMakingGif] = useState(false);
 	const [gifProgress, setGifProgress] = useState(0);
 	const gifAbortRef = useRef<AbortController | null>(null);
@@ -786,6 +793,74 @@ function ExportPopover({
 		}
 	};
 
+	const handleDownloadReviewPage = () => {
+		if (!activeProject) return;
+
+		try {
+			const fileBase = safeFileBase(activeProject.metadata.name);
+
+			downloadBuffer({
+				buffer: new TextEncoder().encode(
+					reviewPageHtml({
+						title: activeProject.metadata.name,
+						videoFileName: `${fileBase}.mp4`,
+						notes: editor.scenes.getActiveScene().bookmarks,
+					}),
+				).buffer as ArrayBuffer,
+				filename: `${fileBase}-review.html`,
+				mimeType: "text/html",
+			});
+
+			toast.info(
+				"Put it in the same folder as the exported video and send both.",
+			);
+		} catch (error) {
+			toast.error("Could not save the review page.");
+			console.error(error);
+		}
+	};
+
+	const handleCommentsFileChange = async ({
+		file,
+	}: {
+		file: File | undefined;
+	}) => {
+		if (!file) return;
+
+		try {
+			const { bookmarks, skipped } = parseBookmarksCsv({
+				text: await file.text(),
+			});
+
+			if (bookmarks.length === 0) {
+				toast.info("No comments found in that file.");
+				return;
+			}
+
+			editor.command.execute({
+				command: new ImportBookmarksCommand({ bookmarks }),
+			});
+
+			const added = `Added ${bookmarks.length} comment${
+				bookmarks.length === 1 ? "" : "s"
+			}`;
+			toast.success(skipped > 0 ? `${added}, skipped ${skipped}` : added);
+		} catch (error) {
+			toast.error("Could not read that file.");
+			console.error(error);
+		}
+	};
+
+	const handleCommentsInputChange = ({
+		target,
+	}: {
+		target: HTMLInputElement;
+	}) => {
+		const file = target.files?.[0];
+		target.value = "";
+		void handleCommentsFileChange({ file });
+	};
+
 	return (
 		<PopoverContent className="bg-background mr-4 flex w-80 flex-col p-0">
 			{exportResult && !exportResult.success ? (
@@ -1208,6 +1283,30 @@ function ExportPopover({
 												>
 													Download bookmarks (.csv)
 												</Button>
+												<Button
+													variant="outline"
+													size="sm"
+													className="h-8 w-full text-xs"
+													onClick={handleDownloadReviewPage}
+												>
+													Review page (.html)
+												</Button>
+												<Button
+													variant="outline"
+													size="sm"
+													className="h-8 w-full text-xs"
+													onClick={() => commentsInputRef.current?.click()}
+												>
+													Import comments (.csv)
+												</Button>
+												<input
+													ref={commentsInputRef}
+													type="file"
+													accept=".csv"
+													className="hidden"
+													aria-label="Choose a comments CSV"
+													onChange={handleCommentsInputChange}
+												/>
 											</div>
 										</SectionContent>
 									</Section>
