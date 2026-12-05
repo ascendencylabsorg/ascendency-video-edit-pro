@@ -1,7 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import {
+	PEAK_FIX_MIN_VOLUME_DB,
 	TRUE_PEAK_LIMIT_DB,
 	TRUE_PEAK_OVERSAMPLE,
+	peakFixVolumeDb,
+	playedPeakDb,
 	samplePeakDb,
 	truePeakDb,
 } from "../peak";
@@ -51,6 +54,7 @@ describe("true peak constants", () => {
 	it("exposes the oversampling factor and the delivery ceiling", () => {
 		expect(TRUE_PEAK_OVERSAMPLE).toBe(4);
 		expect(TRUE_PEAK_LIMIT_DB).toBe(-1);
+		expect(PEAK_FIX_MIN_VOLUME_DB).toBe(-60);
 	});
 });
 
@@ -125,5 +129,45 @@ describe("truePeakDb", () => {
 
 	it("returns -Infinity for digital silence", () => {
 		expect(truePeakDb({ channels: [new Float32Array(100)] })).toBe(-Infinity);
+	});
+});
+
+describe("playedPeakDb", () => {
+	it("adds the clip volume to the source peak", () => {
+		expect(playedPeakDb({ sourcePeakDb: -3, volumeDb: 0 })).toBe(-3);
+		expect(playedPeakDb({ sourcePeakDb: -3, volumeDb: 4 })).toBe(1);
+	});
+
+	it("stays silent for a silent source", () => {
+		expect(playedPeakDb({ sourcePeakDb: -Infinity, volumeDb: 6 })).toBe(
+			-Infinity,
+		);
+	});
+});
+
+describe("peakFixVolumeDb", () => {
+	it("asks for the volume that lands the played peak on the limit", () => {
+		expect(peakFixVolumeDb({ sourcePeakDb: -0.2, volumeDb: 0 })).toBe(-0.8);
+		expect(peakFixVolumeDb({ sourcePeakDb: -3, volumeDb: 4 })).toBe(2);
+	});
+
+	it("returns null when the played peak already fits", () => {
+		expect(peakFixVolumeDb({ sourcePeakDb: -3, volumeDb: 0 })).toBeNull();
+	});
+
+	it("returns null for a silent source", () => {
+		expect(
+			peakFixVolumeDb({ sourcePeakDb: -Infinity, volumeDb: 0 }),
+		).toBeNull();
+	});
+
+	it("never goes below the minimum volume", () => {
+		expect(peakFixVolumeDb({ sourcePeakDb: 70, volumeDb: 0 })).toBe(-60);
+	});
+
+	it("honours a custom limit", () => {
+		expect(
+			peakFixVolumeDb({ sourcePeakDb: -0.5, volumeDb: 0, limitDb: -2 }),
+		).toBe(-1.5);
 	});
 });
