@@ -30,15 +30,15 @@ describe("intervalBookmarkTicks", () => {
 	});
 
 	test("honours a fractional interval", () => {
-		expect(intervalBookmarkTicks({ totalTicks: s(6), everySeconds: 2.5 })).toEqual(
-			[0, s(2.5), s(5)],
-		);
+		expect(
+			intervalBookmarkTicks({ totalTicks: s(6), everySeconds: 2.5 }),
+		).toEqual([0, s(2.5), s(5)]);
 	});
 
 	test("returns an empty array for a zero interval", () => {
-		expect(intervalBookmarkTicks({ totalTicks: s(10), everySeconds: 0 })).toEqual(
-			[],
-		);
+		expect(
+			intervalBookmarkTicks({ totalTicks: s(10), everySeconds: 0 }),
+		).toEqual([]);
 	});
 });
 
