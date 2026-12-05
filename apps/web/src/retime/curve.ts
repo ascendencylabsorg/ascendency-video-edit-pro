@@ -1,7 +1,14 @@
 import type { RetimeConfig, SpeedCurve } from "@/timeline";
 import { clampRetimeRate } from "@/retime/rate";
 
-export const CURVE_TABLE_STEPS = 256;
+/**
+ * Rows in the source -> clip time table. Finer than a single playback pass needs
+ * so that a clip playing a *slice* of a curve (after a split, i.e. a windowed
+ * curve) integrates the same `1 / rate` function on its own grid and still lands
+ * within a media tick of the parent clip: trapezoid error falls with the square
+ * of the step, and 256 steps left a ~400-tick (3 ms) gap between the halves.
+ */
+export const CURVE_TABLE_STEPS = 8192;
 
 interface CurveTable {
 	sourceTimes: number[];
@@ -26,10 +33,16 @@ export function retimeHasUsableCurve({
 export function isUsableCurve({ curve }: { curve?: SpeedCurve }): boolean {
 	if (!curve) return false;
 
-	const { points, sourceSpan } = curve;
+	const { points, sourceSpan, window } = curve;
 	if (!Array.isArray(points)) return false;
 	if (points.length < 2 || points.length > 10) return false;
 	if (!Number.isFinite(sourceSpan) || sourceSpan <= 0) return false;
+	if (window !== undefined) {
+		if (!Array.isArray(window) || window.length !== 2) return false;
+		const [w0, w1] = window;
+		if (!Number.isFinite(w0) || !Number.isFinite(w1)) return false;
+		if (!(w0 >= 0 && w0 < w1 && w1 <= 1)) return false;
+	}
 
 	return points.every((point) => Number.isFinite(point) && point > 0);
 }
@@ -44,7 +57,9 @@ export function curveRateAtSource({
 }): number {
 	const { points, sourceSpan } = curve;
 	const u = Math.min(Math.max(sourceTime / sourceSpan, 0), 1);
-	const position = u * (points.length - 1);
+	const [w0, w1] = curve.window ?? [0, 1];
+	const uu = w0 + u * (w1 - w0);
+	const position = uu * (points.length - 1);
 	const lowerIndex = Math.min(Math.floor(position), points.length - 2);
 	const blend = position - lowerIndex;
 	const lowerRate = points[lowerIndex] ?? 1;

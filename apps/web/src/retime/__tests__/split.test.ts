@@ -1,8 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-	getSourceSpanAtClipTime,
-	splitRetimeAtClipTime,
-} from "@/retime";
+import { getSourceSpanAtClipTime, splitRetimeAtClipTime } from "@/retime";
 import type { RetimeConfig } from "@/timeline";
 
 describe("retime split", () => {
@@ -16,16 +13,38 @@ describe("retime split", () => {
 		expect(getSourceSpanAtClipTime({ clipTime: -1 })).toBe(0);
 	});
 
-	test("passes the same retime to both halves when splitting", () => {
+	test("passes the same retime to both halves for a constant rate", () => {
 		const retime: RetimeConfig = { rate: 1.5 };
-		const result = splitRetimeAtClipTime({ retime, splitClipTime: 3 });
+		const result = splitRetimeAtClipTime({
+			retime,
+			leftSourceSpan: 30,
+			totalSourceSpan: 100,
+		});
 		expect(result.left).toBe(retime);
 		expect(result.right).toBe(retime);
 	});
 
 	test("returns undefined on both sides when no retime", () => {
-		const result = splitRetimeAtClipTime({ splitClipTime: 3 });
+		const result = splitRetimeAtClipTime({
+			leftSourceSpan: 30,
+			totalSourceSpan: 100,
+		});
 		expect(result.left).toBeUndefined();
 		expect(result.right).toBeUndefined();
+	});
+
+	test("keeps the same retime when the split is outside the source span", () => {
+		const retime: RetimeConfig = { rate: 1.5 };
+
+		for (const spans of [
+			{ leftSourceSpan: 0, totalSourceSpan: 100 },
+			{ leftSourceSpan: 100, totalSourceSpan: 100 },
+			{ leftSourceSpan: 120, totalSourceSpan: 100 },
+			{ leftSourceSpan: 10, totalSourceSpan: 0 },
+		]) {
+			const result = splitRetimeAtClipTime({ retime, ...spans });
+			expect(result.left).toBe(retime);
+			expect(result.right).toBe(retime);
+		}
 	});
 });
