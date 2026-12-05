@@ -7,6 +7,11 @@ import { hslEffectDefinition } from "./hsl";
 import { curvesEffectDefinition } from "./curves";
 import { colourAdjustEffectDefinition } from "./colour-adjust";
 import { denoiseEffectDefinition } from "./denoise";
+import {
+	mirrorEffectDefinition,
+	pixelateEffectDefinition,
+	rgbSplitEffectDefinition,
+} from "./stylise";
 
 const defaultEffects = [
 	blurEffectDefinition,
@@ -17,6 +22,9 @@ const defaultEffects = [
 	curvesEffectDefinition,
 	colourAdjustEffectDefinition,
 	denoiseEffectDefinition,
+	mirrorEffectDefinition,
+	pixelateEffectDefinition,
+	rgbSplitEffectDefinition,
 ];
 
 export function registerDefaultEffects(): void {

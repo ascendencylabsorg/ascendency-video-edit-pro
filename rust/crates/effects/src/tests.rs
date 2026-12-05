@@ -1351,3 +1351,192 @@ fn native_gpu_denoise() {
 
     println!("denoise GPU checks passed");
 }
+
+#[test]
+fn stylise_bytes() {
+    let pass = EffectPass {
+        shader: "stylise".into(),
+        uniforms: HashMap::from([(
+            "u_stylise".into(),
+            UniformValue::Vector(vec![1.0, 0.5, 0.0, 0.0]),
+        )]),
+    };
+    let expected: [f32; 8] = [1920., 1080., 0., 0., 1.0, 0.5, 0.0, 0.0];
+    assert_eq!(
+        pack_effect_uniforms(&pass, 1920, 1080).unwrap(),
+        bytemuck::bytes_of(&expected)
+    );
+}
+
+#[test]
+fn stylise_uniform_validation() {
+    let valid = || EffectPass {
+        shader: "stylise".into(),
+        uniforms: HashMap::from([(
+            "u_stylise".into(),
+            UniformValue::Vector(vec![0., 0., 0., 0.]),
+        )]),
+    };
+
+    let mut unknown = valid();
+    unknown
+        .uniforms
+        .insert("u_unknown".into(), UniformValue::Number(0.));
+    assert!(matches!(
+        pack_effect_uniforms(&unknown, 1, 1),
+        Err(EffectsError::UnsupportedUniform { .. })
+    ));
+
+    let mut missing = valid();
+    missing.uniforms.remove("u_stylise");
+    assert!(matches!(
+        pack_effect_uniforms(&missing, 1, 1),
+        Err(EffectsError::MissingUniform { .. })
+    ));
+
+    for bad in [
+        UniformValue::Number(0.),
+        UniformValue::Vector(vec![0.; 3]),
+        UniformValue::Vector(vec![0.; 5]),
+    ] {
+        let mut invalid = valid();
+        invalid.uniforms.insert("u_stylise".into(), bad);
+        assert!(matches!(
+            pack_effect_uniforms(&invalid, 1, 1),
+            Err(EffectsError::InvalidVectorUniform {
+                expected_length: 4,
+                ..
+            })
+        ));
+    }
+
+    let mut non_finite = valid();
+    non_finite.uniforms.insert(
+        "u_stylise".into(),
+        UniformValue::Vector(vec![0., f32::NAN, 0., 0.]),
+    );
+    assert!(matches!(
+        pack_effect_uniforms(&non_finite, 1, 1),
+        Err(EffectsError::NonFiniteUniform { .. })
+    ));
+
+    let mut bad_mode = valid();
+    bad_mode.uniforms.insert(
+        "u_stylise".into(),
+        UniformValue::Vector(vec![3., 0., 0., 0.]),
+    );
+    assert!(matches!(
+        pack_effect_uniforms(&bad_mode, 1, 1),
+        Err(EffectsError::InvalidUniformValue { .. })
+    ));
+}
+
+#[test]
+#[ignore = "requires a native GPU; run cargo test -p effects native_gpu_stylise -- --ignored --nocapture"]
+fn native_gpu_stylise() {
+    let context = block_on(GpuContext::new()).expect("native GPU adapter required");
+    println!("GPU adapter: {:?}", context.adapter().get_info());
+    let pipeline = EffectPipeline::new(&context);
+    let bgra = context.texture_format() == wgpu::TextureFormat::Bgra8Unorm;
+
+    let write_texture = |pixels: &[[u8; 4]], width: u32, height: u32, label: &'static str| {
+        let mut bytes = Vec::new();
+        for pixel in pixels {
+            bytes.extend_from_slice(&if bgra {
+                [pixel[2], pixel[1], pixel[0], pixel[3]]
+            } else {
+                *pixel
+            });
+        }
+        let texture = context.create_render_texture(width, height, label);
+        context.queue().write_texture(
+            texture.as_image_copy(),
+            &bytes,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(width * 4),
+                rows_per_image: Some(height),
+            },
+            texture.size(),
+        );
+        texture
+    };
+
+    let render = |source: &wgpu::Texture, width: u32, height: u32, mode: [f32; 4]| {
+        let pass = EffectPass {
+            shader: "stylise".into(),
+            uniforms: HashMap::from([("u_stylise".into(), UniformValue::Vector(mode.to_vec()))]),
+        };
+        let output = pipeline
+            .apply(
+                &context,
+                ApplyEffectsOptions {
+                    source,
+                    width,
+                    height,
+                    passes: &[pass],
+                },
+            )
+            .unwrap();
+        read_rgba(&context, &output, width, height)
+    };
+
+    // Mirror horizontal copies the left half onto the right half.
+    let row: Vec<[u8; 4]> = [10u8, 20, 30, 40]
+        .into_iter()
+        .map(|level| [level, level, level, 255])
+        .collect();
+    let row_source = write_texture(&row, 4, 1, "stylise-row");
+    let mirrored = render(&row_source, 4, 1, [0., 0., 0., 0.]);
+    for (index, expected) in [10u8, 20, 20, 10].into_iter().enumerate() {
+        let pixel = mirrored[index];
+        for channel in 0..3 {
+            let error = (pixel[channel] as i32 - expected as i32).abs();
+            assert!(
+                error <= 2,
+                "mirror pixel {index} channel {channel}: {pixel:?} vs {expected}"
+            );
+        }
+        assert_eq!(pixel[3], 255, "mirror alpha at {index}");
+    }
+
+    // Pixelate 1 collapses a 64x64 frame into a single block.
+    let side = 64u32;
+    let gradient: Vec<[u8; 4]> = (0..side * side)
+        .map(|index| {
+            let x = index % side;
+            let y = index / side;
+            let level = ((x * 2 + y) % 256) as u8;
+            [level, level, level, 255]
+        })
+        .collect();
+    let gradient_source = write_texture(&gradient, side, side, "stylise-gradient");
+    let pixelated = render(&gradient_source, side, side, [1., 1., 0., 0.]);
+    let reference = pixelated[0];
+    for (index, pixel) in pixelated.iter().enumerate() {
+        for channel in 0..3 {
+            let error = (pixel[channel] as i32 - reference[channel] as i32).abs();
+            assert!(
+                error <= 1,
+                "pixelate pixel {index} channel {channel}: {pixel:?} vs {reference:?}"
+            );
+        }
+        assert_eq!(pixel[3], 255, "pixelate alpha at {index}");
+    }
+
+    // RGB split at amount 0 is a pass-through.
+    let unchanged = render(&gradient_source, side, side, [2., 0., 0., 0.]);
+    assert_eq!(unchanged.len(), gradient.len());
+    for (index, pixel) in unchanged.iter().enumerate() {
+        for channel in 0..4 {
+            let error = (pixel[channel] as i32 - gradient[index][channel] as i32).abs();
+            assert!(
+                error <= 1,
+                "rgb split pixel {index} channel {channel}: {pixel:?} vs {:?}",
+                gradient[index]
+            );
+        }
+    }
+
+    println!("stylise GPU checks passed");
+}
