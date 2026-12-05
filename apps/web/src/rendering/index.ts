@@ -8,6 +8,8 @@ export interface Transform {
 		y: number;
 	};
 	rotate: number;
+	flipX?: boolean;
+	flipY?: boolean;
 }
 
 export type BlendMode =
@@ -42,7 +44,20 @@ export function buildTransformFromParams({
 			y: readNumberParam({ params, key: "transform.positionY", fallback: 0 }),
 		},
 		rotate: readNumberParam({ params, key: "transform.rotate", fallback: 0 }),
+		flipX: params["transform.flipX"] === true,
+		flipY: params["transform.flipY"] === true,
 	};
+}
+
+/** A clip shows mirrored when exactly one of a negative scale and its flip switch applies. */
+export function combineFlip({
+	negativeScale,
+	flipped,
+}: {
+	negativeScale: boolean;
+	flipped: boolean;
+}): boolean {
+	return negativeScale !== flipped;
 }
 
 export function readOpacityFromParams({

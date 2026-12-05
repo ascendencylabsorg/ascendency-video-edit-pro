@@ -1,23 +1,13 @@
-import type {
-	ParamDefinition,
-	ParamValue,
-	ParamValues,
-} from "@/params";
+import type { ParamDefinition, ParamValue, ParamValues } from "@/params";
 import { coerceParamValue } from "@/params";
 import { textAppearanceParams } from "@/text/appearance";
 import { parseTextRuns } from "@/text/runs";
 import { MIN_TRANSFORM_SCALE } from "@/animation/transform";
 import type { BlendMode } from "@/rendering";
-import type {
-	ElementType,
-	TimelineElement,
-} from "@/timeline";
+import type { ElementType, TimelineElement } from "@/timeline";
 import { DEFAULTS } from "@/timeline/defaults";
 import { VOLUME_DB_MAX, VOLUME_DB_MIN } from "@/timeline/audio-constants";
-import {
-	CORNER_RADIUS_MAX,
-	CORNER_RADIUS_MIN,
-} from "@/text/background";
+import { CORNER_RADIUS_MAX, CORNER_RADIUS_MIN } from "@/text/background";
 
 export type ElementParamDefinition<TKey extends string = string> =
 	ParamDefinition<TKey> & {
@@ -49,13 +39,7 @@ export class DefinitionRegistry<TKey extends string, TDefinition> {
 		this.entityName = entityName;
 	}
 
-	register({
-		key,
-		definition,
-	}: {
-		key: TKey;
-		definition: TDefinition;
-	}): void {
+	register({ key, definition }: { key: TKey; definition: TDefinition }): void {
 		this.definitions.set(key, definition);
 	}
 
@@ -137,6 +121,20 @@ const visualElementParams: ElementParamDefinition[] = [
 		min: -360,
 		max: 360,
 		step: 1,
+	},
+	{
+		key: "transform.flipX",
+		label: "Flip horizontal",
+		type: "boolean",
+		default: false,
+		keyframable: false,
+	},
+	{
+		key: "transform.flipY",
+		label: "Flip vertical",
+		type: "boolean",
+		default: false,
+		keyframable: false,
 	},
 	{
 		key: "opacity",
@@ -341,7 +339,10 @@ elementParamRegistry.register({
 	key: "video",
 	definition: [...visualElementParams, ...audioElementParams],
 });
-elementParamRegistry.register({ key: "image", definition: visualElementParams });
+elementParamRegistry.register({
+	key: "image",
+	definition: visualElementParams,
+});
 elementParamRegistry.register({
 	key: "text",
 	definition: [...textElementParams, ...visualElementParams],
@@ -412,16 +413,33 @@ export function writeElementParamValue({
 	param: ElementParamDefinition;
 	value: ParamValue;
 }): TimelineElement {
-	if (element.type === "text" && (param.key.startsWith("stroke.") || param.key.startsWith("shadow."))) {
+	if (
+		element.type === "text" &&
+		(param.key.startsWith("stroke.") || param.key.startsWith("shadow."))
+	) {
 		if (typeof value === "number" && !Number.isFinite(value)) return element;
-		if (param.type === "color" && (typeof value !== "string" || !/^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/.test(value))) return element;
+		if (
+			param.type === "color" &&
+			(typeof value !== "string" ||
+				!/^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/.test(value))
+		)
+			return element;
 		const validated = coerceParamValue({ param, value });
-		return validated === null ? element : { ...element, params: { ...element.params, [param.key]: validated } };
+		return validated === null
+			? element
+			: { ...element, params: { ...element.params, [param.key]: validated } };
 	}
-	if (element.type === "text" && param.key === "runs" &&
-		!parseTextRuns({ value, content: String(element.params.content ?? "") })) return element;
+	if (
+		element.type === "text" &&
+		param.key === "runs" &&
+		!parseTextRuns({ value, content: String(element.params.content ?? "") })
+	)
+		return element;
 	if (element.type === "text" && param.key === "content") {
-		return { ...element, params: { ...element.params, content: value, runs: "" } };
+		return {
+			...element,
+			params: { ...element.params, content: value, runs: "" },
+		};
 	}
 	if (param.write) {
 		return param.write({ element, value });
@@ -452,4 +470,3 @@ export function buildElementParamValues({
 	}
 	return values;
 }
-
