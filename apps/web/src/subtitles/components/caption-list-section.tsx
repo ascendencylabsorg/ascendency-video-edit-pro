@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -10,12 +11,18 @@ import {
 import { useEditor } from "@/editor/use-editor";
 import type { MediaTime } from "@/wasm";
 import {
+	type CaptionContentPatch,
 	type CaptionListRow,
 	captionListRows,
 	contentPatchIfChanged,
 } from "../caption-list";
 import { collectTextClips } from "../find-replace";
 import { buildContentUpdates } from "../find-replace-state";
+import {
+	breakAtNearestSpace,
+	unwrapLines,
+	wrapToMaxChars,
+} from "../line-break";
 import { toTimelineUpdates } from "./find-replace-section";
 
 function toMediaTime({ ticks }: { ticks: number }): MediaTime {
@@ -51,6 +58,16 @@ function CaptionRow({
 		onCommit({ row, nextContent: draft });
 	};
 
+	const breakLine = () => {
+		onCommit({
+			row,
+			nextContent: breakAtNearestSpace({
+				text: draft,
+				at: Math.floor(draft.length / 2),
+			}),
+		});
+	};
+
 	return (
 		<div className="flex items-center gap-2">
 			<Button
@@ -74,12 +91,23 @@ function CaptionRow({
 				}}
 				className="h-8 flex-1"
 			/>
+			<Button
+				type="button"
+				variant="outline"
+				size="sm"
+				className="h-8 shrink-0 px-2 text-xs"
+				aria-label={`Line break in caption at ${row.timeLabel}`}
+				onClick={breakLine}
+			>
+				Line break
+			</Button>
 		</div>
 	);
 }
 
 export function CaptionListSection() {
 	const editor = useEditor();
+	const [maxCharsText, setMaxCharsText] = useState("32");
 	const sceneTracks = useEditor((e) => e.scenes.getActiveScene().tracks);
 	const tracks = [
 		sceneTracks.main,
@@ -88,6 +116,9 @@ export function CaptionListSection() {
 	];
 
 	const rows = captionListRows({ clips: collectTextClips({ tracks }) });
+
+	const parsedMaxChars = Number.parseInt(maxCharsText, 10);
+	const maxChars = Number.isFinite(parsedMaxChars) ? parsedMaxChars : 32;
 
 	const commit = ({
 		row,
@@ -108,6 +139,54 @@ export function CaptionListSection() {
 		});
 	};
 
+	const commitPatches = ({
+		patches,
+	}: {
+		patches: readonly CaptionContentPatch[];
+	}) => {
+		if (patches.length === 0) {
+			return;
+		}
+
+		editor.timeline.updateElements({
+			updates: toTimelineUpdates({
+				updates: buildContentUpdates({ tracks, patches }),
+			}),
+		});
+	};
+
+	const wrapAll = () => {
+		const patches: CaptionContentPatch[] = [];
+		for (const row of rows) {
+			const patch = contentPatchIfChanged({
+				row,
+				nextContent: wrapToMaxChars({ text: row.content, maxChars }),
+			});
+			if (patch) {
+				patches.push(patch);
+			}
+		}
+
+		commitPatches({ patches });
+		toast.success(`Wrapped ${patches.length} captions`);
+	};
+
+	const joinAll = () => {
+		const patches: CaptionContentPatch[] = [];
+		for (const row of rows) {
+			const patch = contentPatchIfChanged({
+				row,
+				nextContent: unwrapLines({ text: row.content }),
+			});
+			if (patch) {
+				patches.push(patch);
+			}
+		}
+
+		commitPatches({ patches });
+		toast.success(`Joined ${patches.length} captions`);
+	};
+
 	const seek = ({ row }: { row: CaptionListRow }) => {
 		editor.playback.seek({ time: toMediaTime({ ticks: row.startTime }) });
 	};
@@ -121,16 +200,56 @@ export function CaptionListSection() {
 				{rows.length === 0 ? (
 					<p className="text-muted-foreground text-xs">No captions yet</p>
 				) : (
-					<div className="flex max-h-80 flex-col gap-1 overflow-y-auto">
-						{rows.map((row) => (
-							<CaptionRow
-								key={`${row.trackId}-${row.elementId}`}
-								row={row}
-								onCommit={commit}
-								onSeek={seek}
+					<>
+						<div className="flex items-center gap-2">
+							<label
+								htmlFor="caption-max-chars"
+								className="text-muted-foreground flex-1 text-xs leading-tight"
+							>
+								Max characters per line
+							</label>
+							<Input
+								id="caption-max-chars"
+								type="number"
+								min={8}
+								max={80}
+								value={maxCharsText}
+								onChange={({ target }) => setMaxCharsText(target.value)}
+								containerClassName="w-16 shrink-0"
+								className="h-8"
 							/>
-						))}
-					</div>
+						</div>
+						<div className="flex gap-2">
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								className="h-8 flex-1 text-xs"
+								onClick={wrapAll}
+							>
+								Wrap all
+							</Button>
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								className="h-8 flex-1 text-xs"
+								onClick={joinAll}
+							>
+								One line each
+							</Button>
+						</div>
+						<div className="flex max-h-80 flex-col gap-1 overflow-y-auto">
+							{rows.map((row) => (
+								<CaptionRow
+									key={`${row.trackId}-${row.elementId}`}
+									row={row}
+									onCommit={commit}
+									onSeek={seek}
+								/>
+							))}
+						</div>
+					</>
 				)}
 			</SectionContent>
 		</Section>
