@@ -7,6 +7,7 @@ import {
 	useKeyboardShortcutsHelp,
 } from "@/actions/use-keyboard-shortcuts-help";
 import { useKeybindingsStore } from "@/actions/keybindings-store";
+import { SHORTCUT_GROUPS, shortcutGroupOf } from "@/actions/shortcut-groups";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -40,7 +41,19 @@ export function ShortcutsDialog({
 
 	const { shortcuts } = useKeyboardShortcutsHelp();
 
-	const categories = Array.from(new Set(shortcuts.map((s) => s.category)));
+	const groups = SHORTCUT_GROUPS.map((group) => ({
+		...group,
+		categories: Array.from(
+			new Set(
+				shortcuts
+					.filter(
+						(shortcut) =>
+							shortcutGroupOf({ category: shortcut.category }) === group.id,
+					)
+					.map((shortcut) => shortcut.category),
+			),
+		),
+	}));
 
 	useEffect(() => {
 		if (!isRecording || !recordingShortcut) return;
@@ -115,27 +128,41 @@ export function ShortcutsDialog({
 
 				<DialogBody className="scrollbar-thin grow overflow-y-auto">
 					<div className="flex flex-col gap-6">
-						{categories.map((category) => (
-							<div key={category} className="flex flex-col gap-1">
-								<h3 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-									{category}
-								</h3>
-								<div className="flex flex-col gap-1">
-									{shortcuts
-										.filter((shortcut) => shortcut.category === category)
-										.map((shortcut) => (
-											<ShortcutItem
-												key={shortcut.action}
-												shortcut={shortcut}
-												isRecording={
-													shortcut.action === recordingShortcut?.action
-												}
-												onStartRecording={() => handleStartRecording(shortcut)}
-											/>
+						{groups.map((group) => {
+							if (group.categories.length === 0) return null;
+							return (
+								<div key={group.id} className="flex flex-col gap-3">
+									<h3 className="text-sm font-semibold">{group.label}</h3>
+									<div className="flex flex-col gap-3">
+										{group.categories.map((category) => (
+											<div key={category} className="flex flex-col gap-1">
+												<h3 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+													{category}
+												</h3>
+												<div className="flex flex-col gap-1">
+													{shortcuts
+														.filter(
+															(shortcut) => shortcut.category === category,
+														)
+														.map((shortcut) => (
+															<ShortcutItem
+																key={shortcut.action}
+																shortcut={shortcut}
+																isRecording={
+																	shortcut.action === recordingShortcut?.action
+																}
+																onStartRecording={() =>
+																	handleStartRecording(shortcut)
+																}
+															/>
+														))}
+												</div>
+											</div>
 										))}
+									</div>
 								</div>
-							</div>
-						))}
+							);
+						})}
 					</div>
 				</DialogBody>
 				<DialogFooter>
