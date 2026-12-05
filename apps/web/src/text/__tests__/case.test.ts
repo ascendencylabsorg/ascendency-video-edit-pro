@@ -3,33 +3,39 @@ import { applyTextCase, readTextCase } from "../case";
 
 describe("applyTextCase", () => {
 	test("upper converts letters and keeps the rest", () => {
-		expect(applyTextCase({ text: "Hello world", textCase: "upper" })).toBe("HELLO WORLD");
+		expect(applyTextCase({ text: "Hello world", textCase: "upper" })).toBe(
+			"HELLO WORLD",
+		);
 	});
 
 	test("lower converts letters and keeps the rest", () => {
-		expect(applyTextCase({ text: "NAD+ Boost", textCase: "lower" })).toBe("nad+ boost");
+		expect(applyTextCase({ text: "NAD+ Boost", textCase: "lower" })).toBe(
+			"nad+ boost",
+		);
 	});
 
 	test("title capitalizes word starts", () => {
-		expect(applyTextCase({ text: "the nad+ guide to sleep", textCase: "title" })).toBe(
-			"The Nad+ Guide To Sleep",
-		);
+		expect(
+			applyTextCase({ text: "the nad+ guide to sleep", textCase: "title" }),
+		).toBe("The Nad+ Guide To Sleep");
 	});
 
 	test("title capitalizes after punctuation breaks", () => {
-		expect(applyTextCase({ text: "o'neil re-up (part two)", textCase: "title" })).toBe(
-			"O'Neil Re-Up (Part Two)",
-		);
+		expect(
+			applyTextCase({ text: "o'neil re-up (part two)", textCase: "title" }),
+		).toBe("O'Neil Re-Up (Part Two)");
 	});
 
 	test("title capitalizes after a semicolon", () => {
-		expect(applyTextCase({ text: "hello; world", textCase: "title" })).toBe("Hello; World");
+		expect(applyTextCase({ text: "hello; world", textCase: "title" })).toBe(
+			"Hello; World",
+		);
 	});
 
 	test("title capitalizes each line", () => {
-		expect(applyTextCase({ text: "line one\nline two", textCase: "title" })).toBe(
-			"Line One\nLine Two",
-		);
+		expect(
+			applyTextCase({ text: "line one\nline two", textCase: "title" }),
+		).toBe("Line One\nLine Two");
 	});
 
 	test("none returns the same string", () => {

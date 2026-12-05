@@ -5,12 +5,23 @@ import { usePreviewViewport } from "@/preview/components/preview-viewport";
 import { useEditor } from "@/editor/use-editor";
 import type { TextElement } from "@/timeline";
 import { DEFAULTS } from "@/timeline/defaults";
-import {
-	getElementLocalTime,
-} from "@/animation";
+import { getElementLocalTime } from "@/animation";
 import { resolveTransformAtTime } from "@/rendering/animation-values";
 import { buildTransformFromParams } from "@/rendering";
 import { resolveTextLayout } from "@/text/primitives";
+import { readTextCase, type TextCase } from "@/text/case";
+
+// The box holds the words as typed; the case is display-only, so it is shown
+// with CSS and never written back into params.content when the user edits.
+const CSS_TEXT_TRANSFORM: Record<
+	TextCase,
+	"none" | "uppercase" | "lowercase" | "capitalize"
+> = {
+	none: "none",
+	upper: "uppercase",
+	lower: "lowercase",
+	title: "capitalize",
+};
 import {
 	buildTextBackgroundFromElement,
 	buildTextLayoutParamsFromElement,
@@ -140,6 +151,10 @@ export function TextEditOverlay({
 					backgroundColor: shouldShowBackground ? bg.color : "transparent",
 					minHeight: lineHeightPx,
 					textDecoration: textParams.textDecoration ?? "none",
+					textTransform:
+						CSS_TEXT_TRANSFORM[
+							readTextCase({ value: element.params.textCase })
+						],
 					padding: shouldShowBackground
 						? `${canvasPaddingY}px ${canvasPaddingX}px`
 						: 0,
@@ -149,7 +164,9 @@ export function TextEditOverlay({
 				onBlur={onCommit}
 				onKeyDown={(event) => handleKeyDown({ event })}
 			>
-				{textParams.content}
+				{typeof element.params.content === "string"
+					? element.params.content
+					: textParams.content}
 			</div>
 		</div>
 	);

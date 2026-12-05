@@ -1,12 +1,17 @@
 export const TEXT_CASE_VALUES = ["none", "upper", "lower", "title"] as const;
 export type TextCase = (typeof TEXT_CASE_VALUES)[number];
 
-const TITLE_CASE_BREAKS = new Set(["-", "(", "\"", "'", "/", ";"]);
+const TITLE_CASE_BREAKS = new Set(["-", "(", '"', "'", "/", ";"]);
 const LETTER_PATTERN = /\p{L}/u;
 const WHITESPACE_PATTERN = /\s/u;
 
 export function readTextCase({ value }: { value: unknown }): TextCase {
-	if (value === "none" || value === "upper" || value === "lower" || value === "title") {
+	if (
+		value === "none" ||
+		value === "upper" ||
+		value === "lower" ||
+		value === "title"
+	) {
 		return value;
 	}
 	return "none";
@@ -43,9 +48,15 @@ export function applyTextCase({
 
 	for (const char of chars) {
 		if (textCase === "upper") {
-			result += convertChar({ char, convert: (value) => value.toLocaleUpperCase() });
+			result += convertChar({
+				char,
+				convert: (value) => value.toLocaleUpperCase(),
+			});
 		} else if (textCase === "lower") {
-			result += convertChar({ char, convert: (value) => value.toLocaleLowerCase() });
+			result += convertChar({
+				char,
+				convert: (value) => value.toLocaleLowerCase(),
+			});
 		} else {
 			const startsWord =
 				previous === undefined ||
