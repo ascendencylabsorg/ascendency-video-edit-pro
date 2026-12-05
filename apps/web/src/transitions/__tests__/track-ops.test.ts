@@ -7,6 +7,7 @@ import {
 	reconcileTransitions,
 	removeAllTransitions,
 	removeTransition,
+	setAllTransitionDurations,
 	updateTransitionDuration,
 } from "../track-ops";
 import type { Transition, TransitionPreset } from "../types";
@@ -551,6 +552,115 @@ describe("removeAllTransitions", () => {
 		const result = removeAllTransitions({ track });
 
 		expect(result.removedCount).toBe(0);
+		expect(result.track).toBe(track);
+		expectUnchanged({ mutated: track, snapshot });
+	});
+});
+
+describe("setAllTransitionDurations", () => {
+	test("sets the same length on every non-overlap transition without moving clips", () => {
+		const track = buildTrack([
+			buildClip({ id: "a", startSeconds: 0, durationSeconds: 10 }),
+			buildClip({ id: "b", startSeconds: 10, durationSeconds: 10 }),
+			buildClip({ id: "c", startSeconds: 20, durationSeconds: 10 }),
+		]);
+		let counter = 0;
+		const applied = applyTransitionToAll({
+			track,
+			preset: buildPreset({ isOverlap: false }),
+			duration: mt(0.5 * s),
+			makeId: () => `generated-${++counter}`,
+		});
+
+		expect(applied.ok).toBe(true);
+		if (!applied.ok) return;
+		const withTransitions = structuredClone(applied.track);
+		const transitionedCount = applied.track.elements.filter(
+			(element) => element.transitionOut,
+		).length;
+
+		const result = setAllTransitionDurations({
+			track: applied.track,
+			duration: mt(1 * s),
+		});
+
+		expect(result.changedCount).toBe(transitionedCount);
+		expect(result.refusedCount).toBe(0);
+		expect(durations(result.track)).toEqual([1 * s, 1 * s, undefined]);
+		expect(starts(result.track)).toEqual([0, 10 * s, 20 * s]);
+		expectUnchanged({ mutated: applied.track, snapshot: withTransitions });
+	});
+
+	test("sets the same length on every overlap transition and keeps them", () => {
+		const track = buildTrack([
+			buildClip({ id: "a", startSeconds: 0, durationSeconds: 10 }),
+			buildClip({ id: "b", startSeconds: 10, durationSeconds: 10 }),
+			buildClip({ id: "c", startSeconds: 20, durationSeconds: 10 }),
+		]);
+		let counter = 0;
+		const applied = applyTransitionToAll({
+			track,
+			preset: buildPreset({ isOverlap: true }),
+			duration: mt(0.5 * s),
+			makeId: () => `generated-${++counter}`,
+		});
+
+		expect(applied.ok).toBe(true);
+		if (!applied.ok) return;
+		const withTransitions = structuredClone(applied.track);
+
+		const result = setAllTransitionDurations({
+			track: applied.track,
+			duration: mt(1 * s),
+		});
+
+		expect(result.refusedCount).toBe(0);
+		expect(durations(result.track)).toEqual([1 * s, 1 * s, undefined]);
+		expect(starts(result.track)).toEqual([0, 9 * s, 18 * s]);
+		expectUnchanged({ mutated: applied.track, snapshot: withTransitions });
+	});
+
+	test("refuses a length the neighbouring clips cannot hold", () => {
+		const track = buildTrack([
+			buildClip({
+				id: "a",
+				startSeconds: 0,
+				durationSeconds: 10,
+				transitionOut: buildTransition({
+					durationSeconds: 0.5,
+					isOverlap: false,
+				}),
+			}),
+			buildClip({ id: "b", startSeconds: 10, durationSeconds: 0.15 }),
+		]);
+		const snapshot = structuredClone(track);
+
+		const result = setAllTransitionDurations({
+			track,
+			duration: mt(60 * s),
+		});
+
+		expect(result.changedCount).toBe(0);
+		expect(result.refusedCount).toBeGreaterThan(0);
+		expect(result.track).toBe(track);
+		expectUnchanged({ mutated: track, snapshot });
+	});
+
+	test("returns the same track and zero counts when nothing has a transition", () => {
+		const track = buildTrack([
+			buildClip({ id: "a", startSeconds: 0, durationSeconds: 10 }),
+			buildClip({ id: "b", startSeconds: 10, durationSeconds: 10 }),
+			buildClip({ id: "c", startSeconds: 20, durationSeconds: 10 }),
+		]);
+		const snapshot = structuredClone(track);
+
+		const result = setAllTransitionDurations({
+			track,
+			duration: mt(1 * s),
+		});
+
+		expect(result.changedCount).toBe(0);
+		expect(result.refusedCount).toBe(0);
 		expect(result.track).toBe(track);
 		expectUnchanged({ mutated: track, snapshot });
 	});

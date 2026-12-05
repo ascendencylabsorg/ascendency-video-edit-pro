@@ -20,6 +20,7 @@ import {
 	ApplyTransitionToAllCommand,
 	RemoveAllTransitionsCommand,
 	RemoveTransitionCommand,
+	SetAllTransitionDurationsCommand,
 	UpdateTransitionCommand,
 } from "@/commands/timeline/element/transitions";
 import {
@@ -140,6 +141,28 @@ function TransitionTabBody({
 		);
 	};
 
+	const handleLengthToAll = () => {
+		const command = new SetAllTransitionDurationsCommand({
+			duration: transition.duration,
+		});
+		editor.command.execute({ command });
+		const { changedCount: c, refusedCount: r } = command;
+		if (c === 0 && r === 0) {
+			toast.info("No transitions to change.");
+			return;
+		}
+		if (c === 0) {
+			toast.error(
+				`This length does not fit ${r === 1 ? "the other cut" : `any of the ${r} cuts`}.`,
+			);
+			return;
+		}
+		toast.success(
+			`Length set on ${c} transition${c === 1 ? "" : "s"}` +
+				(r > 0 ? `, ${r} too short to fit` : ""),
+		);
+	};
+
 	return (
 		<Section collapsible sectionKey={`${element.id}:transition`}>
 			<SectionHeader>
@@ -194,6 +217,9 @@ function TransitionTabBody({
 							</Button>
 							<Button variant="ghost" size="sm" onClick={handleRemoveAll}>
 								Remove all
+							</Button>
+							<Button variant="ghost" size="sm" onClick={handleLengthToAll}>
+								Use this length for all
 							</Button>
 						</div>
 					</div>
