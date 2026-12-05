@@ -80,6 +80,15 @@ describe("preparedClipCacheKey", () => {
 		expect(denoised).not.toBe(quiet);
 	});
 
+	test("differs when the voice preset changes", () => {
+		const plain = preparedClipCacheKey({ clip: buildClip() });
+		const deep = preparedClipCacheKey({
+			clip: buildClip({ params: { voice: "deep" } }),
+		});
+
+		expect(deep).not.toBe(plain);
+	});
+
 	test("matches for two clips equal in every field", () => {
 		expect(preparedClipCacheKey({ clip: buildClip() })).toBe(
 			preparedClipCacheKey({ clip: buildClip() }),
