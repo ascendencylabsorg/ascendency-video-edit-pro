@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { TransitionTopIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -19,6 +19,11 @@ import {
 	getExportMimeType,
 	getExportFileExtension,
 	downloadBuffer,
+	captureCoverFromCanvas,
+	coverFileName,
+	coverSize,
+	isCoverImageType,
+	type CoverSource,
 } from "@/export";
 import { Check, Copy, Download, RotateCcw } from "lucide-react";
 import {
@@ -45,6 +50,9 @@ import {
 import { useEditor } from "@/editor/use-editor";
 import { DEFAULT_EXPORT_OPTIONS } from "@/export/defaults";
 import { exportFileBase } from "@/export/file-name";
+import { grabVideoFrame } from "@/media/freeze-frame-grab";
+import { getElementsAtTime, hasMediaId } from "@/timeline";
+import { FREEZE_REFUSALS, planFreezeFrame } from "@/timeline/freeze-frame";
 import { toast } from "sonner";
 import {
 	buildTimelineFile,
@@ -147,6 +155,170 @@ function ExportPopover({
 	const [shouldEvenOutVolume, setShouldEvenOutVolume] = useState<boolean>(
 		DEFAULT_EXPORT_OPTIONS.evenOutVolume ?? false,
 	);
+	const [coverSource, setCoverSource] = useState<CoverSource>("none");
+	const [coverImage, setCoverImage] = useState<{
+		blob: Blob;
+		extension: "jpg" | "png";
+		name: string;
+	} | null>(null);
+	const coverInputRef = useRef<HTMLInputElement>(null);
+
+	const handleCoverSourceChange = ({ value }: { value: string }) => {
+		if (value === "image") {
+			coverInputRef.current?.click();
+			return;
+		}
+		if (value === "none" || value === "playhead") {
+			setCoverSource(value);
+		}
+	};
+
+	const handleCoverSourceValueChange = (value: string) => {
+		handleCoverSourceChange({ value });
+	};
+
+	const handleCoverImageChange = async ({
+		file,
+	}: {
+		file: File | undefined;
+	}) => {
+		if (!file) return;
+
+		if (!isCoverImageType({ mimeType: file.type })) {
+			toast.error("Choose a JPG, PNG or WebP image.");
+			return;
+		}
+
+		try {
+			const image = await createImageBitmap(file);
+			const size = coverSize({
+				width: image.width,
+				height: image.height,
+			});
+			const canvas = document.createElement("canvas");
+			canvas.width = size.width;
+			canvas.height = size.height;
+			const context = canvas.getContext("2d");
+			if (!context) {
+				throw new Error("That image could not be read");
+			}
+			context.drawImage(image, 0, 0, size.width, size.height);
+			image.close();
+
+			if (file.type === "image/png") {
+				const blob = await captureCoverFromCanvas({
+					canvas,
+					mimeType: "image/png",
+				});
+				setCoverImage({ blob, extension: "png", name: file.name });
+			} else {
+				const blob = await captureCoverFromCanvas({ canvas });
+				setCoverImage({ blob, extension: "jpg", name: file.name });
+			}
+
+			setCoverSource("image");
+		} catch (error) {
+			toast.error("That image could not be read.");
+			console.error(error);
+		}
+	};
+
+	const handleCoverInputChange = ({ target }: { target: HTMLInputElement }) => {
+		const file = target.files?.[0];
+		target.value = "";
+		void handleCoverImageChange({ file });
+	};
+
+	const capturePlayheadCover = async (): Promise<Blob> => {
+		const project = editor.project.getActive();
+
+		if (!project) {
+			throw new Error("No project to capture");
+		}
+
+		if (editor.timeline.getTotalDuration() === 0) {
+			throw new Error("Project is empty");
+		}
+
+		const playheadTime = editor.playback.getCurrentTime();
+		const lastFrameTime = editor.timeline.getLastFrameTime();
+		const clampedTime =
+			playheadTime > lastFrameTime ? lastFrameTime : playheadTime;
+
+		const clipsAtPlayhead = editor.timeline.getElementsWithTracks({
+			elements: getElementsAtTime({
+				tracks: editor.scenes.getActiveScene().tracks,
+				time: clampedTime,
+			}),
+		});
+		const element = clipsAtPlayhead.find(
+			(clip) => clip.element.type === "video",
+		)?.element;
+		if (!element || !hasMediaId(element)) {
+			throw new Error("Move the playhead over a video clip");
+		}
+
+		const plan = planFreezeFrame({
+			element,
+			playheadTime: clampedTime,
+		});
+		if (!plan.ok) {
+			throw new Error(FREEZE_REFUSALS[plan.reason]);
+		}
+
+		const mediaAsset = editor.media
+			.getAssets()
+			.find((asset) => asset.id === element.mediaId);
+		if (!mediaAsset) {
+			throw new Error("The media for this clip is not available.");
+		}
+
+		const frame = await grabVideoFrame({
+			file: mediaAsset.file,
+			seconds: plan.sourceSeconds,
+		});
+
+		const bitmap = await createImageBitmap(frame);
+		const size = coverSize({
+			width: bitmap.width,
+			height: bitmap.height,
+		});
+		const canvas = document.createElement("canvas");
+		canvas.width = size.width;
+		canvas.height = size.height;
+		const context = canvas.getContext("2d");
+		if (!context) {
+			bitmap.close();
+			throw new Error("That frame could not be made into a cover image");
+		}
+		context.drawImage(bitmap, 0, 0, size.width, size.height);
+		bitmap.close();
+
+		return captureCoverFromCanvas({ canvas });
+	};
+
+	const downloadCover = async ({ projectName }: { projectName: string }) => {
+		if (coverSource === "playhead") {
+			const blob = await capturePlayheadCover();
+			downloadBuffer({
+				buffer: await blob.arrayBuffer(),
+				filename: coverFileName({ projectName, extension: "jpg" }),
+				mimeType: "image/jpeg",
+			});
+			return;
+		}
+
+		if (coverSource === "image" && coverImage) {
+			downloadBuffer({
+				buffer: await coverImage.blob.arrayBuffer(),
+				filename: coverFileName({
+					projectName,
+					extension: coverImage.extension,
+				}),
+				mimeType: coverImage.blob.type,
+			});
+		}
+	};
 
 	const handleExport = async () => {
 		if (!activeProject) return;
@@ -180,6 +352,20 @@ function ExportPopover({
 				})}${getExportFileExtension({ format })}`,
 				mimeType: getExportMimeType({ format }),
 			});
+
+			if (coverSource !== "none") {
+				try {
+					await downloadCover({
+						projectName: exportFileBase({
+							typed: fileName,
+							projectName: activeProject.metadata.name,
+						}),
+					});
+				} catch (error) {
+					toast.error("The cover image could not be saved.");
+					console.error(error);
+				}
+			}
 
 			editor.project.clearExportState();
 			onOpenChange(false);
@@ -420,6 +606,39 @@ function ExportPopover({
 										onChange={(event) => setFileName(event.target.value)}
 										placeholder={activeProject?.metadata.name ?? "Untitled"}
 										aria-label="Export file name"
+									/>
+								</div>
+								<div className="flex flex-col gap-1.5 px-3">
+									<Label>Cover</Label>
+									<RadioGroup
+										value={coverSource}
+										onValueChange={handleCoverSourceValueChange}
+									>
+										<div className="flex items-center space-x-2">
+											<RadioGroupItem value="none" id="cover-none" />
+											<Label htmlFor="cover-none">None</Label>
+										</div>
+										<div className="flex items-center space-x-2">
+											<RadioGroupItem value="playhead" id="cover-playhead" />
+											<Label htmlFor="cover-playhead">Frame at playhead</Label>
+										</div>
+										<div className="flex items-center space-x-2">
+											<RadioGroupItem value="image" id="cover-image" />
+											<Label htmlFor="cover-image">Choose image…</Label>
+										</div>
+									</RadioGroup>
+									{coverSource === "image" && coverImage && (
+										<p className="text-muted-foreground truncate text-xs">
+											{coverImage.name}
+										</p>
+									)}
+									<input
+										ref={coverInputRef}
+										type="file"
+										accept="image/jpeg,image/png,image/webp"
+										className="hidden"
+										aria-label="Choose a cover image"
+										onChange={handleCoverInputChange}
 									/>
 								</div>
 								<div className="flex flex-col">
