@@ -4,6 +4,7 @@ import {
 	CLIP_BOOKMARK_NOTE,
 	clipJumpTarget,
 	clipStartTicks,
+	isClipBookmark,
 } from "../clip-bookmarks";
 
 const PER_SECOND = 120_000;
@@ -103,5 +104,23 @@ describe("clip bookmark constants", () => {
 	test("names and colours clip bookmarks", () => {
 		expect(CLIP_BOOKMARK_NOTE).toBe("Clip");
 		expect(CLIP_BOOKMARK_COLOR).toBe("#A78BFA");
+	});
+});
+
+describe("isClipBookmark", () => {
+	test("matches the clip bookmark note", () => {
+		expect(isClipBookmark({ note: "Clip" })).toBe(true);
+	});
+
+	test("rejects the interval bookmark note", () => {
+		expect(isClipBookmark({ note: "Every 10 s" })).toBe(false);
+	});
+
+	test("rejects a missing note", () => {
+		expect(isClipBookmark({})).toBe(false);
+	});
+
+	test("is case sensitive", () => {
+		expect(isClipBookmark({ note: "clip" })).toBe(false);
 	});
 });
