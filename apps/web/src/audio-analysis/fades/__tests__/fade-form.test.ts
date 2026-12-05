@@ -1,8 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { FADE_SHAPES } from "../curves";
 import {
+	FADE_LENGTHS,
 	FADE_SHAPE_LABELS,
 	clampFadeInput,
+	fadeLengthSeconds,
 	parseFadeInput,
 } from "../fade-form";
 
@@ -81,5 +83,37 @@ describe("FADE_SHAPE_LABELS", () => {
 			expect(FADE_SHAPE_LABELS[shape]).toBeTruthy();
 		}
 		expect(Object.keys(FADE_SHAPE_LABELS)).toHaveLength(FADE_SHAPES.length);
+	});
+});
+
+describe("fadeLengthSeconds", () => {
+	it("keeps a short preset on a long clip", () => {
+		expect(fadeLengthSeconds({ seconds: 0.2, durationSeconds: 10 })).toBe(0.2);
+	});
+
+	it("keeps a long preset on a long clip", () => {
+		expect(fadeLengthSeconds({ seconds: 2, durationSeconds: 10 })).toBe(2);
+	});
+
+	it("caps a long preset at half a short clip", () => {
+		expect(fadeLengthSeconds({ seconds: 2, durationSeconds: 3 })).toBe(1.5);
+	});
+
+	it("rounds the half-clip cap down to two decimals", () => {
+		expect(fadeLengthSeconds({ seconds: 2, durationSeconds: 1.005 })).toBe(0.5);
+	});
+
+	it("never drops below zero on an empty clip", () => {
+		expect(fadeLengthSeconds({ seconds: 0.5, durationSeconds: 0 })).toBe(0);
+	});
+});
+
+describe("FADE_LENGTHS", () => {
+	it("lists the three presets in order", () => {
+		expect(FADE_LENGTHS.map((option) => option.id)).toEqual([
+			"short",
+			"medium",
+			"long",
+		]);
 	});
 });
