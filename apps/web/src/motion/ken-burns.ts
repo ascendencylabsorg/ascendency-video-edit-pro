@@ -13,7 +13,7 @@
 import type { MotionKey, MotionPath, MotionPlan, RestingValues } from "./plan";
 
 export type KenBurnsPresetId =
-	"zoom-in" | "zoom-out" | "pan-left" | "pan-right";
+	"zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "pan-up" | "pan-down";
 
 export interface KenBurnsPreset {
 	id: KenBurnsPresetId;
@@ -25,6 +25,8 @@ export const KEN_BURNS_PRESETS: readonly KenBurnsPreset[] = [
 	{ id: "zoom-out", label: "Zoom out" },
 	{ id: "pan-left", label: "Pan left" },
 	{ id: "pan-right", label: "Pan right" },
+	{ id: "pan-up", label: "Pan up" },
+	{ id: "pan-down", label: "Pan down" },
 ];
 
 /** How far a zoom travels past the resting scale. */
@@ -114,6 +116,25 @@ function movedValues({
 				"transform.positionX": {
 					from: resting.positionX - KEN_BURNS_PAN,
 					to: resting.positionX + KEN_BURNS_PAN,
+				},
+				"transform.scaleX": { from: zoomedScaleX, to: zoomedScaleX },
+				"transform.scaleY": { from: zoomedScaleY, to: zoomedScaleY },
+			};
+		// Positive Y points down, so moving up means ending above the resting Y.
+		case "pan-up":
+			return {
+				"transform.positionY": {
+					from: resting.positionY + KEN_BURNS_PAN,
+					to: resting.positionY - KEN_BURNS_PAN,
+				},
+				"transform.scaleX": { from: zoomedScaleX, to: zoomedScaleX },
+				"transform.scaleY": { from: zoomedScaleY, to: zoomedScaleY },
+			};
+		case "pan-down":
+			return {
+				"transform.positionY": {
+					from: resting.positionY - KEN_BURNS_PAN,
+					to: resting.positionY + KEN_BURNS_PAN,
 				},
 				"transform.scaleX": { from: zoomedScaleX, to: zoomedScaleX },
 				"transform.scaleY": { from: zoomedScaleY, to: zoomedScaleY },

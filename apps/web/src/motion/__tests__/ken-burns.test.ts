@@ -51,12 +51,16 @@ describe("ken burns presets", () => {
 			"zoom-out",
 			"pan-left",
 			"pan-right",
+			"pan-up",
+			"pan-down",
 		]);
 		expect(KEN_BURNS_PRESETS.map((preset) => preset.label)).toEqual([
 			"Zoom in",
 			"Zoom out",
 			"Pan left",
 			"Pan right",
+			"Pan up",
+			"Pan down",
 		]);
 	});
 
@@ -118,6 +122,43 @@ describe("planKenBurns", () => {
 			"transform.scaleY",
 		]);
 		expect(valuesOf({ plans, path: "transform.positionX" })).toEqual([-60, 60]);
+	});
+
+	test("pan up draws the picture upwards with the scale held above rest", () => {
+		const plans = planFor({ presetId: "pan-up" });
+
+		expect(plans.map((plan) => plan.path)).toEqual([
+			"transform.positionY",
+			"transform.scaleX",
+			"transform.scaleY",
+		]);
+		expect(planOf({ plans, path: "transform.positionY" }).keys).toEqual([
+			{ time: 0, value: 60, easing: "linear" },
+			{ time: CLIP, value: -60, easing: "linear" },
+		]);
+		expect(valuesOf({ plans, path: "transform.scaleX" })).toEqual([1.15, 1.15]);
+		expect(valuesOf({ plans, path: "transform.scaleY" })).toEqual([1.15, 1.15]);
+	});
+
+	test("pan down draws the picture downwards with the scale held above rest", () => {
+		const plans = planFor({ presetId: "pan-down" });
+
+		expect(plans.map((plan) => plan.path)).toEqual([
+			"transform.positionY",
+			"transform.scaleX",
+			"transform.scaleY",
+		]);
+		expect(valuesOf({ plans, path: "transform.positionY" })).toEqual([-60, 60]);
+		expect(valuesOf({ plans, path: "transform.scaleX" })).toEqual([1.15, 1.15]);
+		expect(valuesOf({ plans, path: "transform.scaleY" })).toEqual([1.15, 1.15]);
+	});
+
+	test("vertical pans respect a resting positionY", () => {
+		const plans = planFor({
+			presetId: "pan-up",
+			resting: { ...RESTING, positionY: 100 },
+		});
+		expect(valuesOf({ plans, path: "transform.positionY" })).toEqual([160, 40]);
 	});
 
 	test("every plan has exactly a start and an end key, both linear", () => {
