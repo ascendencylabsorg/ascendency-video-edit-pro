@@ -26,6 +26,7 @@ import { planTranscriptCut } from "../word-cuts";
 import { findFillerIndices } from "../fillers";
 import { findPhraseMatches, flattenMatches } from "../search";
 import { transcriptStats, transcriptStatsLabel } from "../stats";
+import { invertSelection } from "../selection";
 import { wordTimelineTicks } from "../seek";
 import { transcriptCaptionCues } from "../captions";
 import {
@@ -393,6 +394,24 @@ function TranscriptTabBody({
 									}}
 								>
 									Select filler words
+								</Button>
+								<Button
+									variant="ghost"
+									size="sm"
+									disabled={busy || !words || words.length === 0}
+									onClick={() => {
+										const next = invertSelection({
+											count: words.length,
+											deleted,
+										});
+										setDeleted(next);
+										remember({ words, deleted: next });
+										toast.success(
+											`${next.size} word${next.size === 1 ? "" : "s"} marked`,
+										);
+									}}
+								>
+									Invert selection
 								</Button>
 								<Button
 									variant="secondary"
