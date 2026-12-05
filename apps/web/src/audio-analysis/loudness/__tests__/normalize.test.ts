@@ -181,9 +181,7 @@ describe("trackLoudnessMeasurements", () => {
 	});
 
 	it("returns no measurements for an empty list", () => {
-		expect(trackLoudnessMeasurements({ trackId: "t", clips: [] })).toEqual(
-			[],
-		);
+		expect(trackLoudnessMeasurements({ trackId: "t", clips: [] })).toEqual([]);
 	});
 
 	it("feeds planLoudnessNormalization for the whole tracked set", () => {
