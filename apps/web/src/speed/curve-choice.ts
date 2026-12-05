@@ -27,6 +27,7 @@ export const SPEED_CURVE_OPTIONS: { value: string; label: string }[] = [
 		value: preset,
 		label: SPEED_CURVE_PRESET_LABELS[preset],
 	})),
+	{ value: CUSTOM_CURVE, label: "Custom" },
 ];
 
 function pointsMatch({
@@ -87,6 +88,20 @@ export function retimeForChoice({
 			retime: element.retime,
 		});
 		return buildCurveRetime({ preset: choice, sourceSpan, maintainPitch });
+	}
+
+	if (choice === CUSTOM_CURVE) {
+		if (element.retime?.curve) return element.retime;
+
+		const sourceSpan = getSourceTimeAtClipTime({
+			clipTime: element.duration,
+			retime: element.retime,
+		});
+		return {
+			rate: 1,
+			maintainPitch,
+			curve: { points: [1, 1, 1, 1, 1], sourceSpan },
+		};
 	}
 
 	return element.retime;
