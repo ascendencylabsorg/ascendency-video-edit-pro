@@ -15,13 +15,21 @@ import type { MotionKey, MotionPath, MotionPlan, RestingValues } from "./plan";
 
 const TICKS_PER_SECOND = 120_000;
 
-/** How long one loop takes when the caller does not say. */
+/**
+ * How long one loop takes when the caller does not say. A preset may override
+ * this through LOOP_PERIOD_SECONDS.
+ */
 export const DEFAULT_LOOP_PERIOD_SECONDS = 1;
+
+/** Presets that loop faster or slower than the default period. */
+export const LOOP_PERIOD_SECONDS: Partial<Record<LoopPresetId, number>> = {
+	shake: 0.2,
+};
 
 /** Symmetric in/out easing; loops breathe rather than snap. */
 export const EASE_IN_OUT_SINE: NormalizedCubicBezier = [0.37, 0, 0.63, 1];
 
-export type LoopPresetId = "pulse" | "sway" | "float" | "wobble";
+export type LoopPresetId = "pulse" | "sway" | "float" | "wobble" | "shake";
 
 export interface LoopPreset {
 	id: LoopPresetId;
@@ -33,6 +41,7 @@ export const LOOP_PRESETS: readonly LoopPreset[] = [
 	{ id: "sway", label: "Sway" },
 	{ id: "float", label: "Float" },
 	{ id: "wobble", label: "Wobble" },
+	{ id: "shake", label: "Shake" },
 ];
 
 type WaveShape = "one-sided" | "two-sided";
@@ -99,6 +108,22 @@ const LOOP_WAVES: Record<LoopPresetId, readonly LoopWave[]> = {
 			kind: "offset",
 			peak: 4,
 			trough: -4,
+		},
+	],
+	shake: [
+		{
+			path: "transform.positionX",
+			shape: "two-sided",
+			kind: "offset",
+			peak: 8,
+			trough: -8,
+		},
+		{
+			path: "transform.rotate",
+			shape: "two-sided",
+			kind: "offset",
+			peak: 1.5,
+			trough: -1.5,
 		},
 	],
 };
@@ -172,8 +197,11 @@ export function planLoop({
 		throw new RangeError("periodTicks must be a finite number above 0");
 	}
 
+	const defaultPeriodSeconds =
+		LOOP_PERIOD_SECONDS[presetId] ?? DEFAULT_LOOP_PERIOD_SECONDS;
+
 	const period = Math.min(
-		periodTicks ?? DEFAULT_LOOP_PERIOD_SECONDS * TICKS_PER_SECOND,
+		periodTicks ?? defaultPeriodSeconds * TICKS_PER_SECOND,
 		elementDuration,
 	);
 

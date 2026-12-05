@@ -4,6 +4,7 @@ import {
 	DEFAULT_LOOP_PERIOD_SECONDS,
 	EASE_IN_OUT_SINE,
 	LOOP_PRESETS,
+	LOOP_PERIOD_SECONDS,
 	type LoopPresetId,
 	planLoop,
 } from "../loop";
@@ -57,13 +58,22 @@ describe("loop presets", () => {
 			"sway",
 			"float",
 			"wobble",
+			"shake",
 		]);
 		expect(LOOP_PRESETS.map((preset) => preset.label)).toEqual([
 			"Pulse",
 			"Sway",
 			"Float",
 			"Wobble",
+			"Shake",
 		]);
+	});
+
+	test("ends with the shake preset", () => {
+		expect(LOOP_PRESETS[LOOP_PRESETS.length - 1]).toEqual({
+			id: "shake",
+			label: "Shake",
+		});
 	});
 
 	test("has the default period and easing curve", () => {
@@ -147,6 +157,67 @@ describe("planLoop", () => {
 		expect(scaleTimes[scaleTimes.length - 1]).toBe(
 			rotateTimes[rotateTimes.length - 1],
 		);
+	});
+
+	test("shake jitters position and rotation fast", () => {
+		const plans = planFor({ presetId: "shake", elementDuration: 120_000 });
+
+		expect(LOOP_PERIOD_SECONDS.shake).toBe(0.2);
+		expect(plans.map((plan) => plan.path)).toEqual([
+			"transform.positionX",
+			"transform.rotate",
+		]);
+
+		// A 0.2 s period is 24_000 ticks, so a two-sided wave keys every 6_000.
+		const times = timesOf({ plans, path: "transform.positionX" });
+		expect(times).toEqual(
+			Array.from({ length: 21 }, (_, index) => index * 6_000),
+		);
+		expect(times[times.length - 1]).toBe(120_000);
+
+		const xValues = valuesOf({ plans, path: "transform.positionX" });
+		expect(xValues.slice(0, 4)).toEqual([0, 8, 0, -8]);
+		expect(xValues[xValues.length - 1]).toBe(0);
+
+		const rotateValues = valuesOf({ plans, path: "transform.rotate" });
+		expect(Math.max(...rotateValues)).toBe(1.5);
+		expect(Math.min(...rotateValues)).toBe(-1.5);
+		expect(rotateValues.slice(0, 4)).toEqual([0, 1.5, 0, -1.5]);
+	});
+
+	test("an explicit periodTicks still wins for shake", () => {
+		const plans = planFor({ presetId: "shake", periodTicks: 120_000 });
+
+		// A 1 s period keys every quarter, so every 30_000 ticks.
+		expect(timesOf({ plans, path: "transform.positionX" })).toEqual([
+			0,
+			30_000,
+			60_000,
+			90_000,
+			120_000,
+			150_000,
+			180_000,
+			210_000,
+			240_000,
+			270_000,
+			CLIP,
+		]);
+		expect(
+			valuesOf({ plans, path: "transform.positionX" }).slice(0, 4),
+		).toEqual([0, 8, 0, -8]);
+	});
+
+	test("pulse keeps the one second default period", () => {
+		const plans = planFor({ presetId: "pulse" });
+
+		expect(timesOf({ plans, path: "transform.scaleX" })).toEqual([
+			0,
+			60_000,
+			120_000,
+			180_000,
+			240_000,
+			CLIP,
+		]);
 	});
 
 	test("a clip shorter than one period clamps the period to the clip", () => {
