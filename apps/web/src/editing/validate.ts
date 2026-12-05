@@ -1,4 +1,5 @@
 import { getElementParams } from "@/params/registry";
+import { getParamNumericRange } from "@/params";
 import type { SceneTracks, TimelineElement } from "@/timeline/types";
 import { findLook } from "@/colour/looks";
 import { canonicalJson, isPlainRecord } from "./revision";
@@ -34,8 +35,10 @@ function checkParam({ element, key, value }: { element: TimelineElement; key: st
 	if (!definition) return `"${key}" is not a property of a ${element.type} element`;
 	if (definition.type === "number") {
 		if (typeof value !== "number") return `"${key}" must be a number`;
-		if (value < definition.min || (definition.max !== undefined && value > definition.max)) {
-			return `"${key}" must be between ${definition.min} and ${definition.max ?? "∞"}`;
+		const range = getParamNumericRange({ param: definition }) ?? {};
+		const min = range.min ?? Number.NEGATIVE_INFINITY;
+		if (value < min || (range.max !== undefined && value > range.max)) {
+			return `"${key}" must be between ${min} and ${range.max ?? "∞"}`;
 		}
 		return null;
 	}
