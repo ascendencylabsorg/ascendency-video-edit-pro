@@ -1,0 +1,249 @@
+"use client";
+
+import { useState } from "react";
+import { toast } from "sonner";
+import { useEditor } from "@/editor/use-editor";
+import { Button } from "@/components/ui/button";
+import {
+	Section,
+	SectionContent,
+	SectionFields,
+	SectionHeader,
+	SectionTitle,
+} from "@/components/section";
+import { cn } from "@/utils/ui";
+import { decodeAudioToFloat32 } from "@/media/audio";
+import { DEFAULT_TRANSCRIPTION_SAMPLE_RATE } from "@/transcription/audio";
+import { transcriptionService } from "@/services/transcription/service";
+import { RemoveSilencesCommand } from "@/commands/timeline/element/remove-silences";
+import { hasMediaId } from "@/timeline/element-utils";
+import type { AudioElement, VideoElement } from "@/timeline";
+import type { TranscriptionWord } from "@/transcription/types";
+import { planTranscriptCut } from "../word-cuts";
+import { toggleRange, toggleWord, wordsFromResult } from "../words";
+
+interface CachedTranscript {
+	words: TranscriptionWord[];
+	deleted: Set<number>;
+}
+
+/** Survives tab switches: each clip keeps its transcript and selection. */
+const transcriptCache = new Map<string, CachedTranscript>();
+
+export function TranscriptTab({
+	element,
+	trackId,
+}: {
+	element: AudioElement | VideoElement;
+	trackId: string;
+}) {
+	// The panel reuses the mounted tab across clip selections, so the keyed
+	// body makes a newly selected clip start from its own cached transcript.
+	return (
+		<TranscriptTabBody key={element.id} element={element} trackId={trackId} />
+	);
+}
+
+function TranscriptTabBody({
+	element,
+	trackId,
+}: {
+	element: AudioElement | VideoElement;
+	trackId: string;
+}) {
+	const editor = useEditor();
+	const cached = transcriptCache.get(element.id);
+	const [words, setWords] = useState<TranscriptionWord[] | null>(
+		cached?.words ?? null,
+	);
+	const [deleted, setDeleted] = useState<Set<number>>(
+		new Set(cached?.deleted ?? []),
+	);
+	const [busy, setBusy] = useState(false);
+	const [progressLabel, setProgressLabel] = useState("Preparing audio…");
+	const [lastClicked, setLastClicked] = useState<number | null>(null);
+
+	const remember = ({
+		words: nextWords,
+		deleted: nextDeleted,
+	}: {
+		words: TranscriptionWord[] | null;
+		deleted: ReadonlySet<number>;
+	}) => {
+		if (!nextWords) {
+			transcriptCache.delete(element.id);
+			return;
+		}
+		transcriptCache.set(element.id, {
+			words: nextWords,
+			deleted: new Set(nextDeleted),
+		});
+	};
+
+	const transcribe = async () => {
+		const asset = hasMediaId(element)
+			? editor.media
+					.getAssets()
+					.find((candidate) => candidate.id === element.mediaId)
+			: undefined;
+		if (!asset || !asset.file) {
+			toast.error("The media for this clip is not available.");
+			return;
+		}
+
+		setBusy(true);
+		setProgressLabel("Preparing audio…");
+		try {
+			const { samples } = await decodeAudioToFloat32({
+				audioBlob: asset.file,
+				sampleRate: DEFAULT_TRANSCRIPTION_SAMPLE_RATE,
+			});
+
+			setProgressLabel("Transcribing…");
+			const result = await transcriptionService.transcribe({
+				audioData: samples,
+			});
+			const nextWords = wordsFromResult({ result });
+			if (nextWords.length === 0) {
+				toast.info("No speech found in this clip.");
+				return;
+			}
+
+			setWords(nextWords);
+			setDeleted(new Set());
+			setLastClicked(null);
+			remember({ words: nextWords, deleted: new Set() });
+		} catch (error) {
+			toast.error("Could not transcribe this clip.");
+			console.error(error);
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	const cut = () => {
+		if (!words || deleted.size === 0) return;
+
+		const plan = planTranscriptCut({
+			words,
+			deleted,
+			element,
+			fps: editor.project.getActive().settings.fps,
+		});
+		editor.command.execute({
+			command: new RemoveSilencesCommand({
+				trackId,
+				elementId: element.id,
+				keep: plan.keep,
+				ripple: true,
+			}),
+		});
+		toast.success(
+			`Cut ${deleted.size} word${deleted.size === 1 ? "" : "s"} (${(plan.removedTicks / 120_000).toFixed(1)} s)`,
+		);
+
+		// The clip is now split into pieces: each needs its own transcription.
+		remember({ words: null, deleted: new Set() });
+		setWords(null);
+		setDeleted(new Set());
+		setLastClicked(null);
+	};
+
+	const selectWord = ({
+		index,
+		extend,
+	}: {
+		index: number;
+		extend: boolean;
+	}) => {
+		const nextDeleted =
+			extend && lastClicked !== null
+				? toggleRange({ deleted, from: lastClicked, to: index })
+				: toggleWord({ deleted, index });
+		setDeleted(nextDeleted);
+		setLastClicked(index);
+		remember({ words, deleted: nextDeleted });
+	};
+
+	return (
+		<Section collapsible sectionKey={`${element.id}:transcript`}>
+			<SectionHeader>
+				<SectionTitle>Transcript</SectionTitle>
+			</SectionHeader>
+			<SectionContent>
+				<SectionFields>
+					{words === null ? (
+						<>
+							<p className="text-muted-foreground text-xs">
+								Transcribe this clip, then click any word to cut it out.
+							</p>
+							<div className="flex items-center gap-2">
+								<Button
+									variant="secondary"
+									size="sm"
+									disabled={busy}
+									onClick={transcribe}
+								>
+									{busy ? progressLabel : "Transcribe"}
+								</Button>
+							</div>
+						</>
+					) : (
+						<>
+							<div className="flex flex-wrap gap-x-1 gap-y-1.5 text-sm leading-6">
+								{words.map((word, index) => (
+									<button
+										key={index}
+										type="button"
+										className={cn(
+											"rounded px-0.5",
+											deleted.has(index)
+												? "text-muted-foreground line-through bg-destructive/15"
+												: "hover:bg-accent",
+										)}
+										onClick={(event) =>
+											selectWord({
+												index,
+												extend: event.shiftKey && lastClicked !== null,
+											})
+										}
+									>
+										{word.text.trim()}
+									</button>
+								))}
+							</div>
+							<div className="flex items-center gap-2">
+								<Button
+									variant="secondary"
+									size="sm"
+									disabled={busy || deleted.size === 0}
+									onClick={cut}
+								>
+									{deleted.size === 0
+										? "Cut selected words"
+										: `Cut ${deleted.size} word${deleted.size === 1 ? "" : "s"}`}
+								</Button>
+								<Button
+									variant="ghost"
+									size="sm"
+									disabled={deleted.size === 0}
+									onClick={() => {
+										const nextDeleted = new Set<number>();
+										setDeleted(nextDeleted);
+										setLastClicked(null);
+										remember({ words, deleted: nextDeleted });
+									}}
+								>
+									Clear
+								</Button>
+							</div>
+							<p className="text-muted-foreground text-xs">
+								Shift-click to select a run of words.
+							</p>
+						</>
+					)}
+				</SectionFields>
+			</SectionContent>
+		</Section>
+	);
+}
