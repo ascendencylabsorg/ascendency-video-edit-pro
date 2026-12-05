@@ -24,10 +24,12 @@ interface PreviewState {
 	showOriginal: boolean;
 	canvasTool: CanvasTool;
 	snapToAxis: boolean;
+	wipe: number | null;
 	toggleGuide: (guideId: GuideId) => void;
 	setGridConfig: (config: Partial<GridConfig>) => void;
 	setShowOriginal: ({ value }: { value: boolean }) => void;
 	setCanvasTool: ({ tool }: { tool: CanvasTool }) => void;
+	setWipe: ({ value }: { value: number | null }) => void;
 	toggleSnapToAxis: () => void;
 	setOverlayVisibility: ({
 		overlayId,
@@ -80,6 +82,7 @@ export const usePreviewStore = create<PreviewState>()(
 			showOriginal: false,
 			canvasTool: "move",
 			snapToAxis: true,
+			wipe: null,
 			toggleGuide: (guideId) => {
 				set((state) => ({
 					activeGuide: state.activeGuide === guideId ? null : guideId,
@@ -91,10 +94,21 @@ export const usePreviewStore = create<PreviewState>()(
 				}));
 			},
 			setShowOriginal: ({ value }) => {
-				set({ showOriginal: value });
+				// Compare and Split are exclusive preview modes.
+				set((state) => ({
+					showOriginal: value,
+					wipe: value ? null : state.wipe,
+				}));
 			},
 			setCanvasTool: ({ tool }) => {
 				set({ canvasTool: tool });
+			},
+			setWipe: ({ value }) => {
+				// Compare and Split are exclusive preview modes.
+				set((state) => ({
+					wipe: value,
+					showOriginal: value === null ? state.showOriginal : false,
+				}));
 			},
 			toggleSnapToAxis: () => {
 				set((state) => ({ snapToAxis: !state.snapToAxis }));
