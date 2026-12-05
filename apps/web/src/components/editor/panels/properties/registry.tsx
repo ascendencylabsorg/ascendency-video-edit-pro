@@ -37,6 +37,7 @@ import { FadeTools } from "@/audio-analysis/components/fade-tools";
 import { DuckingTools } from "@/audio-analysis/components/ducking-tools";
 import { BeatTools } from "@/audio-analysis/components/beat-tools";
 import { TranscriptTab } from "@/transcript-edit/components/transcript-tab";
+import { LoudnessTools } from "@/audio-analysis/components/loudness-tools";
 import { GraphicTab } from "@/graphics/components/graphic-tab";
 import { OcShapesIcon } from "@/components/icons";
 
@@ -162,6 +163,7 @@ function buildAudioTab({
 		icon: <HugeiconsIcon icon={MusicNote03Icon} size={16} />,
 		content: ({ trackId }) => (
 			<>
+				<LoudnessTools element={element} trackId={trackId} />
 				<ElementParamsTab
 					element={element}
 					trackId={trackId}
