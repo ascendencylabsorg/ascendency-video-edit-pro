@@ -5,7 +5,9 @@ import {
 	EASE_IN_OUT_SINE,
 	LOOP_PRESETS,
 	LOOP_PERIOD_SECONDS,
+	LOOP_SPEEDS,
 	type LoopPresetId,
+	loopPeriodTicks,
 	planLoop,
 } from "../loop";
 
@@ -84,6 +86,47 @@ describe("loop presets", () => {
 	test("has the default period and easing curve", () => {
 		expect(DEFAULT_LOOP_PERIOD_SECONDS).toBe(1);
 		expect(EASE_IN_OUT_SINE).toEqual([0.37, 0, 0.63, 1]);
+	});
+});
+
+describe("loop speeds", () => {
+	test("lists the speeds slowest to fastest", () => {
+		expect(LOOP_SPEEDS.map((speed) => speed.id)).toEqual([
+			"slow",
+			"normal",
+			"fast",
+		]);
+		expect(LOOP_SPEEDS.map((speed) => speed.label)).toEqual([
+			"Slow",
+			"Normal",
+			"Fast",
+		]);
+		expect(LOOP_SPEEDS.map((speed) => speed.factor)).toEqual([2, 1, 0.5]);
+	});
+
+	test("normal keeps the preset period", () => {
+		const pulseSeconds =
+			LOOP_PERIOD_SECONDS.pulse ?? DEFAULT_LOOP_PERIOD_SECONDS;
+		expect(loopPeriodTicks({ presetId: "pulse", speed: "normal" })).toBe(
+			pulseSeconds * 120_000,
+		);
+		expect(loopPeriodTicks({ presetId: "pulse", speed: "normal" })).toBe(
+			120_000,
+		);
+	});
+
+	test("slow doubles the period and fast halves it", () => {
+		const normal = loopPeriodTicks({ presetId: "pulse", speed: "normal" });
+		expect(loopPeriodTicks({ presetId: "pulse", speed: "slow" })).toBe(
+			normal * 2,
+		);
+		expect(loopPeriodTicks({ presetId: "pulse", speed: "fast" })).toBe(
+			normal * 0.5,
+		);
+	});
+
+	test("fast halves the already short shake period", () => {
+		expect(loopPeriodTicks({ presetId: "shake", speed: "fast" })).toBe(12_000);
 	});
 });
 
@@ -373,6 +416,23 @@ describe("planLoop", () => {
 		expect(() =>
 			planFor({ presetId: "sway", periodTicks: Number.NaN }),
 		).toThrow(RangeError);
+	});
+
+	test("a slow bounce halves the key spacing on a 2.4 s clip", () => {
+		const plans = planFor({
+			presetId: "bounce",
+			elementDuration: 288_000,
+			periodTicks: loopPeriodTicks({ presetId: "bounce", speed: "slow" }),
+		});
+
+		// 0.6 s doubled is 1.2 s (144_000 ticks); a one-sided wave keys every
+		// 72_000 instead of the normal 36_000.
+		expect(loopPeriodTicks({ presetId: "bounce", speed: "slow" })).toBe(
+			144_000,
+		);
+		expect(timesOf({ plans, path: "transform.positionY" })).toEqual([
+			0, 72_000, 144_000, 216_000, 288_000,
+		]);
 	});
 
 	test("leaves the resting values untouched", () => {

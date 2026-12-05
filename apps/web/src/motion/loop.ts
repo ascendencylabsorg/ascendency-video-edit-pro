@@ -39,6 +39,19 @@ export interface LoopPreset {
 	label: string;
 }
 
+/** How much faster or slower the user wants a loop to run. */
+export type LoopSpeedId = "slow" | "normal" | "fast";
+
+export const LOOP_SPEEDS: readonly {
+	id: LoopSpeedId;
+	label: string;
+	factor: number;
+}[] = [
+	{ id: "slow", label: "Slow", factor: 2 },
+	{ id: "normal", label: "Normal", factor: 1 },
+	{ id: "fast", label: "Fast", factor: 0.5 },
+];
+
 export const LOOP_PRESETS: readonly LoopPreset[] = [
 	{ id: "pulse", label: "Pulse" },
 	{ id: "sway", label: "Sway" },
@@ -199,6 +212,25 @@ const SHAPE_POINTS: Record<WaveShape, readonly ShapePoint[]> = {
 		{ at: 1, point: "rest" },
 	],
 };
+
+/**
+ * The period for a preset at a chosen speed, in MediaTime ticks.
+ *
+ * Speed multiplies the preset's period, so "slow" halves the tempo and "fast"
+ * doubles it. Callers pass this straight to planLoop as periodTicks.
+ */
+export function loopPeriodTicks({
+	presetId,
+	speed,
+}: {
+	presetId: LoopPresetId;
+	speed: LoopSpeedId;
+}): number {
+	const periodSeconds =
+		LOOP_PERIOD_SECONDS[presetId] ?? DEFAULT_LOOP_PERIOD_SECONDS;
+	const factor = LOOP_SPEEDS.find((option) => option.id === speed)?.factor ?? 1;
+	return Math.round(periodSeconds * factor * TICKS_PER_SECOND);
+}
 
 /**
  * Plans the repeating keyframes for a loop preset.
