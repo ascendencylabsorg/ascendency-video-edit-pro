@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { planCloseGaps } from "@/timeline/close-gaps";
+import { planCloseGaps, planCloseGapsAllTracks } from "@/timeline/close-gaps";
+import type {
+	AudioElement,
+	AudioTrack,
+	OverlayTrack,
+	SceneTracks,
+	VideoElement,
+	VideoTrack,
+} from "@/timeline/types";
 import { mediaTime } from "@/wasm";
 
 const TRACK_ID = "main-track";
@@ -20,6 +28,65 @@ function buildElement({ id, startTime, duration }: Element): {
 		startTime: mediaTime({ ticks: startTime }),
 		duration: mediaTime({ ticks: duration }),
 	};
+}
+
+function buildVideoElement({ id, startTime, duration }: Element): VideoElement {
+	return {
+		id,
+		type: "video",
+		name: id,
+		mediaId: `media_${id}`,
+		startTime: mediaTime({ ticks: startTime }),
+		duration: mediaTime({ ticks: duration }),
+		trimStart: mediaTime({ ticks: 0 }),
+		trimEnd: mediaTime({ ticks: 0 }),
+		params: { opacity: 1, volume: 0 },
+	};
+}
+
+function buildAudioElement({ id, startTime, duration }: Element): AudioElement {
+	return {
+		id,
+		type: "audio",
+		name: id,
+		sourceType: "upload",
+		mediaId: `media_${id}`,
+		startTime: mediaTime({ ticks: startTime }),
+		duration: mediaTime({ ticks: duration }),
+		trimStart: mediaTime({ ticks: 0 }),
+		trimEnd: mediaTime({ ticks: 0 }),
+		params: { opacity: 1, volume: 0 },
+	};
+}
+
+function videoTrack({
+	id,
+	elements,
+}: {
+	id: string;
+	elements: VideoElement[];
+}): VideoTrack {
+	return { id, name: id, type: "video", muted: false, hidden: false, elements };
+}
+
+function audioTrack({
+	id,
+	elements,
+}: {
+	id: string;
+	elements: AudioElement[];
+}): AudioTrack {
+	return { id, name: id, type: "audio", muted: false, elements };
+}
+
+function overlayTrack({
+	id,
+	elements,
+}: {
+	id: string;
+	elements: VideoElement[];
+}): OverlayTrack {
+	return { id, name: id, type: "video", muted: false, hidden: false, elements };
 }
 
 describe("planCloseGaps", () => {
@@ -124,5 +191,87 @@ describe("planCloseGaps", () => {
 				newStartTime: mediaTime({ ticks: 200 }),
 			},
 		]);
+	});
+});
+
+describe("planCloseGapsAllTracks", () => {
+	test("closes main, then each overlay, skipping a gapless audio track", () => {
+		const tracks: SceneTracks = {
+			main: videoTrack({
+				id: "main",
+				elements: [
+					buildVideoElement({ id: "a", startTime: 0, duration: 100 }),
+					buildVideoElement({ id: "b", startTime: 200, duration: 100 }),
+				],
+			}),
+			overlay: [
+				overlayTrack({
+					id: "overlay-1",
+					elements: [
+						buildVideoElement({ id: "c", startTime: 0, duration: 50 }),
+						buildVideoElement({ id: "d", startTime: 100, duration: 50 }),
+					],
+				}),
+			],
+			audio: [
+				audioTrack({
+					id: "audio-1",
+					elements: [
+						buildAudioElement({ id: "e", startTime: 0, duration: 10 }),
+						buildAudioElement({ id: "f", startTime: 10, duration: 10 }),
+					],
+				}),
+			],
+		};
+
+		const moves = planCloseGapsAllTracks({ tracks });
+
+		expect(moves).toEqual([
+			{
+				sourceTrackId: "main",
+				targetTrackId: "main",
+				elementId: "b",
+				newStartTime: mediaTime({ ticks: 100 }),
+			},
+			{
+				sourceTrackId: "overlay-1",
+				targetTrackId: "overlay-1",
+				elementId: "d",
+				newStartTime: mediaTime({ ticks: 50 }),
+			},
+		]);
+	});
+
+	test("contributes nothing for a track with no elements", () => {
+		const tracks: SceneTracks = {
+			main: videoTrack({
+				id: "main",
+				elements: [
+					buildVideoElement({ id: "a", startTime: 0, duration: 100 }),
+					buildVideoElement({ id: "b", startTime: 200, duration: 100 }),
+				],
+			}),
+			overlay: [overlayTrack({ id: "overlay-1", elements: [] })],
+			audio: [audioTrack({ id: "audio-1", elements: [] })],
+		};
+
+		expect(planCloseGapsAllTracks({ tracks })).toEqual([
+			{
+				sourceTrackId: "main",
+				targetTrackId: "main",
+				elementId: "b",
+				newStartTime: mediaTime({ ticks: 100 }),
+			},
+		]);
+
+		expect(
+			planCloseGapsAllTracks({
+				tracks: {
+					main: videoTrack({ id: "main", elements: [] }),
+					overlay: [],
+					audio: [],
+				},
+			}),
+		).toEqual([]);
 	});
 });
