@@ -314,7 +314,7 @@ export function buildScene({
 	const overlayTracks = tracks.overlay.filter(
 		(track) => !("hidden" in track && track.hidden),
 	);
-	const orderedOverlayTracksTopToBottom = overlayTracks.slice().reverse();
+	const orderedOverlayTracksBottomToTop = overlayTracks.slice().reverse();
 	const mainTrack = tracks.main.hidden ? undefined : tracks.main;
 
 	if (background.type === "blur") {
@@ -345,7 +345,7 @@ export function buildScene({
 	}
 
 	const overlayNodes = buildTrackNodes({
-		tracks: orderedOverlayTracksTopToBottom,
+		tracks: orderedOverlayTracksBottomToTop,
 		mediaMap,
 		canvasSize,
 		isPreview,
