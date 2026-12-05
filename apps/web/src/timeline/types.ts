@@ -4,6 +4,7 @@ import type { Mask } from "@/masks/types";
 import type { ParamValues } from "@/params";
 import type { MediaTime } from "@/wasm";
 import type { ElementProtection } from "@/editing/protection";
+import type { Transition } from "@/transitions/types";
 
 export type ElementRef = {
 	trackId: string;
@@ -66,11 +67,7 @@ export interface EffectTrack extends BaseTrack {
 }
 
 export type TimelineTrack =
-	| VideoTrack
-	| TextTrack
-	| AudioTrack
-	| GraphicTrack
-	| EffectTrack;
+	VideoTrack | TextTrack | AudioTrack | GraphicTrack | EffectTrack;
 
 export type OverlayTrack = VideoTrack | TextTrack | GraphicTrack | EffectTrack;
 
@@ -80,9 +77,27 @@ export interface SceneTracks {
 	audio: AudioTrack[];
 }
 
+/**
+ * Speed multipliers sampled at evenly spaced positions along a source span.
+ * Point i sits at u = i / (points.length - 1) across the span.
+ */
+export interface SpeedCurve {
+	points: number[];
+	/** Source length THIS clip covers, in the same unit as sourceTime. */
+	sourceSpan: number;
+	/**
+	 * The part of the original curve this clip plays, as fractions 0..1 of the
+	 * original curve. Defaults to [0, 1]. Lets the clip keep its slice of a
+	 * curve after a split without rescaling the points.
+	 */
+	window?: [number, number];
+}
+
 export interface RetimeConfig {
 	rate: number;
 	maintainPitch?: boolean;
+	/** When usable, overrides `rate` with a source-time-relative speed curve. */
+	curve?: SpeedCurve;
 }
 
 interface BaseAudioElement extends BaseTimelineElement {
@@ -125,6 +140,8 @@ export interface VideoElement extends BaseTimelineElement {
 	retime?: RetimeConfig;
 	effects?: Effect[];
 	masks?: Mask[];
+	/** Transition into the next clip on the main track; stored on the outgoing clip. */
+	transitionOut?: Transition;
 }
 
 export interface ImageElement extends BaseTimelineElement {
@@ -133,6 +150,8 @@ export interface ImageElement extends BaseTimelineElement {
 	hidden?: boolean;
 	effects?: Effect[];
 	masks?: Mask[];
+	/** Transition into the next clip on the main track; stored on the outgoing clip. */
+	transitionOut?: Transition;
 }
 
 export interface TextElement extends BaseTimelineElement {
@@ -211,8 +230,7 @@ export type VisualElement = Extract<
 export type CreateUploadAudioElement = Omit<UploadAudioElement, "id">;
 export type CreateLibraryAudioElement = Omit<LibraryAudioElement, "id">;
 export type CreateAudioElement =
-	| CreateUploadAudioElement
-	| CreateLibraryAudioElement;
+	CreateUploadAudioElement | CreateLibraryAudioElement;
 export type CreateVideoElement = Omit<VideoElement, "id">;
 export type CreateImageElement = Omit<ImageElement, "id">;
 export type CreateTextElement = Omit<TextElement, "id">;

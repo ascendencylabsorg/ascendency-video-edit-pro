@@ -43,7 +43,13 @@ interface PreviewViewportContextValue {
 	}) => { x: number; y: number };
 	fitToScreen: () => void;
 	getDisplayScale: () => { x: number; y: number };
-	handlePanPointerDown: ({ event }: { event: React.PointerEvent }) => boolean;
+	handlePanPointerDown: ({
+		event,
+		allowPrimaryButton,
+	}: {
+		event: React.PointerEvent;
+		allowPrimaryButton?: boolean;
+	}) => boolean;
 	handlePanPointerMove: ({ event }: { event: React.PointerEvent }) => boolean;
 	handlePanPointerUp: ({ event }: { event: React.PointerEvent }) => boolean;
 	positionToOverlay: ({
@@ -393,8 +399,17 @@ export function usePreviewViewportState({
 	);
 
 	const handlePanPointerDown = useCallback(
-		({ event }: { event: React.PointerEvent }) => {
-			if (event.button !== MIDDLE_MOUSE_BUTTON || zoom <= 1) {
+		({
+			event,
+			allowPrimaryButton = false,
+		}: {
+			event: React.PointerEvent;
+			allowPrimaryButton?: boolean;
+		}) => {
+			const isPanButton =
+				event.button === MIDDLE_MOUSE_BUTTON ||
+				(allowPrimaryButton && event.button === 0);
+			if (!isPanButton || zoom <= 1) {
 				return false;
 			}
 

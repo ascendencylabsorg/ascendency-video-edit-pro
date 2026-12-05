@@ -110,12 +110,28 @@ export const ACTIONS = {
 		description: "Cancel current interaction",
 		category: "controls",
 	},
+	"canvas-tool-move": {
+		description: "Move tool: select and transform elements",
+		category: "controls",
+	},
+	"canvas-tool-hand": {
+		description: "Hand tool: drag to pan the canvas",
+		category: "controls",
+	},
+	"toggle-preview-axis": {
+		description: "Preview axis on/off",
+		category: "controls",
+	},
 	"deselect-all": {
 		description: "Deselect all elements",
 		category: "selection",
 	},
 	"duplicate-selected": {
 		description: "Duplicate selected element",
+		category: "selection",
+	},
+	"freeze-frame": {
+		description: "Freeze frame",
 		category: "selection",
 	},
 	"toggle-elements-muted-selected": {
@@ -162,7 +178,7 @@ const ACTION_DEFAULT_SHORTCUTS = [
 	["jump-backward", ["shift+left"]],
 	["goto-start", ["home", "enter"]],
 	["goto-end", ["end"]],
-	["split", ["s"]],
+	["split", ["s", "ctrl+b"]],
 	["split-left", ["q"]],
 	["split-right", ["w"]],
 	["delete-selected", ["backspace", "delete"]],
@@ -171,9 +187,17 @@ const ACTION_DEFAULT_SHORTCUTS = [
 	["toggle-snapping", ["n"]],
 	["select-all", ["ctrl+a"]],
 	["cancel-interaction", ["escape"]],
+	["canvas-tool-move", ["v"]],
+	["canvas-tool-hand", ["h"]],
+	["toggle-preview-axis", ["shift+s"]],
 	["duplicate-selected", ["ctrl+d"]],
 	["undo", ["ctrl+z"]],
 	["redo", ["ctrl+shift+z", "ctrl+y"]],
+	["toggle-bookmark", ["m"]],
+	["toggle-elements-muted-selected", ["shift+m"]],
+	["toggle-elements-visibility-selected", ["shift+h"]],
+	["freeze-frame", ["ctrl+shift+f"]],
+	["deselect-all", ["ctrl+shift+a"]],
 ] as const satisfies ReadonlyArray<
 	readonly [TActionWithOptionalArgs, readonly ShortcutKey[]]
 >;

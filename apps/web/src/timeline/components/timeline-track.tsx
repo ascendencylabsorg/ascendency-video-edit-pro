@@ -2,6 +2,7 @@
 
 import { useElementSelection } from "@/timeline/hooks/element/use-element-selection";
 import { TimelineElement } from "./timeline-element";
+import { TransitionChips } from "./transition-chips";
 import type { TimelineTrack } from "@/timeline";
 import type { TimelineElement as TimelineElementType } from "@/timeline";
 import { TIMELINE_LAYERS } from "./layers";
@@ -107,6 +108,9 @@ export function TimelineTrackContent({
 							/>
 						);
 					})
+				)}
+				{track.type === "video" && (
+					<TransitionChips track={track} zoomLevel={zoomLevel} />
 				)}
 			</div>
 		</div>

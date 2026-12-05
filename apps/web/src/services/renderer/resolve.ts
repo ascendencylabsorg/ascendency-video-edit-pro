@@ -5,16 +5,26 @@ import { resolveEffectParamsAtTime } from "@/animation/effect-param-channel";
 import { buildGaussianBlurPasses, intensityToSigma } from "@/effects/definitions/blur";
 import { effectsRegistry, resolveEffectPasses } from "@/effects";
 import type { Effect, EffectPass } from "@/effects/types";
-import { getSourceTimeAtClipTime } from "@/retime";
+import {
+	blendPlan,
+	getEffectiveRateAt,
+	getSourceTimeAtClipTime,
+	shouldBlendFrames,
+} from "@/retime";
 import { DEFAULT_GRAPHIC_SOURCE_SIZE, resolveGraphicElementParamsAtTime } from "@/graphics";
 import {
 	buildTextBackgroundFromElement,
 	getTextMeasurementContext,
 	measureTextElement,
 } from "@/text/measure-element";
+import { resolveTextAppearanceAtTime } from "@/text/appearance";
 import { resolveColorAtTime, resolveOpacityAtTime } from "@/animation/values";
 import { resolveTransformAtTime } from "@/rendering/animation-values";
+import { resolveCropAtTime } from "./crop-at-time";
 import { videoCache } from "@/services/video-cache/service";
+import type { DecodedFrame } from "@/services/video-cache/service";
+import { blendFrames } from "./frame-blend-canvas";
+import { findActiveTransition, sourceTimeAt } from "@/transitions/render-plan";
 import type { CanvasRenderer } from "./canvas-renderer";
 import type { AnyBaseNode } from "./nodes/base-node";
 import {
@@ -28,11 +38,14 @@ import {
 } from "./nodes/effect-layer-node";
 import { GraphicNode, type ResolvedGraphicNodeState } from "./nodes/graphic-node";
 import { ImageNode, loadImageSource } from "./nodes/image-node";
+import { MainTrackNode } from "./nodes/main-track-node";
 import { StickerNode, loadStickerSource } from "./nodes/sticker-node";
 import { TextNode, type ResolvedTextNodeState } from "./nodes/text-node";
 import { VideoNode } from "./nodes/video-node";
 import { BACKGROUND_EFFECT_TYPE, resolveBackgroundParameters } from "@/effects/definitions/background";
+import { RELIGHT_EFFECT_TYPE, resolveRelightParameters } from "@/effects/definitions/relight";
 import { renderBackgroundStage } from "./background-stage";
+import { renderRelightStage } from "./relight-stage";
 import type {
 	ResolvedVisualNodeState,
 	ResolvedVisualSourceNodeState,
@@ -84,6 +97,8 @@ async function resolveNode({
 		node.resolved = resolveTextNode({ node, context });
 	} else if (node instanceof BlurBackgroundNode) {
 		node.resolved = await resolveBlurBackgroundNode({ node, context });
+	} else if (node instanceof MainTrackNode) {
+		node.resolved = findActiveTransition(node.params.elements, context.time);
 	} else if (node instanceof EffectLayerNode) {
 		node.resolved = resolveEffectLayerNode({ node, context });
 	}
@@ -91,6 +106,23 @@ async function resolveNode({
 	await Promise.all(
 		node.children.map((child) => resolveNode({ node: child, context })),
 	);
+}
+
+/**
+ * A node renders inside its own span, widened when a transition keeps it on
+ * screen past either edge. Without `activeStart`/`activeEnd` this is exactly
+ * the old `0 <= clipTime < duration` test.
+ */
+function isNodeActive({
+	params,
+	time,
+}: {
+	params: VisualNodeParams;
+	time: number;
+}): boolean {
+	const activeStart = params.activeStart ?? params.timeOffset;
+	const activeEnd = params.activeEnd ?? params.timeOffset + params.duration;
+	return time >= activeStart && time < activeEnd;
 }
 
 function resolveEffectPassGroups({
@@ -107,9 +139,15 @@ function resolveEffectPassGroups({
 	height: number;
 }): EffectPass[][] {
 	return (effects ?? [])
-		// The background effect is applied on the decoded frame before the compositor (renderBackgroundStage); it has no
-		// shader passes, and handing it to the compositor failed every frame ("At least one effect pass is required").
-		.filter((effect) => effect.enabled && effect.type !== BACKGROUND_EFFECT_TYPE)
+		// The background and relight effects are applied on the decoded frame before the compositor
+		// (renderBackgroundStage / renderRelightStage); they have no shader passes, and handing one to the
+		// compositor failed every frame ("At least one effect pass is required").
+		.filter(
+			(effect) =>
+				effect.enabled &&
+				effect.type !== BACKGROUND_EFFECT_TYPE &&
+				effect.type !== RELIGHT_EFFECT_TYPE,
+		)
 		.map((effect) => {
 			const resolvedParams = resolveEffectParamsAtTime({
 				effectId: effect.id,
@@ -138,18 +176,27 @@ function resolveVisualState({
 	sourceWidth: number;
 	sourceHeight: number;
 }): ResolvedVisualNodeState | null {
-	const clipTime = context.time - params.timeOffset;
-	if (clipTime < 0 || clipTime >= params.duration) {
+	if (!isNodeActive({ params, time: context.time })) {
 		return null;
 	}
 
+	// A transition can keep this node on screen past its own span; clamping the
+	// time keeps animations holding their first/last value out there.
 	const localTime = getElementLocalTime({
-		timelineTime: context.time,
+		timelineTime: Math.min(
+			Math.max(context.time, params.timeOffset),
+			params.timeOffset + params.duration - 1,
+		),
 		elementStartTime: params.timeOffset,
 		elementDuration: params.duration,
 	});
 	const transform = resolveTransformAtTime({
 		baseTransform: params.transform,
+		animations: params.animations,
+		localTime,
+	});
+	const crop = resolveCropAtTime({
+		baseCrop: transform.crop,
 		animations: params.animations,
 		localTime,
 	});
@@ -171,7 +218,7 @@ function resolveVisualState({
 
 	return {
 		localTime,
-		transform,
+		transform: { ...transform, crop },
 		opacity,
 		effectPasses: resolveEffectPassGroups({
 			effects: params.effects,
@@ -183,6 +230,56 @@ function resolveVisualState({
 	};
 }
 
+/**
+ * One decoded frame for the wanted source time, or - with "Smooth slow motion"
+ * on a slowed-down clip - the blend of the two frames that time sits between.
+ * A missing blend frame falls straight back to the single-frame path.
+ */
+async function getVideoFrame({
+	node,
+	sourceTime,
+	rate,
+}: {
+	node: VideoNode;
+	sourceTime: number;
+	rate: number;
+}): Promise<DecodedFrame | null> {
+	const media = {
+		mediaId: node.params.mediaId,
+		file: node.params.file,
+	};
+	const plan = shouldBlendFrames({ params: node.params, rate })
+		? blendPlan({
+				sourceSeconds: sourceTime,
+				fps: node.params.fps ?? 0,
+				rate,
+			})
+		: null;
+
+	if (plan) {
+		const first = await videoCache.getFrameAt({ ...media, time: plan.a });
+		const second = first
+			? await videoCache.getFrameAt({ ...media, time: plan.b })
+			: null;
+		if (first && second) {
+			return {
+				canvas: blendFrames({
+					a: first.canvas,
+					b: second.canvas,
+					weight: plan.weight,
+					width: first.canvas.width,
+					height: first.canvas.height,
+				}),
+				timestamp: first.timestamp,
+				duration: second.timestamp - first.timestamp,
+				contentVersion: second.contentVersion,
+			};
+		}
+	}
+
+	return videoCache.getFrameAt({ ...media, time: sourceTime });
+}
+
 async function resolveVideoNode({
 	node,
 	context,
@@ -190,21 +287,25 @@ async function resolveVideoNode({
 	node: VideoNode;
 	context: ResolveContext;
 }): Promise<ResolvedVisualSourceNodeState | null> {
-	const clipTime = context.time - node.params.timeOffset;
-	if (clipTime < 0 || clipTime >= node.params.duration) {
+	if (!isNodeActive({ params: node.params, time: context.time })) {
 		return null;
 	}
 
-	const sourceTimeTicks =
-		node.params.trimStart +
-		getSourceTimeAtClipTime({
-			clipTime,
-			retime: node.params.retime,
-		});
-	const frame = await videoCache.getFrameAt({
-		mediaId: node.params.mediaId,
-		file: node.params.file,
-		time: mediaTimeToSeconds({ time: roundMediaTime({ time: sourceTimeTicks }) }),
+	const clipTime = context.time - node.params.timeOffset;
+	const sourceTimeTicks = sourceTimeAt({
+		clipTime,
+		trimStart: node.params.trimStart,
+		sourceDuration: node.params.sourceDuration,
+		retimeSourceTime: (value) =>
+			getSourceTimeAtClipTime({ clipTime: value, retime: node.params.retime }),
+	});
+	const sourceTime = mediaTimeToSeconds({
+		time: roundMediaTime({ time: sourceTimeTicks }),
+	});
+	const frame = await getVideoFrame({
+		node,
+		sourceTime,
+		rate: getEffectiveRateAt({ clipTime, retime: node.params.retime }),
 	});
 	if (!frame) {
 		return null;
@@ -238,6 +339,26 @@ async function resolveVideoNode({
 		});
 	}
 
+	// Relight runs in the same pre-compositor stage, reusing the mask the background stage just cached.
+	for (const effect of node.params.effects ?? []) {
+		if (!effect.enabled || effect.type !== RELIGHT_EFFECT_TYPE) continue;
+		const params = resolveRelightParameters({
+			params: resolveEffectParamsAtTime({
+				effectId: effect.id,
+				params: effect.params,
+				animations: node.params.animations,
+				localTime: visualState.localTime,
+			}),
+		});
+		if (params.strength === 0 && params.ambient === 0) continue;
+		source = await renderRelightStage({
+			source,
+			file: node.params.file,
+			frameTime: frame.timestamp,
+			params: { ...params },
+		});
+	}
+
 	return {
 		...visualState,
 		source,
@@ -254,6 +375,10 @@ async function resolveImageNode({
 	node: ImageNode;
 	context: ResolveContext;
 }): Promise<ResolvedVisualSourceNodeState | null> {
+	if (!isNodeActive({ params: node.params, time: context.time })) {
+		return null;
+	}
+
 	const source = await loadImageSource({
 		url: node.params.url,
 		maxSourceSize: node.params.maxSourceSize,
@@ -383,6 +508,11 @@ function resolveTextNode({
 			localTime,
 			width: context.renderer.width,
 			height: context.renderer.height,
+		}),
+		appearance: resolveTextAppearanceAtTime({
+			params: node.params.params,
+			animations: node.params.animations,
+			localTime,
 		}),
 		measuredText: measureTextElement({
 			element: node.params,

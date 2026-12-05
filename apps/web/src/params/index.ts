@@ -299,10 +299,13 @@ export function getParamNumericRange({
 		return undefined;
 	}
 
+	// min/max/step are in display space when displayMultiplier is set; callers
+	// clamp stored values, so convert back to stored space.
+	const scale = param.displayMultiplier ?? 1;
 	return {
-		min: param.min,
-		max: param.max,
-		step: param.step,
+		min: param.min / scale,
+		max: param.max === undefined ? undefined : param.max / scale,
+		step: param.step / scale,
 	};
 }
 
@@ -319,9 +322,11 @@ export function coerceParamValue({
 				return null;
 			}
 
-			const steppedValue = snapToStep({ value, step: param.step });
-			const maxValue = param.max ?? Number.POSITIVE_INFINITY;
-			return Math.min(maxValue, Math.max(param.min, steppedValue));
+			const scale = param.displayMultiplier ?? 1;
+			const steppedValue = snapToStep({ value, step: param.step / scale });
+			const maxValue =
+				param.max === undefined ? Number.POSITIVE_INFINITY : param.max / scale;
+			return Math.min(maxValue, Math.max(param.min / scale, steppedValue));
 		}
 		case "boolean":
 			return typeof value === "boolean" ? value : null;

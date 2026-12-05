@@ -21,12 +21,12 @@ function planFor({ baseRevisionId, operations = [background()] }: { baseRevision
 }
 
 describe("background parameters", () => {
-	test("registers all five bounded controls and normalizes imported or animated values", () => {
+	test("registers all six bounded controls and normalizes imported or animated values", () => {
 		registerDefaultEffects();
 		expect(effectsRegistry.get("background")).toBe(backgroundEffectDefinition);
-		expect(backgroundEffectDefinition.params.map(({ key }) => key)).toEqual(["blur", "dim", "desaturate", "subjectExposure", "subjectContrast"]);
+		expect(backgroundEffectDefinition.params.map(({ key }) => key)).toEqual(["remove", "blur", "dim", "desaturate", "subjectExposure", "subjectContrast"]);
 		expect(resolveBackgroundParameters({ blur: 2, dim: -1, desaturate: Infinity, subjectExposure: -2, subjectContrast: "bad" })).toEqual({
-			blur: 1, dim: 0, desaturate: 0, subjectExposure: -1, subjectContrast: 0,
+			remove: 0, blur: 1, dim: 0, desaturate: 0, subjectExposure: -1, subjectContrast: 0,
 		});
 	});
 
@@ -65,7 +65,7 @@ describe("set_background staging", () => {
 		expect(before).toEqual(snapshot);
 		expect(after.main.elements[0].effects).toEqual([
 			{ id: "grade", type: "cinematic-look", enabled: true, params: { look: "warm_analogue@1" } },
-			{ id: "bg", type: "background", enabled: true, params: { blur: 0.6, dim: 0.3, desaturate: 0, subjectExposure: 0.2, subjectContrast: 0.1 } },
+			{ id: "bg", type: "background", enabled: true, params: { remove: 0, blur: 0.6, dim: 0.3, desaturate: 0, subjectExposure: 0.2, subjectContrast: 0.1 } },
 		]);
 		expect(after.main.elements[0].animations).toEqual({ "effects.grade.strength": { keys: [] } });
 		expect(stagePlan({ tracks: before, operations: [background(), background()] })).toEqual(after);

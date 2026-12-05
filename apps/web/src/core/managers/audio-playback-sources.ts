@@ -1,7 +1,35 @@
 import type { AudioClipSource } from "@/media/audio";
+import { denoisedCopy, shouldReduceClipNoise } from "@/media/clip-noise";
+import {
+	shouldChangeVoice,
+	voiceChangedCopy,
+	voiceOf,
+} from "@/media/voice";
 import { renderRetimedBuffer } from "@/retime";
 import { buildAudioGainAutomation, hasAnimatedVolume } from "@/timeline/audio-state";
 import { ALL_FORMATS, AudioBufferSink, BlobSource, Input } from "mediabunny";
+
+/**
+ * Key for the prepared-clip buffer cache. Includes `reduceNoise` and `voice` so
+ * toggling either setting never reuses a buffer prepared under the old one.
+ */
+export function preparedClipCacheKey({
+	clip,
+}: {
+	clip: AudioClipSource;
+}): string {
+	return JSON.stringify({
+		id: clip.id,
+		sourceKey: clip.sourceKey,
+		startTime: clip.startTime,
+		duration: clip.duration,
+		trimStart: clip.trimStart,
+		trimEnd: clip.trimEnd,
+		retime: clip.retime ?? null,
+		reduceNoise: shouldReduceClipNoise({ params: clip.timelineElement.params }),
+		voice: voiceOf({ params: clip.timelineElement.params }),
+	});
+}
 
 /** Decoded media and retimed-buffer ownership, separate from the playback scheduler. */
 export class AudioPlaybackSources {
@@ -28,15 +56,7 @@ export class AudioPlaybackSources {
 	}: {
 		clip: AudioClipSource;
 	}): string {
-		return JSON.stringify({
-			id: clip.id,
-			sourceKey: clip.sourceKey,
-			startTime: clip.startTime,
-			duration: clip.duration,
-			trimStart: clip.trimStart,
-			trimEnd: clip.trimEnd,
-			retime: clip.retime ?? null,
-		});
+		return preparedClipCacheKey({ clip });
 	}
 
 	async getPreparedClipBuffer({
@@ -61,9 +81,25 @@ export class AudioPlaybackSources {
 				return null;
 			}
 
+			const sourceBuffer = shouldReduceClipNoise({
+				params: clip.timelineElement.params,
+			})
+				? denoisedCopy({ context: audioContext, buffer: decodedBuffer })
+				: decodedBuffer;
+
+			const voicedBuffer = shouldChangeVoice({
+				params: clip.timelineElement.params,
+			})
+				? await voiceChangedCopy({
+						context: audioContext,
+						buffer: sourceBuffer,
+						voice: voiceOf({ params: clip.timelineElement.params }),
+					})
+				: sourceBuffer;
+
 			return await renderRetimedBuffer({
 				audioContext,
-				sourceBuffer: decodedBuffer,
+				sourceBuffer: voicedBuffer,
 				trimStart: clip.trimStart,
 				clipDuration: clip.duration,
 				retime: clip.retime,

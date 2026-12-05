@@ -17,16 +17,39 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import {
 	TextFontIcon,
 	ArrowExpandIcon,
+	ArrowRightDoubleIcon,
 	RainDropIcon,
 	MusicNote03Icon,
 	MagicWand05Icon,
 	DashboardSpeed02Icon,
+	Motion02Icon,
+	Film02Icon,
 } from "@hugeicons/core-free-icons";
 import { ElementParamsTab } from "./components/element-params-tab";
-import { ClipEffectsTab, StandaloneEffectTab } from "@/effects/components/effects-tab";
+import { TypewriterSection } from "@/text/components/typewriter-section";
+import { StyleApplyAllSection } from "@/text/components/style-apply-all-section";
+import { TextClipSpeechSection } from "@/speech/components/text-clip-speech-section";
+import { FollowSection } from "@/tracking/components/follow-section";
+import {
+	ClipEffectsTab,
+	StandaloneEffectTab,
+} from "@/effects/components/effects-tab";
 import { MasksTab } from "@/masks/components/masks-tab";
 import { SpeedTab } from "@/speed/components/speed-tab";
+import { TransitionTab } from "@/transitions/components/transition-tab";
+import { AnimationsTab } from "@/motion/components/animations-tab";
+import { SilenceTools } from "@/audio-analysis/components/silence-tools";
+import { ScenesTab } from "@/media-index/components/scenes-tab";
+import { StabiliseSection } from "@/stabilise/components/stabilise-section";
+import { DeflickerSection } from "@/deflicker/components/deflicker-section";
+import { FadeTools } from "@/audio-analysis/components/fade-tools";
+import { DuckingTools } from "@/audio-analysis/components/ducking-tools";
+import { BeatTools } from "@/audio-analysis/components/beat-tools";
+import { TranscriptTab } from "@/transcript-edit/components/transcript-tab";
+import { LoudnessTools } from "@/audio-analysis/components/loudness-tools";
 import { GraphicTab } from "@/graphics/components/graphic-tab";
+import { ReframeSection } from "@/reframe/components/reframe-section";
+import { UpscaleSection } from "@/upscale/components/upscale-section";
 import { OcShapesIcon } from "@/components/icons";
 
 const TRANSFORM_PARAM_KEYS = [
@@ -35,10 +58,16 @@ const TRANSFORM_PARAM_KEYS = [
 	"transform.scaleX",
 	"transform.scaleY",
 	"transform.rotate",
+	"transform.flipX",
+	"transform.flipY",
+	"transform.cropLeft",
+	"transform.cropRight",
+	"transform.cropTop",
+	"transform.cropBottom",
 ] as const;
 
 const BLENDING_PARAM_KEYS = ["opacity", "blendMode"] as const;
-const AUDIO_PARAM_KEYS = ["volume", "muted"] as const;
+const AUDIO_PARAM_KEYS = ["volume", "muted", "reduceNoise", "voice"] as const;
 const TEXT_PARAM_KEYS = [
 	"content",
 	"fontFamily",
@@ -48,6 +77,7 @@ const TEXT_PARAM_KEYS = [
 	"fontWeight",
 	"fontStyle",
 	"textDecoration",
+	"textCase",
 	"letterSpacing",
 	"lineHeight",
 	"wrapWidth",
@@ -59,6 +89,10 @@ const TEXT_PARAM_KEYS = [
 	"shadow.blur",
 	"shadow.offsetX",
 	"shadow.offsetY",
+	"glow.enabled",
+	"glow.color",
+	"glow.size",
+	"reveal",
 
 	"background.enabled",
 	"background.color",
@@ -87,20 +121,49 @@ export type ElementPropertiesConfig = {
 
 function buildTransformTab({
 	element,
+	after,
 }: {
 	element: VisualElement;
+	after?: (props: TabContentProps) => ReactNode;
 }): PropertiesTabDef {
 	return {
 		id: "transform",
 		label: "Transform",
 		icon: <HugeiconsIcon icon={ArrowExpandIcon} size={16} />,
 		content: ({ trackId }) => (
-			<ElementParamsTab
-				element={element}
-				trackId={trackId}
-				paramKeys={TRANSFORM_PARAM_KEYS}
-				sectionKey="transform"
-			/>
+			<>
+				<ElementParamsTab
+					element={element}
+					trackId={trackId}
+					paramKeys={TRANSFORM_PARAM_KEYS}
+					sectionKey="transform"
+				/>
+				{element.type === "video" && (
+					<>
+						<StabiliseSection element={element} trackId={trackId} />
+						<DeflickerSection element={element} trackId={trackId} />
+					</>
+				)}
+				{after?.({ trackId })}
+				{(element.type === "image" || element.type === "video") && (
+					<UpscaleSection element={element} trackId={trackId} />
+				)}
+			</>
+		),
+	};
+}
+
+function buildAnimationsTab({
+	element,
+}: {
+	element: VisualElement;
+}): PropertiesTabDef {
+	return {
+		id: "animations",
+		label: "Animations",
+		icon: <HugeiconsIcon icon={Motion02Icon} size={16} />,
+		content: ({ trackId }) => (
+			<AnimationsTab element={element} trackId={trackId} />
 		),
 	};
 }
@@ -135,12 +198,34 @@ function buildAudioTab({
 		label: "Audio",
 		icon: <HugeiconsIcon icon={MusicNote03Icon} size={16} />,
 		content: ({ trackId }) => (
-			<ElementParamsTab
-				element={element}
-				trackId={trackId}
-				paramKeys={AUDIO_PARAM_KEYS}
-				sectionKey="audio"
-			/>
+			<>
+				<LoudnessTools element={element} trackId={trackId} />
+				<ElementParamsTab
+					element={element}
+					trackId={trackId}
+					paramKeys={AUDIO_PARAM_KEYS}
+					sectionKey="audio"
+				/>
+				<FadeTools element={element} trackId={trackId} />
+				<SilenceTools element={element} trackId={trackId} />
+				<DuckingTools element={element} trackId={trackId} />
+				<BeatTools element={element} trackId={trackId} />
+			</>
+		),
+	};
+}
+
+function buildTranscriptTab({
+	element,
+}: {
+	element: AudioElement | VideoElement;
+}): PropertiesTabDef {
+	return {
+		id: "transcript",
+		label: "Transcript",
+		icon: <HugeiconsIcon icon={TextFontIcon} size={16} />,
+		content: ({ trackId }) => (
+			<TranscriptTab element={element} trackId={trackId} />
 		),
 	};
 }
@@ -155,6 +240,21 @@ function buildSpeedTab({
 		label: "Speed",
 		icon: <HugeiconsIcon icon={DashboardSpeed02Icon} size={16} />,
 		content: ({ trackId }) => <SpeedTab element={element} trackId={trackId} />,
+	};
+}
+
+function buildTransitionTab({
+	element,
+}: {
+	element: VideoElement | ImageElement;
+}): PropertiesTabDef {
+	return {
+		id: "transition",
+		label: "Transition",
+		icon: <HugeiconsIcon icon={ArrowRightDoubleIcon} size={16} />,
+		content: ({ trackId }) => (
+			<TransitionTab element={element} trackId={trackId} />
+		),
 	};
 }
 
@@ -186,18 +286,37 @@ function buildClipEffectsTab({
 	};
 }
 
+function buildScenesTab({
+	element,
+}: {
+	element: VideoElement;
+}): PropertiesTabDef {
+	return {
+		id: "scenes",
+		label: "Scenes",
+		icon: <HugeiconsIcon icon={Film02Icon} size={16} />,
+		content: ({ trackId }) => <ScenesTab element={element} trackId={trackId} />,
+	};
+}
+
 function buildTextTab({ element }: { element: TextElement }): PropertiesTabDef {
 	return {
 		id: "text",
 		label: "Text",
 		icon: <HugeiconsIcon icon={TextFontIcon} size={16} />,
 		content: ({ trackId }) => (
-			<ElementParamsTab
-				element={element}
-				trackId={trackId}
-				paramKeys={TEXT_PARAM_KEYS}
-				sectionKey="text"
-			/>
+			<>
+				<ElementParamsTab
+					element={element}
+					trackId={trackId}
+					paramKeys={TEXT_PARAM_KEYS}
+					sectionKey="text"
+				/>
+				<TypewriterSection element={element} trackId={trackId} />
+				<StyleApplyAllSection element={element} trackId={trackId} />
+				<TextClipSpeechSection element={element} trackId={trackId} />
+				<FollowSection element={element} trackId={trackId} />
+			</>
 		),
 	};
 }
@@ -211,7 +330,9 @@ function buildGraphicTab({
 		id: "graphic",
 		label: "Graphic",
 		icon: <OcShapesIcon size={16} />,
-		content: ({ trackId }) => <GraphicTab element={element} trackId={trackId} />,
+		content: ({ trackId }) => (
+			<GraphicTab element={element} trackId={trackId} />
+		),
 	};
 }
 
@@ -240,6 +361,7 @@ function getTextConfig({
 		tabs: [
 			buildTextTab({ element }),
 			buildTransformTab({ element }),
+			buildAnimationsTab({ element }),
 			buildBlendingTab({ element }),
 		],
 	};
@@ -256,12 +378,21 @@ function getVideoConfig({
 	return {
 		defaultTab: "transform",
 		tabs: [
-			buildTransformTab({ element }),
+			buildTransformTab({
+				element,
+				after: ({ trackId }) => (
+					<ReframeSection element={element} trackId={trackId} />
+				),
+			}),
+			buildAnimationsTab({ element }),
 			...(showAudioTab ? [buildAudioTab({ element })] : []),
+			...(showAudioTab ? [buildTranscriptTab({ element })] : []),
 			buildSpeedTab({ element }),
 			buildBlendingTab({ element }),
 			buildMasksTab({ element }),
 			buildClipEffectsTab({ element }),
+			buildScenesTab({ element }),
+			...(element.transitionOut ? [buildTransitionTab({ element })] : []),
 		],
 	};
 }
@@ -275,9 +406,11 @@ function getImageConfig({
 		defaultTab: "transform",
 		tabs: [
 			buildTransformTab({ element }),
+			buildAnimationsTab({ element }),
 			buildBlendingTab({ element }),
 			buildMasksTab({ element }),
 			buildClipEffectsTab({ element }),
+			...(element.transitionOut ? [buildTransitionTab({ element })] : []),
 		],
 	};
 }
@@ -291,6 +424,7 @@ function getStickerConfig({
 		defaultTab: "transform",
 		tabs: [
 			buildTransformTab({ element }),
+			buildAnimationsTab({ element }),
 			buildBlendingTab({ element }),
 			buildClipEffectsTab({ element }),
 		],
@@ -321,7 +455,11 @@ function getAudioConfig({
 }): ElementPropertiesConfig {
 	return {
 		defaultTab: "audio",
-		tabs: [buildAudioTab({ element }), buildSpeedTab({ element })],
+		tabs: [
+			buildAudioTab({ element }),
+			buildTranscriptTab({ element }),
+			buildSpeedTab({ element }),
+		],
 	};
 }
 

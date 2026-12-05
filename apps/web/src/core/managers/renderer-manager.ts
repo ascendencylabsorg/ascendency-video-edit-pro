@@ -6,6 +6,10 @@ import { SceneExporter } from "@/services/renderer/scene-exporter";
 import { buildScene } from "@/services/renderer/scene-builder";
 import { createTimelineAudioBuffer } from "@/media/audio";
 import { normalizeLoudness } from "@/media/loudness";
+import { reduceHissInChannels } from "@/export/reduce-hiss";
+import { evenOutChannels } from "@/export/even-out";
+import { exportSizeFor } from "@/export/resolution";
+import { sliceChannels, type ExportRange } from "@/export/range";
 import { formatTimecode } from "opencut-wasm";
 import { frameRateToFloat } from "@/fps/utils";
 import { downloadBlob } from "@/utils/browser";
@@ -13,6 +17,37 @@ import { downloadBlob } from "@/utils/browser";
 type SnapshotResult =
 	| { success: true; blob: Blob; filename: string }
 	| { success: false; error: string };
+
+/** Same channels and rate as the timeline mix, limited to the export range. */
+function trimAudioBuffer({
+	audioBuffer,
+	range,
+}: {
+	audioBuffer: AudioBuffer;
+	range: ExportRange;
+}): AudioBuffer | null {
+	const channels = Array.from(
+		{ length: audioBuffer.numberOfChannels },
+		(_, channel) => audioBuffer.getChannelData(channel),
+	);
+	const sliced = sliceChannels({
+		channels,
+		sampleRate: audioBuffer.sampleRate,
+		range,
+	});
+	const length = sliced[0]?.length ?? 0;
+	if (length === 0) return null;
+
+	const trimmed = new AudioBuffer({
+		length,
+		numberOfChannels: audioBuffer.numberOfChannels,
+		sampleRate: audioBuffer.sampleRate,
+	});
+	for (let channel = 0; channel < sliced.length; channel++) {
+		trimmed.getChannelData(channel).set(sliced[channel] as Float32Array);
+	}
+	return trimmed;
+}
 
 export class RendererManager {
 	private renderTree: RootNode | null = null;
@@ -123,7 +158,10 @@ export class RendererManager {
 				return { success: false, error: "Failed to create image" };
 			}
 
-			const timecode = formatTimecode({ time: renderTime, rate: fps })!.replace(/:/g, "-");
+			const timecode = formatTimecode({ time: renderTime, rate: fps })!.replace(
+				/:/g,
+				"-",
+			);
 			const safeName =
 				activeProject.metadata.name.replace(/[<>:"/\\|?*]/g, "-").trim() ||
 				"snapshot";
@@ -148,7 +186,17 @@ export class RendererManager {
 		onProgress?: ({ progress }: { progress: number }) => void;
 		onCancel?: () => boolean;
 	}): Promise<ExportResult> {
-		const { format, quality, fps, includeAudio } = options;
+		const {
+			format,
+			quality,
+			resolution: requestedResolution,
+			fps,
+			includeAudio,
+			reduceHiss,
+			evenOutVolume,
+			range,
+			splitView,
+		} = options;
 
 		try {
 			const tracks = this.editor.scenes.getActiveScene().tracks;
@@ -159,10 +207,12 @@ export class RendererManager {
 				return { success: false, error: "No active project" };
 			}
 
-			const duration = this.editor.timeline.getTotalDuration();
-			if (duration === 0) {
+			const totalDuration = this.editor.timeline.getTotalDuration();
+			if (totalDuration === 0) {
 				return { success: false, error: "Project is empty" };
 			}
+
+			const duration = range ? range.end - range.start : totalDuration;
 
 			const exportFps = fps ?? activeProject.settings.fps;
 			const canvasSize = activeProject.settings.canvasSize;
@@ -173,11 +223,25 @@ export class RendererManager {
 				audioBuffer = await createTimelineAudioBuffer({
 					tracks,
 					mediaAssets,
-					duration,
+					duration: totalDuration,
 				});
+				if (audioBuffer && range) {
+					audioBuffer = trimAudioBuffer({ audioBuffer, range });
+				}
 				if (audioBuffer) {
+					const channels = Array.from(
+						{ length: audioBuffer.numberOfChannels },
+						(_, index) =>
+							audioBuffer?.getChannelData(index) ?? new Float32Array(),
+					);
+					if (reduceHiss)
+						reduceHissInChannels({
+							channels,
+							sampleRate: audioBuffer.sampleRate,
+						});
+					if (evenOutVolume)
+						evenOutChannels({ channels, sampleRate: audioBuffer.sampleRate });
 					// Deliver at the social-platform level (-14 LUFS, peaks <= -1 dBFS) rather than wherever the source sat.
-					const channels = Array.from({ length: audioBuffer.numberOfChannels }, (_, index) => audioBuffer?.getChannelData(index) ?? new Float32Array());
 					normalizeLoudness({ channels, sampleRate: audioBuffer.sampleRate });
 				}
 			}
@@ -190,14 +254,35 @@ export class RendererManager {
 				background: activeProject.settings.background,
 			});
 
+			// Split view pairs the finished scene with the input one, the same
+			// scene the preview's Compare button shows.
+			const compareScene = splitView
+				? buildScene({
+						tracks,
+						mediaAssets,
+						duration,
+						canvasSize,
+						background: activeProject.settings.background,
+						bypassEffects: true,
+					})
+				: null;
+
+			const outputSize = exportSizeFor({
+				canvasSize,
+				resolution: requestedResolution ?? "project",
+			});
+
 			const exporter = new SceneExporter({
 				width: canvasSize.width,
 				height: canvasSize.height,
+				outputWidth: outputSize.width,
+				outputHeight: outputSize.height,
 				fps: exportFps,
 				format,
 				quality,
 				shouldIncludeAudio: !!includeAudio,
 				audioBuffer: audioBuffer || undefined,
+				range,
 			});
 
 			exporter.on("progress", (progress) => {
@@ -218,7 +303,10 @@ export class RendererManager {
 			const cancelInterval = setInterval(checkCancel, 100);
 
 			try {
-				const buffer = await exporter.export({ rootNode: scene });
+				const buffer = await exporter.export({
+					rootNode: scene,
+					compareNode: compareScene ?? undefined,
+				});
 				clearInterval(cancelInterval);
 
 				if (cancelled) {

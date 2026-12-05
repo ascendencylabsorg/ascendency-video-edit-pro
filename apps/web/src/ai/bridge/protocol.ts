@@ -10,7 +10,21 @@ export const BRIDGE_DEFAULT_PORT = 47827;
 export const BRIDGE_PATH = "/bridge";
 export const BRIDGE_PROTOCOL_VERSION = 1;
 
-export const AGENT_TOOLS = ["get_project_context", "list_looks", "list_library", "validate_edit_plan", "propose_edit_plan", "get_edit_history"] as const;
+export const AGENT_TOOLS = [
+	"get_project_context",
+	"list_looks",
+	"list_library",
+	"validate_edit_plan",
+	"propose_edit_plan",
+	"get_edit_history",
+	"list_bookmarks",
+	"get_playhead",
+	"list_clips",
+	"get_selection",
+	"list_transitions",
+	"list_transition_presets",
+	"get_timeline_summary",
+] as const;
 export type AgentTool = (typeof AGENT_TOOLS)[number];
 
 export type BrowserToCompanion =
@@ -22,11 +36,19 @@ export type BrowserToCompanion =
 export type CompanionToBrowser =
 	| { type: "welcome"; agentName: string; sessionId: string }
 	| { type: "rejected"; reason: string }
-	| { type: "request"; id: string; tool: AgentTool; args: Record<string, unknown> }
+	| {
+			type: "request";
+			id: string;
+			tool: AgentTool;
+			args: Record<string, unknown>;
+	  }
 	| { type: "bye"; reason: string };
 
 export function isAgentTool(value: unknown): value is AgentTool {
-	return typeof value === "string" && (AGENT_TOOLS as readonly string[]).includes(value);
+	return (
+		typeof value === "string" &&
+		(AGENT_TOOLS as readonly string[]).includes(value)
+	);
 }
 
 const EDIT_PLAN_GUIDE = [
@@ -39,7 +61,7 @@ const EDIT_PLAN_GUIDE = [
 	'duck_music: {kind:"duck_music",target:{trackId:"MUSIC_TRACK",elementId:"MUSIC_ELEMENT"},underSpeech:true,reductionDb:12,attackSeconds:0.1,releaseSeconds:0.3,speechSpans:[{start:1,end:2.4}]}. Supply transcript speech spans on the ORIGINAL timeline. It writes the music element volume keyframes under speech; reductionDb is 6–18, attackSeconds/releaseSeconds are 0.001–10, and speechSpans requires 1–10000 positive spans. Only audio elements are supported.',
 	'insert_text: {kind:"insert_text",startSeconds:0,durationSeconds:1.5,content:"STOP SCROLLING",style:{preset:"captions_bold"},animation:"pop"}. Creates real text and animation keyframes. Omit track or use track:"new" to reuse one dedicated text track created for this plan; otherwise provide an existing text track ID from context.textTracks.',
 	'insert_caption_line: {kind:"insert_caption_line",words:[{text:"KEEP",startSeconds:0,endSeconds:0.4},{text:"GOING",startSeconds:0.4,endSeconds:0.9,emphasis:"#E93323"}],style:{preset:"karaoke_fill",fontFamily:"Archivo"},highlight:{color:"#E93323",mode:"fill"},position:{x:0.5,y:0.75},animation:"pop"}. The full phrase stays visible from the first word start until the last word end. Words must be chronological, nonoverlapping and have positive durations. Highlight is active on [startSeconds,endSeconds), changes exactly at each word start, and is absent in gaps. Modes: fill recolours the active word, box draws a rounded coloured box behind it, scale enlarges it 1.15 times. Permanent word emphasis overrides fill colour; box and scale retain that emphasis. Omitted highlight uses #E93323 and the preset mode. Track selection is the same as insert_text.',
-	'Caption position uses normalized top-left coordinates and defaults to {x:0.5,y:0.75}. Optional avoid:{x,y,w,h} supplies a normalized face rectangle: insert_caption_line moves the caption clear of that region, or refuses it if there is no safe placement. It does not detect faces automatically.',
+	"Caption position uses normalized top-left coordinates and defaults to {x:0.5,y:0.75}. Optional avoid:{x,y,w,h} supplies a normalized face rectangle: insert_caption_line moves the caption clear of that region, or refuses it if there is no safe placement. It does not detect faces automatically.",
 	'Text presets are data-driven: captions_bold, karaoke_fill and karaoke_box use Archivo, uppercase white text, fontSize:3.4, at {x:0.5,y:0.72}. karaoke_fill uses an accent fill and karaoke_box an accent box for timed captions. hook_title uses fontSize:4.6 at {x:0.5,y:0.26} and needs 2–5 words, wrapped at most two words per line for insert_text. Every preset accepts fontFamily, for example style:{preset:"karaoke_box",fontFamily:"Archivo"}. Outline and shadow are enabled; the full-caption background pill is off by default. animation accepts "none", "pop", "fade" or "slide_up" and defaults to pop. Timed captions animate the phrase entrance once, not every word.',
 	'Instead of a preset, provide one or more explicit style fields: fontFamily (1–100 characters), fontSize:1..30 (editor units: rendered pixels = fontSize * canvasHeight / 90), fontWeight:"normal"|"bold"|"800"|"900", color:"#RRGGBB", uppercase:boolean, alignment:"left"|"center"|"right", backgroundColor:"#RRGGBB", backgroundOpacity:0..1 and position:{x:0..1,y:0..1} measured from the canvas top-left. Omitted explicit fields use captions_bold defaults. Geometric sans fonts (including Futura, Montserrat, Poppins, Jost and Avenir) and Kaushan Script are refused by text insertion and set_params. Only when the person explicitly names a banned font may the operation include allowBannedFont:true.',
 	'insert_text content is a string of 1–1000 characters after trimming. startSeconds is 0–86400, durationSeconds is 0.01–3600, and their sum must not exceed 86400. Optional emphasis:{word:"STOP",color:"#ffff00"} or an array of such entries colours matching words inline, preserving the full phrase. Optional stroke:{enabled,color,width} uses width in em; shadow:{enabled,color,blur,offsetX,offsetY} uses em; background:{enabled,color,opacity} controls the full-caption pill.',
@@ -53,18 +75,37 @@ const EDIT_PLAN_GUIDE = [
 export const TOOL_DESCRIPTIONS: Record<AgentTool, string> = {
 	get_project_context:
 		"Read the open project and active scene: projectId, revisionId, canvasSize {width,height} in pixels, durationSeconds (end of the last element on any track), textTracks (id, name, hidden, elementIds, including empty tracks), audioTracks (id, name, muted, elementIds), overlayTracks (video/image tracks), mediaAssets (id, name, type, durationSeconds), library (bundled ids, duration, licence), every element (elementId, trackId, type, name, startSeconds, durationSeconds, current look), selection, protection and supported operations. Call this first; use revisionId as baseRevisionId and plan all times on this original timeline.",
-	list_library: "List bundled sound effects and redistributable music, including id, kind, duration in seconds, site file path and licence provenance. Use the exact id in insert_media.source.library. Unknown licence means the supplied sidecar makes no redistribution claim.",
-	list_looks: "List the registered cinematic looks with their keys and descriptions.",
-	validate_edit_plan:
-		`Dry-run an edit plan against the current project. Returns the exact changes in editorial language, or the issues that prevent it. Changes nothing.\n${EDIT_PLAN_GUIDE}`,
-	propose_edit_plan:
-		`Show an edit plan to the person: it is previewed in their viewer with your rationale, and waits until they accept or discard it (up to 10 minutes). Add rationale:["Short reason"] beside plan. Returns their decision and, if accepted, the new revision.\n${EDIT_PLAN_GUIDE}`,
-	get_edit_history: "Read the journal of edits applied through the director and agents in this project.",
+	list_library:
+		"List bundled sound effects and redistributable music, including id, kind, duration in seconds, site file path and licence provenance. Use the exact id in insert_media.source.library. Unknown licence means the supplied sidecar makes no redistribution claim.",
+	list_looks:
+		"List the registered cinematic looks with their keys and descriptions.",
+	validate_edit_plan: `Dry-run an edit plan against the current project. Returns the exact changes in editorial language, or the issues that prevent it. Changes nothing.\n${EDIT_PLAN_GUIDE}`,
+	propose_edit_plan: `Show an edit plan to the person: it is previewed in their viewer with your rationale, and waits until they accept or discard it (up to 10 minutes). Add rationale:["Short reason"] beside plan. Returns their decision and, if accepted, the new revision.\n${EDIT_PLAN_GUIDE}`,
+	get_edit_history:
+		"Read the journal of edits applied through the director and agents in this project.",
+	list_bookmarks:
+		"List the active scene's bookmarks, oldest first: seconds on the timeline, note and color (null when unset). Read-only; changes nothing.",
+	get_playhead:
+		"Read where the playhead is: seconds from the start of the timeline, and durationSeconds of the whole timeline. Read-only; changes nothing.",
+	list_clips:
+		"List the clips on the main track, in timeline order: id, type, startSeconds and durationSeconds. Read-only; changes nothing.",
+	get_selection:
+		"Read which clips the user has selected: count, and each clip's trackId and elementId in selection order. Read-only; changes nothing.",
+	list_transitions:
+		"List the transitions on the main track in timeline order: the clip each follows (afterClipId), presetId, atSeconds (the cut), durationSeconds and overlap. Read-only; changes nothing.",
+	list_transition_presets:
+		"List the transitions this editor offers: id, name, category, defaultSeconds and overlap (whether it overlaps the two clips). Read-only; changes nothing.",
+	get_timeline_summary:
+		"Read a one-call summary of the timeline: durationSeconds, mainClipCount, transitionCount and bookmarkCount. Read-only; changes nothing.",
 };
 
 /** Validates every message the editor receives from the companion: a system boundary, so nothing is trusted. */
 export const companionMessageSchema = z.discriminatedUnion("type", [
-	z.object({ type: z.literal("welcome"), agentName: z.string().min(1).max(100), sessionId: z.string().min(1).max(100) }),
+	z.object({
+		type: z.literal("welcome"),
+		agentName: z.string().min(1).max(100),
+		sessionId: z.string().min(1).max(100),
+	}),
 	z.object({ type: z.literal("rejected"), reason: z.string().max(500) }),
 	z.object({
 		type: z.literal("request"),
@@ -77,9 +118,30 @@ export const companionMessageSchema = z.discriminatedUnion("type", [
 
 /** What the companion accepts from the editor. Validated at runtime: a paired client is still untrusted input. */
 export const browserMessageSchema = z.union([
-	z.object({ type: z.literal("hello"), protocol: z.number().int(), pairingCode: z.string().regex(/^\d{6}$/), client: z.string().max(200) }).strict(),
-	z.object({ type: z.literal("response"), id: z.string().min(1).max(100), ok: z.literal(true), result: z.unknown() }).strict(),
-	z.object({ type: z.literal("response"), id: z.string().min(1).max(100), ok: z.literal(false), error: z.string().max(2000) }).strict(),
+	z
+		.object({
+			type: z.literal("hello"),
+			protocol: z.number().int(),
+			pairingCode: z.string().regex(/^\d{6}$/),
+			client: z.string().max(200),
+		})
+		.strict(),
+	z
+		.object({
+			type: z.literal("response"),
+			id: z.string().min(1).max(100),
+			ok: z.literal(true),
+			result: z.unknown(),
+		})
+		.strict(),
+	z
+		.object({
+			type: z.literal("response"),
+			id: z.string().min(1).max(100),
+			ok: z.literal(false),
+			error: z.string().max(2000),
+		})
+		.strict(),
 	z.object({ type: z.literal("bye"), reason: z.string().max(500) }).strict(),
 ]);
 

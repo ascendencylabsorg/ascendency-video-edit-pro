@@ -9,9 +9,9 @@ import {
 	SheetTrigger,
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Check, ListCheck, Trash2 } from "lucide-react";
+import { Check, FileUp, ListCheck, Trash2 } from "lucide-react";
 import { cn } from "@/utils/ui";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
 	Dialog,
 	DialogContent,
@@ -24,6 +24,13 @@ import {
 import { canDeleteScene, getMainScene } from "@/timeline/scenes";
 import { toast } from "sonner";
 import { useEditor } from "@/editor/use-editor";
+import { ImportSceneCommand } from "@/commands/scene";
+import {
+	importTimelineFileText,
+	kindFromFileName,
+	MAX_TIMELINE_FILE_BYTES,
+} from "@/interchange/import-timeline-file";
+import { generateUUID } from "@/utils/id";
 
 export function ScenesView({ children }: { children: React.ReactNode }) {
 	const editor = useEditor();
@@ -31,6 +38,7 @@ export function ScenesView({ children }: { children: React.ReactNode }) {
 	const currentScene = editor.scenes.getActiveScene();
 	const [isSelectMode, setIsSelectMode] = useState(false);
 	const [selectedScenes, setSelectedScenes] = useState<Set<string>>(new Set());
+	const fileInputRef = useRef<HTMLInputElement>(null);
 
 	const handleSceneSwitch = async (sceneId: string) => {
 		if (isSelectMode) {
@@ -60,6 +68,73 @@ export function ScenesView({ children }: { children: React.ReactNode }) {
 	const handleSelectMode = () => {
 		setIsSelectMode(!isSelectMode);
 		setSelectedScenes(new Set());
+	};
+
+	const handleImportFile = async (
+		event: React.ChangeEvent<HTMLInputElement>,
+	) => {
+		const file = event.target.files?.[0];
+		event.target.value = "";
+		if (!file) {
+			return;
+		}
+
+		const kind = kindFromFileName({ name: file.name });
+		if (!kind) {
+			toast.error("Choose an .otio or .fcpxml file.");
+			return;
+		}
+		if (file.size > MAX_TIMELINE_FILE_BYTES) {
+			toast.error("File is too large to import.");
+			return;
+		}
+
+		try {
+			const text = await file.text();
+			const result = importTimelineFileText({
+				text,
+				kind,
+				fileName: file.name,
+				mediaAssets: editor.media
+					.getAssets()
+					.map(({ id, name, type }) => ({ id, name, type })),
+				makeId: generateUUID,
+			});
+
+			if (!result.ok) {
+				toast.error(result.error);
+				return;
+			}
+
+			editor.command.execute({
+				command: new ImportSceneCommand({ scene: result.scene }),
+			});
+
+			const { unmatched, warnings } = result;
+			if (unmatched.length === 0 && warnings.length === 0) {
+				toast.success(`Imported "${result.scene.name}"`);
+				return;
+			}
+			const notes = warnings.length + (unmatched.length ? 1 : 0);
+			toast.warning(
+				`Imported "${result.scene.name}" with ${notes} note${notes === 1 ? "" : "s"}`,
+				{
+					description: [
+						...(unmatched.length
+							? [
+									`${unmatched.length} media file${unmatched.length === 1 ? "" : "s"} not found in this project.`,
+								]
+							: []),
+						...warnings,
+					]
+						.slice(0, 3)
+						.join(" "),
+				},
+			);
+		} catch (error) {
+			toast.error("Could not import this file.");
+			console.error(error);
+		}
 	};
 
 	const handleDeleteSelected = async () => {
@@ -132,6 +207,26 @@ export function ScenesView({ children }: { children: React.ReactNode }) {
 									</Button>
 								}
 							/>
+						)}
+						{!isSelectMode && (
+							<>
+								<Button
+									className="rounded-md"
+									variant="outline"
+									size="sm"
+									onClick={() => fileInputRef.current?.click()}
+								>
+									<FileUp />
+									Import timeline
+								</Button>
+								<input
+									ref={fileInputRef}
+									type="file"
+									accept=".otio,.fcpxml,.xml,.edl"
+									className="hidden"
+									onChange={handleImportFile}
+								/>
+							</>
 						)}
 					</div>
 					{scenes.length === 0 ? (

@@ -1,23 +1,13 @@
-import type {
-	ParamDefinition,
-	ParamValue,
-	ParamValues,
-} from "@/params";
+import type { ParamDefinition, ParamValue, ParamValues } from "@/params";
 import { coerceParamValue } from "@/params";
 import { textAppearanceParams } from "@/text/appearance";
 import { parseTextRuns } from "@/text/runs";
 import { MIN_TRANSFORM_SCALE } from "@/animation/transform";
 import type { BlendMode } from "@/rendering";
-import type {
-	ElementType,
-	TimelineElement,
-} from "@/timeline";
+import type { ElementType, TimelineElement } from "@/timeline";
 import { DEFAULTS } from "@/timeline/defaults";
 import { VOLUME_DB_MAX, VOLUME_DB_MIN } from "@/timeline/audio-constants";
-import {
-	CORNER_RADIUS_MAX,
-	CORNER_RADIUS_MIN,
-} from "@/text/background";
+import { CORNER_RADIUS_MAX, CORNER_RADIUS_MIN } from "@/text/background";
 
 export type ElementParamDefinition<TKey extends string = string> =
 	ParamDefinition<TKey> & {
@@ -49,13 +39,7 @@ export class DefinitionRegistry<TKey extends string, TDefinition> {
 		this.entityName = entityName;
 	}
 
-	register({
-		key,
-		definition,
-	}: {
-		key: TKey;
-		definition: TDefinition;
-	}): void {
+	register({ key, definition }: { key: TKey; definition: TDefinition }): void {
 		this.definitions.set(key, definition);
 	}
 
@@ -118,16 +102,18 @@ const visualElementParams: ElementParamDefinition[] = [
 		label: "Scale X",
 		type: "number",
 		default: DEFAULTS.element.transform.scaleX,
-		min: MIN_TRANSFORM_SCALE,
-		step: 0.01,
+		min: MIN_TRANSFORM_SCALE * 100,
+		step: 1,
+		displayMultiplier: 100,
 	},
 	{
 		key: "transform.scaleY",
 		label: "Scale Y",
 		type: "number",
 		default: DEFAULTS.element.transform.scaleY,
-		min: MIN_TRANSFORM_SCALE,
-		step: 0.01,
+		min: MIN_TRANSFORM_SCALE * 100,
+		step: 1,
+		displayMultiplier: 100,
 	},
 	{
 		key: "transform.rotate",
@@ -139,13 +125,72 @@ const visualElementParams: ElementParamDefinition[] = [
 		step: 1,
 	},
 	{
+		key: "transform.flipX",
+		label: "Flip horizontal",
+		type: "boolean",
+		default: false,
+		keyframable: false,
+	},
+	{
+		key: "transform.flipY",
+		label: "Flip vertical",
+		type: "boolean",
+		default: false,
+		keyframable: false,
+	},
+	{
+		key: "transform.cropLeft",
+		label: "Crop left",
+		type: "number",
+		default: 0,
+		min: 0,
+		max: 90,
+		step: 1,
+		unit: "percent",
+		keyframable: true,
+	},
+	{
+		key: "transform.cropRight",
+		label: "Crop right",
+		type: "number",
+		default: 0,
+		min: 0,
+		max: 90,
+		step: 1,
+		unit: "percent",
+		keyframable: true,
+	},
+	{
+		key: "transform.cropTop",
+		label: "Crop top",
+		type: "number",
+		default: 0,
+		min: 0,
+		max: 90,
+		step: 1,
+		unit: "percent",
+		keyframable: true,
+	},
+	{
+		key: "transform.cropBottom",
+		label: "Crop bottom",
+		type: "number",
+		default: 0,
+		min: 0,
+		max: 90,
+		step: 1,
+		unit: "percent",
+		keyframable: true,
+	},
+	{
 		key: "opacity",
 		label: "Opacity",
 		type: "number",
 		default: DEFAULTS.element.opacity,
 		min: 0,
-		max: 1,
-		step: 0.01,
+		max: 100,
+		step: 1,
+		displayMultiplier: 100,
 	},
 	{
 		key: "blendMode",
@@ -170,6 +215,37 @@ const audioElementParams: ElementParamDefinition[] = [
 	{
 		key: "muted",
 		label: "Muted",
+		type: "boolean",
+		default: false,
+		keyframable: false,
+	},
+	{
+		key: "reduceNoise",
+		label: "Reduce noise",
+		type: "boolean",
+		default: false,
+		keyframable: false,
+	},
+	{
+		key: "voice",
+		label: "Voice changer",
+		type: "select",
+		default: "none",
+		options: [
+			{ value: "none", label: "None" },
+			{ value: "deep", label: "Deep" },
+			{ value: "low", label: "Low" },
+			{ value: "high", label: "High" },
+			{ value: "chipmunk", label: "Chipmunk" },
+		],
+		keyframable: false,
+	},
+];
+
+const videoElementParams: ElementParamDefinition[] = [
+	{
+		key: "frameBlend",
+		label: "Smooth slow motion",
 		type: "boolean",
 		default: false,
 		keyframable: false,
@@ -252,6 +328,19 @@ const textElementParams: ElementParamDefinition[] = [
 			{ value: "none", label: "None" },
 			{ value: "underline", label: "Underline" },
 			{ value: "line-through", label: "Line Through" },
+		],
+	},
+	{
+		key: "textCase",
+		label: "Case",
+		type: "select",
+		default: "none",
+		keyframable: false,
+		options: [
+			{ value: "none", label: "As typed" },
+			{ value: "upper", label: "UPPERCASE" },
+			{ value: "lower", label: "lowercase" },
+			{ value: "title", label: "Title Case" },
 		],
 	},
 	{
@@ -339,9 +428,16 @@ export const elementParamRegistry = new DefinitionRegistry<
 
 elementParamRegistry.register({
 	key: "video",
-	definition: [...visualElementParams, ...audioElementParams],
+	definition: [
+		...visualElementParams,
+		...audioElementParams,
+		...videoElementParams,
+	],
 });
-elementParamRegistry.register({ key: "image", definition: visualElementParams });
+elementParamRegistry.register({
+	key: "image",
+	definition: visualElementParams,
+});
 elementParamRegistry.register({
 	key: "text",
 	definition: [...textElementParams, ...visualElementParams],
@@ -412,16 +508,33 @@ export function writeElementParamValue({
 	param: ElementParamDefinition;
 	value: ParamValue;
 }): TimelineElement {
-	if (element.type === "text" && (param.key.startsWith("stroke.") || param.key.startsWith("shadow."))) {
+	if (
+		element.type === "text" &&
+		(param.key.startsWith("stroke.") || param.key.startsWith("shadow."))
+	) {
 		if (typeof value === "number" && !Number.isFinite(value)) return element;
-		if (param.type === "color" && (typeof value !== "string" || !/^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/.test(value))) return element;
+		if (
+			param.type === "color" &&
+			(typeof value !== "string" ||
+				!/^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/.test(value))
+		)
+			return element;
 		const validated = coerceParamValue({ param, value });
-		return validated === null ? element : { ...element, params: { ...element.params, [param.key]: validated } };
+		return validated === null
+			? element
+			: { ...element, params: { ...element.params, [param.key]: validated } };
 	}
-	if (element.type === "text" && param.key === "runs" &&
-		!parseTextRuns({ value, content: String(element.params.content ?? "") })) return element;
+	if (
+		element.type === "text" &&
+		param.key === "runs" &&
+		!parseTextRuns({ value, content: String(element.params.content ?? "") })
+	)
+		return element;
 	if (element.type === "text" && param.key === "content") {
-		return { ...element, params: { ...element.params, content: value, runs: "" } };
+		return {
+			...element,
+			params: { ...element.params, content: value, runs: "" },
+		};
 	}
 	if (param.write) {
 		return param.write({ element, value });
@@ -452,4 +565,3 @@ export function buildElementParamValues({
 	}
 	return values;
 }
-

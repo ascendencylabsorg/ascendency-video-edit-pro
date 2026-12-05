@@ -26,6 +26,20 @@ import {
 	type ScopeEntry,
 } from "@/selection/scope";
 import { useCommittedRef } from "@/hooks/use-committed-ref";
+import { toast } from "sonner";
+import { BatchCommand } from "@/commands";
+import { AddMediaAssetCommand } from "@/commands/media";
+import { FreezeFrameCommand } from "@/commands/timeline";
+import { buildElementFromMedia } from "@/timeline/element-utils";
+import {
+	FREEZE_REFUSALS,
+	freezeTicksFor,
+	loadFreezeSeconds,
+	planFreezeFrame,
+} from "@/timeline/freeze-frame";
+import { grabVideoFrame } from "@/media/freeze-frame-grab";
+import { processMediaAssets } from "@/media/processing";
+import { usePreviewStore } from "@/preview/preview-store";
 
 export function useEditorActions() {
 	const editor = useEditor();
@@ -37,6 +51,8 @@ export function useEditorActions() {
 	const toggleSnapping = useTimelineStore((s) => s.toggleSnapping);
 	const rippleEditingEnabled = useTimelineStore((s) => s.rippleEditingEnabled);
 	const toggleRippleEditing = useTimelineStore((s) => s.toggleRippleEditing);
+	const setCanvasTool = usePreviewStore((s) => s.setCanvasTool);
+	const toggleSnapToAxis = usePreviewStore((s) => s.toggleSnapToAxis);
 	const hasTimelineSelection =
 		selectedElements.length > 0 ||
 		selectedKeyframes.length > 0 ||
@@ -402,6 +418,30 @@ export function useEditorActions() {
 	);
 
 	useActionHandler(
+		"canvas-tool-move",
+		() => {
+			setCanvasTool({ tool: "move" });
+		},
+		undefined,
+	);
+
+	useActionHandler(
+		"canvas-tool-hand",
+		() => {
+			setCanvasTool({ tool: "hand" });
+		},
+		undefined,
+	);
+
+	useActionHandler(
+		"toggle-preview-axis",
+		() => {
+			toggleSnapToAxis();
+		},
+		undefined,
+	);
+
+	useActionHandler(
 		"deselect-all",
 		() => {
 			if (!clearActiveScope()) {
@@ -417,6 +457,95 @@ export function useEditorActions() {
 			editor.timeline.duplicateElements({
 				elements: selectedElements,
 			});
+		},
+		undefined,
+	);
+
+	useActionHandler(
+		"freeze-frame",
+		() => {
+			void (async () => {
+				if (selectedElements.length !== 1) {
+					toast.error(FREEZE_REFUSALS["no-selection"]);
+					return;
+				}
+
+				const selected = editor.timeline.getElementsWithTracks({
+					elements: selectedElements,
+				})[0];
+				if (!selected) {
+					toast.error(FREEZE_REFUSALS["no-selection"]);
+					return;
+				}
+
+				const { element, track } = selected;
+				const plan = planFreezeFrame({
+					element,
+					playheadTime: editor.playback.getCurrentTime(),
+				});
+				if (!plan.ok) {
+					toast.error(FREEZE_REFUSALS[plan.reason]);
+					return;
+				}
+
+				try {
+					const mediaAsset = hasMediaId(element)
+						? (editor.media
+								.getAssets()
+								.find((asset) => asset.id === element.mediaId) ?? null)
+						: null;
+					if (!mediaAsset) {
+						toast.error("The media for this clip is not available.");
+						return;
+					}
+
+					const stillFile = await grabVideoFrame({
+						file: mediaAsset.file,
+						seconds: plan.sourceSeconds,
+					});
+					const [processed] = await processMediaAssets({
+						files: [stillFile],
+					});
+					if (!processed) {
+						toast.error("That frame could not be read");
+						return;
+					}
+
+					const project = editor.project.getActive();
+					const addMediaCmd = new AddMediaAssetCommand({
+						projectId: project.metadata.id,
+						asset: processed,
+					});
+					const splitTime = mediaTime({ ticks: plan.splitTime });
+					const imageElement = buildElementFromMedia({
+						mediaId: addMediaCmd.getAssetId(),
+						mediaType: "image",
+						name: "Freeze frame",
+						duration: mediaTime({
+							ticks: freezeTicksFor({ seconds: loadFreezeSeconds() }),
+						}),
+						startTime: splitTime,
+					});
+
+					editor.command.execute({
+						command: new BatchCommand([
+							addMediaCmd,
+							new FreezeFrameCommand({
+								trackId: track.id,
+								elementId: element.id,
+								splitTime,
+								imageElement,
+							}),
+						]),
+					});
+				} catch (error) {
+					toast.error(
+						error instanceof Error
+							? error.message
+							: "That frame could not be read",
+					);
+				}
+			})();
 		},
 		undefined,
 	);

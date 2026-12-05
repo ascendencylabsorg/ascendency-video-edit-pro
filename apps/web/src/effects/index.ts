@@ -7,6 +7,14 @@ import { VISUAL_ELEMENT_TYPES } from "@/timeline";
 
 export { effectsRegistry } from "./registry";
 export { registerDefaultEffects } from "./definitions";
+export {
+	buildApplyPresetCommand,
+	loadPresets,
+	savePresets,
+	serialisePreset,
+	uniqueName,
+} from "./presets";
+export type { EffectPreset, PresetStorage } from "./presets";
 
 export function resolveEffectPasses({
 	definition,

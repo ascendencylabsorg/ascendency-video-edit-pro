@@ -5,7 +5,7 @@ import { applyRippleAdjustments, computeRippleAdjustments } from "@/ripple";
 import type { SceneTracks } from "@/timeline/types";
 import { commandIncludesConsequences } from "@/editing/transaction";
 
-interface CommandHistoryEntry {
+export interface CommandHistoryEntry {
 	command: Command;
 	/** Where the change was made: undo and redo return there first, so a command never acts on another scene. */
 	projectId: string | null;
@@ -31,6 +31,8 @@ export class CommandManager {
 	private history: CommandHistoryEntry[] = [];
 	private redoStack: CommandHistoryEntry[] = [];
 	private reactors: Array<() => void> = [];
+	/** UI subscriptions that only need to know that the edit list changed. */
+	private historyListeners: Array<() => void> = [];
 	/** How many commands are running inside one another: only the outermost owns history, refusal and rollback. */
 	private depth = 0;
 	/** Irreversible effects (storage writes, revoking files, clearing caches) held until the outermost change commits. */
@@ -119,6 +121,7 @@ export class CommandManager {
 			selectionOverride,
 		});
 		this.redoStack = [];
+		this.notifyHistoryChanged();
 		return command;
 	}
 
@@ -131,10 +134,37 @@ export class CommandManager {
 			previousSelection: this.getSelectionSnapshot(),
 		});
 		this.redoStack = [];
+		this.notifyHistoryChanged();
 	}
 
 	registerReactor(reactor: () => void): void {
 		this.reactors.push(reactor);
+	}
+
+	/** Applied edits, oldest first. Read-only: callers must go through undo and redo to move in it. */
+	getHistory(): readonly CommandHistoryEntry[] {
+		return this.history;
+	}
+
+	/** Undone edits, oldest first: the last entry is the one a single redo brings back. */
+	getRedoStack(): readonly CommandHistoryEntry[] {
+		return this.redoStack;
+	}
+
+	/** Hears about every change to the two lists; returns the unsubscriber. */
+	subscribe({ listener }: { listener: () => void }): () => void {
+		this.historyListeners.push(listener);
+		return () => {
+			this.historyListeners = this.historyListeners.filter(
+				(candidate) => candidate !== listener,
+			);
+		};
+	}
+
+	private notifyHistoryChanged(): void {
+		for (const listener of this.historyListeners) {
+			listener();
+		}
 	}
 
 	undo(): void {
@@ -155,6 +185,7 @@ export class CommandManager {
 			this.editor.selection.restoreSnapshot({ snapshot: entry.previousSelection });
 		}
 		this.redoStack.push(entry);
+		this.notifyHistoryChanged();
 	}
 
 	redo(): void {
@@ -193,6 +224,7 @@ export class CommandManager {
 			previousSelection,
 			selectionOverride,
 		});
+		this.notifyHistoryChanged();
 	}
 
 	canUndo(): boolean {
@@ -206,6 +238,7 @@ export class CommandManager {
 	clear(): void {
 		this.history = [];
 		this.redoStack = [];
+		this.notifyHistoryChanged();
 	}
 
 	/** Everything a command can publish: the project (settings included), its scenes, and the media list. */
