@@ -4,12 +4,14 @@ import { useState, useEffect } from "react";
 import { useEditor } from "@/editor/use-editor";
 import { formatTimecode } from "opencut-wasm";
 import { invokeAction } from "@/actions";
+import { tooltipWithShortcut } from "@/actions/shortcut-label";
 import { EditableTimecode } from "@/components/editable-timecode";
 import { Button } from "@/components/ui/button";
 import {
 	CursorIcon,
 	FullScreenIcon,
 	HandGripIcon,
+	MagnetIcon,
 	PauseIcon,
 	PlayIcon,
 } from "@hugeicons/core-free-icons";
@@ -132,6 +134,11 @@ function CompareToggle() {
 
 function CanvasToolToggle() {
 	const canvasTool = usePreviewStore((state) => state.canvasTool);
+	const snapToAxis = usePreviewStore((state) => state.snapToAxis);
+	const previewAxisTooltip = tooltipWithShortcut({
+		label: "Preview axis",
+		keys: ["shift+s"],
+	});
 
 	return (
 		<TooltipProvider delayDuration={500}>
@@ -163,6 +170,20 @@ function CanvasToolToggle() {
 						</Button>
 					</TooltipTrigger>
 					<TooltipContent>Hand (H)</TooltipContent>
+				</Tooltip>
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<Button
+							variant={snapToAxis ? "secondary" : "ghost"}
+							size="icon"
+							aria-pressed={snapToAxis}
+							aria-label={previewAxisTooltip}
+							onClick={() => invokeAction("toggle-preview-axis")}
+						>
+							<HugeiconsIcon icon={MagnetIcon} />
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>{previewAxisTooltip}</TooltipContent>
 				</Tooltip>
 			</div>
 		</TooltipProvider>

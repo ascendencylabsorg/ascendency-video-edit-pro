@@ -4,6 +4,8 @@ import type { OnSnapLinesChange } from "@/preview/hooks/use-preview-interaction"
 import { useEditor } from "@/editor/use-editor";
 import { useCommittedRef } from "@/hooks/use-committed-ref";
 import { useShiftKey } from "@/hooks/use-shift-key";
+import { shouldSnapToAxis } from "@/preview/preview-snap";
+import { usePreviewStore } from "@/preview/preview-store";
 import { registerCanceller } from "@/editor/cancel-interaction";
 import {
 	TransformHandleController,
@@ -31,6 +33,10 @@ export function useTransformHandles({
 		viewport,
 		input: {
 			isShiftHeld: () => isShiftHeldRef.current,
+			snapToAxisEnabled: () =>
+				shouldSnapToAxis({
+					snapToAxis: usePreviewStore.getState().snapToAxis,
+				}),
 		},
 		scene: {
 			getSelectedElements: () => selectedElements,

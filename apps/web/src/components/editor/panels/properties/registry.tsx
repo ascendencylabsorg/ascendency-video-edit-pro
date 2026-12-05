@@ -28,6 +28,7 @@ import {
 import { ElementParamsTab } from "./components/element-params-tab";
 import { TypewriterSection } from "@/text/components/typewriter-section";
 import { StyleApplyAllSection } from "@/text/components/style-apply-all-section";
+import { TextClipSpeechSection } from "@/speech/components/text-clip-speech-section";
 import {
 	ClipEffectsTab,
 	StandaloneEffectTab,
@@ -38,6 +39,7 @@ import { TransitionTab } from "@/transitions/components/transition-tab";
 import { AnimationsTab } from "@/motion/components/animations-tab";
 import { SilenceTools } from "@/audio-analysis/components/silence-tools";
 import { ScenesTab } from "@/media-index/components/scenes-tab";
+import { StabiliseSection } from "@/stabilise/components/stabilise-section";
 import { FadeTools } from "@/audio-analysis/components/fade-tools";
 import { DuckingTools } from "@/audio-analysis/components/ducking-tools";
 import { BeatTools } from "@/audio-analysis/components/beat-tools";
@@ -133,6 +135,9 @@ function buildTransformTab({
 					paramKeys={TRANSFORM_PARAM_KEYS}
 					sectionKey="transform"
 				/>
+				{element.type === "video" && (
+					<StabiliseSection element={element} trackId={trackId} />
+				)}
 				{after?.({ trackId })}
 			</>
 		),
@@ -300,6 +305,7 @@ function buildTextTab({ element }: { element: TextElement }): PropertiesTabDef {
 				/>
 				<TypewriterSection element={element} trackId={trackId} />
 				<StyleApplyAllSection element={element} trackId={trackId} />
+				<TextClipSpeechSection element={element} trackId={trackId} />
 			</>
 		),
 	};

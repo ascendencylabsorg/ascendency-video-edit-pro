@@ -20,10 +20,14 @@ import {
 	getExportFileExtension,
 	downloadBuffer,
 	captureCoverFromCanvas,
+	clampExportRange,
 	coverFileName,
 	coverSize,
 	isCoverImageType,
+	buildProjectPack,
+	selectionExportRange,
 	type CoverSource,
+	type ExportRange,
 } from "@/export";
 import { Check, Copy, Download, RotateCcw } from "lucide-react";
 import {
@@ -44,6 +48,7 @@ import {
 import {
 	Section,
 	SectionContent,
+	SectionField,
 	SectionHeader,
 	SectionTitle,
 } from "@/components/section";
@@ -156,6 +161,9 @@ function ExportPopover({
 		DEFAULT_EXPORT_OPTIONS.evenOutVolume ?? false,
 	);
 	const [coverSource, setCoverSource] = useState<CoverSource>("none");
+	const [rangeChoice, setRangeChoice] = useState<"whole" | "selected">("whole");
+	const selectedElements = useEditor((e) => e.selection.getSelectedElements());
+	const hasSelection = selectedElements.length > 0;
 	const [coverImage, setCoverImage] = useState<{
 		blob: Blob;
 		extension: "jpg" | "png";
@@ -320,6 +328,24 @@ function ExportPopover({
 		}
 	};
 
+	const selectedExportRange = (): ExportRange | undefined => {
+		if (rangeChoice !== "selected") return undefined;
+
+		const selection = selectionExportRange({
+			elements: editor.timeline
+				.getElementsWithTracks({ elements: selectedElements })
+				.map(({ element }) => element),
+		});
+		if (!selection) return undefined;
+
+		return (
+			clampExportRange({
+				range: selection,
+				totalDuration: editor.timeline.getTotalDuration(),
+			}) ?? undefined
+		);
+	};
+
 	const handleExport = async () => {
 		if (!activeProject) return;
 
@@ -335,6 +361,7 @@ function ExportPopover({
 				includeAudio: shouldIncludeAudio,
 				reduceHiss: shouldIncludeAudio && shouldReduceHiss,
 				evenOutVolume: shouldIncludeAudio && shouldEvenOutVolume,
+				range: selectedExportRange(),
 			},
 		});
 
@@ -403,6 +430,36 @@ function ExportPopover({
 			}
 		} catch (error) {
 			toast.error("Could not save the timeline file.");
+			console.error(error);
+		}
+	};
+
+	const handleProjectPack = () => {
+		if (!activeProject) return;
+
+		try {
+			const pack = buildProjectPack({
+				project: activeProject,
+				scene: editor.scenes.getActiveScene(),
+				mediaAssets: editor.media.getAssets(),
+			});
+
+			downloadBuffer({
+				buffer: pack.bytes.buffer,
+				filename: pack.filename,
+				mimeType: "application/zip",
+			});
+
+			if (pack.warnings.length === 0) {
+				toast.success("Project pack saved");
+			} else {
+				toast.warning(
+					`Project pack saved with ${pack.warnings.length} note${pack.warnings.length === 1 ? "" : "s"}`,
+					{ description: pack.warnings.slice(0, 3).join(" ") },
+				);
+			}
+		} catch (error) {
+			toast.error("Could not save the project pack.");
 			console.error(error);
 		}
 	};
@@ -608,6 +665,32 @@ function ExportPopover({
 										aria-label="Export file name"
 									/>
 								</div>
+								<SectionField label="Range" className="px-3">
+									<div className="flex gap-2">
+										<Button
+											variant={rangeChoice === "whole" ? "default" : "outline"}
+											size="sm"
+											className="h-8 flex-1 text-xs"
+											aria-pressed={rangeChoice === "whole"}
+											onClick={() => setRangeChoice("whole")}
+										>
+											Whole video
+										</Button>
+										<Button
+											variant={
+												rangeChoice === "selected" ? "default" : "outline"
+											}
+											size="sm"
+											className="h-8 flex-1 text-xs"
+											aria-pressed={rangeChoice === "selected"}
+											disabled={!hasSelection}
+											title={hasSelection ? undefined : "Select clips first"}
+											onClick={() => setRangeChoice("selected")}
+										>
+											Selected clips
+										</Button>
+									</div>
+								</SectionField>
 								<div className="flex flex-col gap-1.5 px-3">
 									<Label>Cover</Label>
 									<RadioGroup
@@ -869,6 +952,14 @@ function ExportPopover({
 													onClick={() => handleTimelineFile("xmeml")}
 												>
 													Premiere / Resolve XML
+												</Button>
+												<Button
+													variant="outline"
+													size="sm"
+													className="h-8 w-full text-xs"
+													onClick={handleProjectPack}
+												>
+													Project pack (.zip)
 												</Button>
 											</div>
 										</SectionContent>

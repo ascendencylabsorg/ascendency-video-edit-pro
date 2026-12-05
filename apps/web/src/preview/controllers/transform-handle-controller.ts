@@ -13,6 +13,7 @@ import {
 	snapRotation,
 	snapScale,
 	snapScaleAxes,
+	shouldSnapToAxis,
 	type ScaleEdgePreference,
 	type SnapLine,
 } from "@/preview/preview-snap";
@@ -118,6 +119,7 @@ export interface PreviewViewportAdapter {
 
 export interface InputAdapter {
 	isShiftHeld: () => boolean;
+	snapToAxisEnabled: () => boolean;
 }
 
 export interface SceneReader {
@@ -598,9 +600,11 @@ export class TransformHandleController {
 		const snapThreshold = this.deps.viewport.screenPixelsToLogicalThreshold({
 			screenPixels: SNAP_THRESHOLD_SCREEN_PIXELS,
 		});
-		const { snappedScale, activeLines } = this.deps.input.isShiftHeld()
-			? { snappedScale: scaleFactor, activeLines: [] as SnapLine[] }
-			: snapScale({
+		const shouldSnap =
+			!this.deps.input.isShiftHeld() &&
+			shouldSnapToAxis({ snapToAxis: this.deps.input.snapToAxisEnabled() });
+		const { snappedScale, activeLines } = shouldSnap
+			? snapScale({
 					proposedScale: scaleFactor,
 					position: session.initialTransform.position,
 					baseWidth: effectiveWidth,
@@ -608,7 +612,8 @@ export class TransformHandleController {
 					rotation: session.initialTransform.rotate,
 					canvasSize: this.deps.scene.getCanvasSize(),
 					snapThreshold,
-				});
+				})
+			: { snappedScale: scaleFactor, activeLines: [] as SnapLine[] };
 
 		this.deps.preview.onSnapLinesChange?.(activeLines);
 
@@ -677,8 +682,22 @@ export class TransformHandleController {
 		const snapThreshold = this.deps.viewport.screenPixelsToLogicalThreshold({
 			screenPixels: SNAP_THRESHOLD_SCREEN_PIXELS,
 		});
-		const { x: xSnap, y: ySnap } = this.deps.input.isShiftHeld()
-			? {
+		const shouldSnap =
+			!this.deps.input.isShiftHeld() &&
+			shouldSnapToAxis({ snapToAxis: this.deps.input.snapToAxisEnabled() });
+		const { x: xSnap, y: ySnap } = shouldSnap
+			? snapScaleAxes({
+					proposedScaleX,
+					proposedScaleY,
+					position: session.initialTransform.position,
+					baseWidth: session.baseWidth,
+					baseHeight: session.baseHeight,
+					rotation: session.initialTransform.rotate,
+					canvasSize: this.deps.scene.getCanvasSize(),
+					snapThreshold,
+					preferredEdges: getPreferredEdge({ edge: session.edge }),
+				})
+			: {
 					x: {
 						snappedScale: proposedScaleX,
 						snapDistance: Infinity,
@@ -689,18 +708,7 @@ export class TransformHandleController {
 						snapDistance: Infinity,
 						activeLines: [] as SnapLine[],
 					},
-				}
-			: snapScaleAxes({
-					proposedScaleX,
-					proposedScaleY,
-					position: session.initialTransform.position,
-					baseWidth: session.baseWidth,
-					baseHeight: session.baseHeight,
-					rotation: session.initialTransform.rotate,
-					canvasSize: this.deps.scene.getCanvasSize(),
-					snapThreshold,
-					preferredEdges: getPreferredEdge({ edge: session.edge }),
-				});
+				};
 
 		const relevantSnap =
 			session.edge === "right" || session.edge === "left" ? xSnap : ySnap;
@@ -748,9 +756,12 @@ export class TransformHandleController {
 		if (deltaAngle < -180) deltaAngle += 360;
 
 		const newRotate = session.initialTransform.rotate + deltaAngle;
-		const { snappedRotation } = this.deps.input.isShiftHeld()
-			? { snappedRotation: newRotate }
-			: snapRotation({ proposedRotation: newRotate });
+		const shouldSnap =
+			!this.deps.input.isShiftHeld() &&
+			shouldSnapToAxis({ snapToAxis: this.deps.input.snapToAxisEnabled() });
+		const { snappedRotation } = shouldSnap
+			? snapRotation({ proposedRotation: newRotate })
+			: { snappedRotation: newRotate };
 
 		this.deps.timeline.previewElements([
 			{

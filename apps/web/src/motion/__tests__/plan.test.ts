@@ -84,6 +84,14 @@ describe("MOTION_PRESETS", () => {
 			"fade-up",
 			"fade-down",
 			"squeeze",
+			"drop-in",
+			"rise-up",
+			"spin-in",
+			"diagonal-in-tl",
+			"diagonal-in-br",
+			"zoom-bounce",
+			"tilt-in",
+			"fade-zoom",
 		]);
 		expect(MOTION_PRESETS.map((preset) => preset.label)).toEqual([
 			"Fade",
@@ -102,7 +110,20 @@ describe("MOTION_PRESETS", () => {
 			"Fade up",
 			"Fade down",
 			"Squeeze",
+			"Drop in",
+			"Rise up",
+			"Spin in",
+			"Diagonal in (top left)",
+			"Diagonal in (bottom right)",
+			"Zoom bounce",
+			"Tilt in",
+			"Fade zoom",
 		]);
+	});
+
+	test("offers 24 presets, each with its own id", () => {
+		expect(MOTION_PRESETS).toHaveLength(24);
+		expect(new Set(MOTION_PRESETS.map((preset) => preset.id)).size).toBe(24);
 	});
 
 	test("has the default duration and easing curves", () => {
