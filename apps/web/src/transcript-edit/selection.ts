@@ -55,3 +55,33 @@ export function markedWordsText({
 
 	return marked.join(" ");
 }
+
+/**
+ * The unmarked (kept) words as one line of text.
+ *
+ * Walks every index from 0 to `words.length - 1` in order, skipping indexes in
+ * `deleted`. Each remaining word is trimmed and empty results are dropped, then
+ * the rest are joined with a single space. The input set is never mutated.
+ */
+export function keptWordsText({
+	words,
+	deleted,
+}: {
+	words: readonly { text: string }[];
+	deleted: ReadonlySet<number>;
+}): string {
+	const kept: string[] = [];
+	for (let index = 0; index < words.length; index += 1) {
+		if (deleted.has(index)) continue;
+
+		const word = words[index];
+		if (!word) continue;
+
+		const text = word.text.trim();
+		if (text !== "") {
+			kept.push(text);
+		}
+	}
+
+	return kept.join(" ");
+}

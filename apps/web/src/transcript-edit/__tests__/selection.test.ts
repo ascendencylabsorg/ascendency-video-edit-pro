@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { invertSelection, markedWordsText } from "../selection";
+import { invertSelection, keptWordsText, markedWordsText } from "../selection";
 
 describe("invertSelection", () => {
 	test("returns the indices that are not deleted", () => {
@@ -62,5 +62,45 @@ describe("markedWordsText", () => {
 
 	test("trims each marked word", () => {
 		expect(markedWordsText({ words, deleted: new Set([2]) })).toBe("I");
+	});
+});
+
+describe("keptWordsText", () => {
+	const words = [" So,", " um,", " this", " works."].map((text) => ({ text }));
+
+	test("joins the unmarked words in ascending index order", () => {
+		expect(keptWordsText({ words, deleted: new Set([1]) })).toBe(
+			"So, this works.",
+		);
+	});
+
+	test("returns every word when nothing is marked", () => {
+		expect(keptWordsText({ words, deleted: new Set() })).toBe(
+			"So, um, this works.",
+		);
+	});
+
+	test("returns an empty string when every word is marked", () => {
+		expect(keptWordsText({ words, deleted: new Set([0, 1, 2, 3]) })).toBe("");
+	});
+
+	test("ignores marked indices outside the word list", () => {
+		expect(keptWordsText({ words, deleted: new Set([9]) })).toBe(
+			"So, um, this works.",
+		);
+	});
+
+	test("drops words that are only whitespace", () => {
+		const sparse = [" So,", "  ", " this"].map((text) => ({ text }));
+		expect(keptWordsText({ words: sparse, deleted: new Set() })).toBe(
+			"So, this",
+		);
+	});
+
+	test("does not mutate the deleted set", () => {
+		const deleted = new Set([1]);
+		keptWordsText({ words, deleted });
+
+		expect(deleted).toEqual(new Set([1]));
 	});
 });
