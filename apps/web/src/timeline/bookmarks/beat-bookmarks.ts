@@ -87,9 +87,13 @@ export function beatTimesOnTimeline({
 export function mergeBeatBookmarks({
 	bookmarks,
 	times,
+	note = BEAT_BOOKMARK_NOTE,
+	color = BEAT_BOOKMARK_COLOR,
 }: {
 	bookmarks: Bookmark[];
 	times: number[];
+	note?: string;
+	color?: string;
 }): Bookmark[] {
 	const taken = new Set<number>(bookmarks.map((bookmark) => bookmark.time));
 	const added: Bookmark[] = [];
@@ -100,8 +104,8 @@ export function mergeBeatBookmarks({
 		added.push({
 			// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- MediaTime is a plain number at runtime.
 			time: time as MediaTime,
-			note: BEAT_BOOKMARK_NOTE,
-			color: BEAT_BOOKMARK_COLOR,
+			note,
+			color,
 		});
 	}
 

@@ -18,6 +18,11 @@ export {
 	snapTicksToFrame,
 } from "./beat-bookmarks";
 export type { BeatEvery } from "./beat-bookmarks";
+export {
+	SHOT_BOOKMARK_COLOR,
+	SHOT_BOOKMARK_NOTE,
+	shotTimesOnTimeline,
+} from "./shot-bookmarks";
 export { MIN_BEAT_SEGMENT_TICKS, planBeatCuts } from "./beat-cuts";
 export {
 	bookmarkNotesPreviewOverlay,

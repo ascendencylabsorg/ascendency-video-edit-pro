@@ -206,4 +206,17 @@ describe("mergeBeatBookmarks", () => {
 		expect(merged).toEqual(bookmarks);
 		expect(merged).not.toBe(bookmarks);
 	});
+
+	test("uses the given note and colour for added bookmarks", () => {
+		const merged = mergeBeatBookmarks({
+			bookmarks: [],
+			times: [s(10)],
+			note: "Shot",
+			color: "#38BDF8",
+		});
+
+		expect(merged).toEqual([
+			{ time: ticks(s(10)), note: "Shot", color: "#38BDF8" },
+		]);
+	});
 });
