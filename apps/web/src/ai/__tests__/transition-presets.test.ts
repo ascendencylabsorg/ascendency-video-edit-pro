@@ -39,18 +39,15 @@ describe("transition presets for the agent", () => {
 	});
 
 	test("does not copy engine params", () => {
-		const [preset] = transitionPresetsForAgent({
-			presets: [
-				{
-					id: "fade",
-					name: "Fade",
-					category: "basic",
-					defaultDuration: 60_000,
-					isOverlap: false,
-					params: [{ name: "strength", kind: "float", default: 0.5 }],
-				},
-			],
-		});
+		const withParams = {
+			id: "fade",
+			name: "Fade",
+			category: "basic",
+			defaultDuration: 60_000,
+			isOverlap: false,
+			params: [{ name: "strength", kind: "float", default: 0.5 }],
+		};
+		const [preset] = transitionPresetsForAgent({ presets: [withParams] });
 		expect(preset).toEqual({
 			id: "fade",
 			name: "Fade",
