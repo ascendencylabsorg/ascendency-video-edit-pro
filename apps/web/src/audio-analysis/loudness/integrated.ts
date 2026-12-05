@@ -30,10 +30,8 @@ export function integratedLoudness(
 
 	const [stage1, stage2] = kWeightingFilters(sampleRate);
 	const weighted = channels.map((channel) =>
-		applyBiquad(
-			Float32Array.from(applyBiquad(channel, stage1)),
-			stage2,
-		),
+		// Stage 1 output stays in double precision going into stage 2.
+		applyBiquad(applyBiquad(channel, stage1), stage2),
 	);
 
 	const blockLength = Math.round(BLOCK_SECONDS * sampleRate);
@@ -41,11 +39,7 @@ export function integratedLoudness(
 	if (blockLength < 1 || blockStep < 1) return -Infinity;
 
 	const blockSums: number[] = [];
-	for (
-		let start = 0;
-		start + blockLength <= length;
-		start += blockStep
-	) {
+	for (let start = 0; start + blockLength <= length; start += blockStep) {
 		let sum = 0;
 		for (const samples of weighted) {
 			let squares = 0;
@@ -70,8 +64,7 @@ export function integratedLoudness(
 	const absoluteMean =
 		absoluteGated.reduce((total, value) => total + value, 0) /
 		absoluteGated.length;
-	const relativeThreshold =
-		toLoudness(absoluteMean) + RELATIVE_GATE_LU;
+	const relativeThreshold = toLoudness(absoluteMean) + RELATIVE_GATE_LU;
 
 	const kept = absoluteGated.filter(
 		(sum) => toLoudness(sum) > relativeThreshold,
@@ -82,10 +75,7 @@ export function integratedLoudness(
 	return toLoudness(mean);
 }
 
-export function gainToTarget(
-	measuredLufs: number,
-	targetLufs: number,
-): number {
+export function gainToTarget(measuredLufs: number, targetLufs: number): number {
 	if (!Number.isFinite(measuredLufs)) return 0;
 	return targetLufs - measuredLufs;
 }
