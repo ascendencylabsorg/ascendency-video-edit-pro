@@ -31,6 +31,8 @@ import { Separator } from "@/components/ui/separator";
 import { useAssetsPanelStore } from "@/components/editor/panels/assets/assets-panel-store";
 import { toast } from "sonner";
 import { neutralTemperature, parseHexColour } from "@/colour/white-balance";
+import { RELIGHT_EFFECT_TYPE } from "@/effects/definitions/relight";
+import { RelightPresets } from "@/relight/components/relight-presets";
 
 const NO_EYEDROPPER_TOOLTIP =
 	"Your browser has no eyedropper; use Chrome or Edge.";
@@ -61,6 +63,16 @@ export function StandaloneEffectTab({
 		});
 	};
 
+	const previewParams = (values: Partial<ParamValues>) => {
+		const params: ParamValues = { ...(renderElement as EffectElement).params };
+		for (const [key, value] of Object.entries(values)) {
+			if (value !== undefined) {
+				params[key] = value;
+			}
+		}
+		previewUpdates({ params });
+	};
+
 	return (
 		<div className="flex flex-col h-full">
 			<div className="border-b px-3.5 h-11 shrink-0 flex items-center">
@@ -70,6 +82,7 @@ export function StandaloneEffectTab({
 				effect={effect}
 				renderParams={(renderElement as EffectElement).params}
 				previewParam={previewParam}
+				previewParams={previewParams}
 				onCommit={commit}
 			/>
 		</div>
@@ -114,6 +127,25 @@ export function ClipEffectsTab({
 					? existing
 					: { ...existing, params: { ...existing.params, [key]: value } },
 			);
+			previewUpdates({ effects: updatedEffects });
+		};
+
+	const buildPreviewParams =
+		(effectId: string) => (values: Partial<ParamValues>) => {
+			const updatedEffects = (
+				(renderElement as VisualElement).effects ?? []
+			).map((existing) => {
+				if (existing.id !== effectId) {
+					return existing;
+				}
+				const params: ParamValues = { ...existing.params };
+				for (const [key, value] of Object.entries(values)) {
+					if (value !== undefined) {
+						params[key] = value;
+					}
+				}
+				return { ...existing, params };
+			});
 			previewUpdates({ effects: updatedEffects });
 		};
 
@@ -210,6 +242,7 @@ export function ClipEffectsTab({
 									effect={effect}
 									renderParams={getRenderParams({ effectId: effect.id })}
 									previewParam={buildPreviewParam(effect.id)}
+									previewParams={buildPreviewParams(effect.id)}
 									onCommit={commit}
 									onToggle={() =>
 										editor.timeline.toggleClipEffect({
@@ -318,6 +351,7 @@ function EffectSection({
 	effect,
 	renderParams,
 	previewParam,
+	previewParams,
 	onCommit,
 	onToggle,
 	onApplyToAll,
@@ -326,6 +360,7 @@ function EffectSection({
 	effect: Effect;
 	renderParams: ParamValues;
 	previewParam: (key: string) => (value: number | string | boolean) => void;
+	previewParams: (values: Partial<ParamValues>) => void;
 	onCommit: () => void;
 	onToggle?: () => void;
 	onApplyToAll?: () => void;
@@ -333,11 +368,18 @@ function EffectSection({
 }) {
 	const definition = effectsRegistry.get(effect.type);
 	const hasEyedropper = effect.type === "colour-adjust";
+	const hasPresets = effect.type === RELIGHT_EFFECT_TYPE;
 
 	const handleEyedropperPick = ({ temperature }: { temperature: number }) => {
 		previewParam("temperature")(temperature);
 		onCommit();
 		toast.success(`Temperature set to ${temperature}`);
+	};
+
+	// A preset writes every parameter in one preview update, so committing it is a single undo step.
+	const handlePresetSelect = (values: ParamValues) => {
+		previewParams(values);
+		onCommit();
 	};
 
 	return (
@@ -389,6 +431,14 @@ function EffectSection({
 			<SectionContent
 				className={cn("p-0", onToggle && !effect.enabled && "opacity-50")}
 			>
+				{hasPresets && (
+					<div className="pt-3">
+						<RelightPresets
+							params={renderParams}
+							onSelect={handlePresetSelect}
+						/>
+					</div>
+				)}
 				<SectionFields>
 					{definition.params.map((param) => {
 						const field = (

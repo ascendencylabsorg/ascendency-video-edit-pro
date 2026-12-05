@@ -11,17 +11,22 @@ export function clearBackgroundMaskCache(): void {
 	masksByFile = new WeakMap();
 }
 
-export async function renderBackgroundStage({
-	source, file, frameTime, params,
+/**
+ * Cached person mask for one decoded frame, shared by every effect that needs
+ * segmentation (background separation, relight). The snapshot freezes the
+ * pooled decoder canvas before the model download/inference await.
+ */
+export async function getPersonMaskForFrame({
+	source,
+	file,
+	frameTime,
 }: {
 	source: HTMLCanvasElement | OffscreenCanvas;
 	file: File;
 	frameTime: number;
-	params: ParamValues;
-}): Promise<OffscreenCanvas> {
+}): Promise<PersonMask> {
 	const { width, height } = source;
 	const snapshot = createCanvasSurface({ width, height });
-	// Decoder canvases are pooled. Freeze pixels before model download/inference.
 	snapshot.context.drawImage(source, 0, 0);
 	let masks = masksByFile.get(file);
 	if (!masks) {
@@ -31,8 +36,9 @@ export async function renderBackgroundStage({
 	const key = `${frameTime}:${width}x${height}`;
 	let pending = masks.get(key);
 	if (!pending) {
-		pending = import("@/services/segmentation/person-segmentation").then(({ segmentPerson }) =>
-			segmentPerson({ source: snapshot.canvas, width, height }),
+		pending = import("@/services/segmentation/person-segmentation").then(
+			({ segmentPerson }) =>
+				segmentPerson({ source: snapshot.canvas, width, height }),
 		);
 		masks.set(key, pending);
 		if (masks.size > 16) {
@@ -41,11 +47,35 @@ export async function renderBackgroundStage({
 		}
 	}
 	try {
-		const mask = await pending;
-		return compositeBackground({ source: snapshot.canvas, mask, params: resolveBackgroundParameters(params) });
+		return await pending;
 	} catch (error) {
 		masks.delete(key);
 		// Never silently export an untreated frame on inference/download failure.
-		throw new Error("Background separation failed; frame was not rendered", { cause: error });
+		throw new Error("Background separation failed; frame was not rendered", {
+			cause: error,
+		});
 	}
+}
+
+export async function renderBackgroundStage({
+	source,
+	file,
+	frameTime,
+	params,
+}: {
+	source: HTMLCanvasElement | OffscreenCanvas;
+	file: File;
+	frameTime: number;
+	params: ParamValues;
+}): Promise<OffscreenCanvas> {
+	const { width, height } = source;
+	const snapshot = createCanvasSurface({ width, height });
+	// Freeze the pixels this call composites, before the shared mask await.
+	snapshot.context.drawImage(source, 0, 0);
+	const mask = await getPersonMaskForFrame({ source, file, frameTime });
+	return compositeBackground({
+		source: snapshot.canvas,
+		mask,
+		params: resolveBackgroundParameters(params),
+	});
 }
