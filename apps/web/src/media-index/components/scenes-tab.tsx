@@ -33,6 +33,7 @@ import {
 	transitionCutTicks,
 } from "@/timeline/bookmarks";
 import { clipJumpTarget } from "@/timeline/bookmarks/clip-bookmarks";
+import { transitionJumpTarget } from "@/timeline/bookmarks/transition-bookmarks";
 import {
 	shotListText,
 	shotListFileName,
@@ -400,6 +401,27 @@ export function ScenesTab({
 		editor.playback.seek({ time: mediaTime({ ticks: target }) });
 	};
 
+	const jumpToTransition = ({
+		direction,
+	}: {
+		direction: "previous" | "next";
+	}) => {
+		const target = transitionJumpTarget({
+			elements: editor.scenes.getActiveScene().tracks.main.elements,
+			currentTicks: editor.playback.getCurrentTime(),
+			direction,
+		});
+		if (target === null) {
+			toast.info(
+				direction === "next"
+					? "No transition after the playhead."
+					: "No transition before the playhead.",
+			);
+			return;
+		}
+		editor.playback.seek({ time: mediaTime({ ticks: target }) });
+	};
+
 	return (
 		<Section collapsible sectionKey={`${element.id}:scene-cuts`}>
 			<SectionHeader>
@@ -543,6 +565,22 @@ export function ScenesTab({
 							onClick={() => jumpToClip({ direction: "next" })}
 						>
 							Next clip
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={() => jumpToTransition({ direction: "previous" })}
+						>
+							Previous transition
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={() => jumpToTransition({ direction: "next" })}
+						>
+							Next transition
 						</Button>
 					</div>
 					{shots.length > 0 && (

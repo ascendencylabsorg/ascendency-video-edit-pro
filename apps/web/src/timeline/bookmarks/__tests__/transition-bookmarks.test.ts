@@ -4,6 +4,7 @@ import {
 	TRANSITION_BOOKMARK_COLOR,
 	TRANSITION_BOOKMARK_NOTE,
 	transitionCutTicks,
+	transitionJumpTarget,
 } from "../transition-bookmarks";
 
 describe("transitionCutTicks", () => {
@@ -51,6 +52,74 @@ describe("transitionCutTicks", () => {
 
 		expect(elements).toEqual(snapshot);
 		expect(elements).toHaveLength(2);
+	});
+});
+
+describe("transitionJumpTarget", () => {
+	const PER_SECOND = 120_000;
+	const elements = [
+		{ startTime: 0, duration: 10 * PER_SECOND, transitionOut: {} },
+		{ startTime: 10 * PER_SECOND, duration: 5 * PER_SECOND },
+		{ startTime: 15 * PER_SECOND, duration: 5 * PER_SECOND, transitionOut: {} },
+	];
+
+	test("jumps forward to the next transition cut", () => {
+		expect(
+			transitionJumpTarget({ elements, currentTicks: 0, direction: "next" }),
+		).toBe(1_200_000);
+	});
+
+	test("jumps forward from one cut to the next", () => {
+		expect(
+			transitionJumpTarget({
+				elements,
+				currentTicks: 1_200_000,
+				direction: "next",
+			}),
+		).toBe(2_400_000);
+	});
+
+	test("returns null when there is no transition after the last cut", () => {
+		expect(
+			transitionJumpTarget({
+				elements,
+				currentTicks: 2_400_000,
+				direction: "next",
+			}),
+		).toBeNull();
+	});
+
+	test("jumps back to the previous transition cut", () => {
+		expect(
+			transitionJumpTarget({
+				elements,
+				currentTicks: 2_400_000,
+				direction: "previous",
+			}),
+		).toBe(1_200_000);
+	});
+
+	test("returns null when there is no transition before the first cut", () => {
+		expect(
+			transitionJumpTarget({
+				elements,
+				currentTicks: 0,
+				direction: "previous",
+			}),
+		).toBeNull();
+	});
+
+	test("returns null when there are no transitions", () => {
+		expect(
+			transitionJumpTarget({
+				elements: [
+					{ startTime: 0, duration: 10 * PER_SECOND },
+					{ startTime: 10 * PER_SECOND, duration: 5 * PER_SECOND },
+				],
+				currentTicks: 0,
+				direction: "next",
+			}),
+		).toBeNull();
 	});
 });
 
