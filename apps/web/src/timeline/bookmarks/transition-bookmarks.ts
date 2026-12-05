@@ -1,3 +1,5 @@
+import { bookmarkJumpTarget } from "./jump";
+
 export const TRANSITION_BOOKMARK_NOTE = "Transition";
 export const TRANSITION_BOOKMARK_COLOR = "#F472B6";
 
@@ -28,4 +30,30 @@ export function transitionCutTicks({
 		.filter((element) => element.transitionOut != null)
 		.map((element) => element.startTime + element.duration);
 	return Array.from(new Set(cuts)).sort((a, b) => a - b);
+}
+
+/**
+ * Timeline ticks of the transition cut to jump to from `currentTicks`.
+ *
+ * Shares the bookmark tolerance rules: returns null when there is no
+ * transition further along (or back) in that direction.
+ */
+export function transitionJumpTarget({
+	elements,
+	currentTicks,
+	direction,
+}: {
+	elements: readonly {
+		startTime: number;
+		duration: number;
+		transitionOut?: unknown;
+	}[];
+	currentTicks: number;
+	direction: "previous" | "next";
+}): number | null {
+	return bookmarkJumpTarget({
+		times: transitionCutTicks({ elements }),
+		currentTicks,
+		direction,
+	});
 }
