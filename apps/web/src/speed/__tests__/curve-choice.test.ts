@@ -41,9 +41,13 @@ describe("curveChoiceOf", () => {
 });
 
 describe("SPEED_CURVE_OPTIONS", () => {
-	test("lists None first then every preset in key order", () => {
-		expect(SPEED_CURVE_OPTIONS).toHaveLength(9);
+	test("lists None first, every preset in key order, then Custom", () => {
+		expect(SPEED_CURVE_OPTIONS).toHaveLength(10);
 		expect(SPEED_CURVE_OPTIONS[0]).toEqual({ value: NO_CURVE, label: "None" });
+		expect(SPEED_CURVE_OPTIONS.at(-1)).toEqual({
+			value: CUSTOM_CURVE,
+			label: "Custom",
+		});
 		expect(SPEED_CURVE_OPTIONS.map((option) => option.label)).toEqual([
 			"None",
 			"Ramp up",
@@ -54,6 +58,7 @@ describe("SPEED_CURVE_OPTIONS", () => {
 			"Jump cut",
 			"Flash in",
 			"Flash out",
+			"Custom",
 		]);
 	});
 });
@@ -93,5 +98,30 @@ describe("retimeForChoice", () => {
 		const element = { duration: 4, retime };
 
 		expect(retimeForChoice({ choice: "unrecognised", element })).toBe(retime);
+	});
+
+	test("builds a flat 1x curve when choosing custom without a curve", () => {
+		const retime = retimeForChoice({
+			choice: CUSTOM_CURVE,
+			element: { duration: 4 },
+		});
+
+		expect(retime?.rate).toBe(1);
+		expect(retime?.curve?.points).toEqual([1, 1, 1, 1, 1]);
+		expect(retime?.curve?.sourceSpan).toBe(4);
+	});
+
+	test("returns the element's existing curve when choosing custom", () => {
+		const retime: RetimeConfig = {
+			rate: 1,
+			curve: { points: [1, 3], sourceSpan: 10 },
+		};
+
+		expect(
+			retimeForChoice({
+				choice: CUSTOM_CURVE,
+				element: { duration: 4, retime },
+			}),
+		).toBe(retime);
 	});
 });
