@@ -24,12 +24,21 @@ export const DEFAULT_LOOP_PERIOD_SECONDS = 1;
 /** Presets that loop faster or slower than the default period. */
 export const LOOP_PERIOD_SECONDS: Partial<Record<LoopPresetId, number>> = {
 	shake: 0.2,
+	bounce: 0.6,
+	breathe: 3,
 };
 
 /** Symmetric in/out easing; loops breathe rather than snap. */
 export const EASE_IN_OUT_SINE: NormalizedCubicBezier = [0.37, 0, 0.63, 1];
 
-export type LoopPresetId = "pulse" | "sway" | "float" | "wobble" | "shake";
+export type LoopPresetId =
+	| "pulse"
+	| "sway"
+	| "float"
+	| "wobble"
+	| "shake"
+	| "bounce"
+	| "breathe";
 
 export interface LoopPreset {
 	id: LoopPresetId;
@@ -42,6 +51,8 @@ export const LOOP_PRESETS: readonly LoopPreset[] = [
 	{ id: "float", label: "Float" },
 	{ id: "wobble", label: "Wobble" },
 	{ id: "shake", label: "Shake" },
+	{ id: "bounce", label: "Bounce" },
+	{ id: "breathe", label: "Breathe" },
 ];
 
 type WaveShape = "one-sided" | "two-sided";
@@ -124,6 +135,32 @@ const LOOP_WAVES: Record<LoopPresetId, readonly LoopWave[]> = {
 			kind: "offset",
 			peak: 1.5,
 			trough: -1.5,
+		},
+	],
+	bounce: [
+		// Negative Y is UP on this canvas, so the clip hops up and back down.
+		{
+			path: "transform.positionY",
+			shape: "one-sided",
+			kind: "offset",
+			peak: -24,
+			trough: -24,
+		},
+	],
+	breathe: [
+		{
+			path: "transform.scaleX",
+			shape: "one-sided",
+			kind: "scale",
+			peak: 1.03,
+			trough: 1.03,
+		},
+		{
+			path: "transform.scaleY",
+			shape: "one-sided",
+			kind: "scale",
+			peak: 1.03,
+			trough: 1.03,
 		},
 	],
 };
