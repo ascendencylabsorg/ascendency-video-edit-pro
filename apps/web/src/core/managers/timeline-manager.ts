@@ -12,7 +12,13 @@ import { calculateTotalDuration } from "@/timeline";
 import { reconcileSceneTracks } from "@/transitions";
 import { TimelineDragSource } from "@/timeline/drag-source";
 import { findTrackInSceneTracks } from "@/timeline/track-element-update";
-import { lastFrameMediaTime, type MediaTime, ZERO_MEDIA_TIME } from "@/wasm";
+import {
+	lastFrameMediaTime,
+	mediaTime,
+	type MediaTime,
+	ZERO_MEDIA_TIME,
+} from "@/wasm";
+import { planCaptionMerge } from "@/subtitles/merge";
 import {
 	canElementBeHidden,
 	canElementHaveAudio,
@@ -262,6 +268,48 @@ export class TimelineManager {
 	}): void {
 		const command = new DeleteElementsCommand({ elements });
 		this.editor.command.execute({ command });
+	}
+
+	mergeTextElements({
+		elements,
+	}: {
+		elements: { trackId: string; elementId: string }[];
+	}): boolean {
+		const sceneTracks = this.editor.scenes.getActiveScene().tracks;
+		const plan = planCaptionMerge({
+			tracks: [
+				sceneTracks.main,
+				...sceneTracks.overlay,
+				...sceneTracks.audio,
+			],
+			selected: elements,
+		});
+		if (!plan) {
+			return false;
+		}
+
+		const command = new BatchCommand([
+			new UpdateElementsCommand({
+				updates: [
+					{
+						trackId: plan.trackId,
+						elementId: plan.keepElementId,
+						patch: {
+							duration: mediaTime({ ticks: plan.duration }),
+							params: { content: plan.content },
+						},
+					},
+				],
+			}),
+			new DeleteElementsCommand({
+				elements: plan.removeElementIds.map((elementId) => ({
+					trackId: plan.trackId,
+					elementId,
+				})),
+			}),
+		]);
+		this.editor.command.execute({ command });
+		return true;
 	}
 
 	toggleSourceAudioSeparation({
