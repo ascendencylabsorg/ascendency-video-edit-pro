@@ -23,6 +23,7 @@ export const AGENT_TOOLS = [
 	"get_selection",
 	"list_transitions",
 	"list_transition_presets",
+	"get_timeline_summary",
 ] as const;
 export type AgentTool = (typeof AGENT_TOOLS)[number];
 
@@ -94,6 +95,8 @@ export const TOOL_DESCRIPTIONS: Record<AgentTool, string> = {
 		"List the transitions on the main track in timeline order: the clip each follows (afterClipId), presetId, atSeconds (the cut), durationSeconds and overlap. Read-only; changes nothing.",
 	list_transition_presets:
 		"List the transitions this editor offers: id, name, category, defaultSeconds and overlap (whether it overlaps the two clips). Read-only; changes nothing.",
+	get_timeline_summary:
+		"Read a one-call summary of the timeline: durationSeconds, mainClipCount, transitionCount and bookmarkCount. Read-only; changes nothing.",
 };
 
 /** Validates every message the editor receives from the companion: a system boundary, so nothing is trusted. */

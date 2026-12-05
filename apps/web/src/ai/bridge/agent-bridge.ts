@@ -11,6 +11,7 @@ import { bookmarksForAgent } from "./bookmarks";
 import { clipsForAgent } from "./clips";
 import { playheadForAgent } from "./playhead";
 import { selectionForAgent } from "./selection";
+import { timelineSummaryForAgent } from "./timeline-summary";
 import { transitionPresetsForAgent } from "./transition-presets";
 import { transitionsForAgent } from "./transitions";
 import {
@@ -234,6 +235,14 @@ export class AgentBridge {
 			});
 		if (tool === "list_transition_presets")
 			return transitionPresetsForAgent({ presets: loadTransitionPresets() });
+		if (tool === "get_timeline_summary") {
+			const scene = this.editor.scenes.getActiveScene();
+			return timelineSummaryForAgent({
+				totalTicks: this.editor.timeline.getTotalDuration(),
+				mainElements: scene.tracks.main.elements,
+				bookmarkCount: scene.bookmarks.length,
+			});
+		}
 		// Face avoidance measures the rendered phrase. Load validated caption fonts before
 		// the synchronous gateway stages it, so measurements cannot use a temporary face.
 		const parsed = editPlanSchema.safeParse(args.plan);
