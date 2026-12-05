@@ -39,6 +39,8 @@ import {
 import { writeSrt, writeVtt } from "@/subtitles/write";
 import { insertCaptionChunksAsTextTrack } from "@/subtitles/insert";
 import { toggleRange, toggleWord, wordsFromResult } from "../words";
+import { findHighlights } from "@/shorts";
+import type { Highlight } from "@/shorts";
 
 interface CachedTranscript {
 	words: TranscriptionWord[];
@@ -81,6 +83,7 @@ function TranscriptTabBody({
 	const [progressLabel, setProgressLabel] = useState("Preparing audio…");
 	const [lastClicked, setLastClicked] = useState<number | null>(null);
 	const [query, setQuery] = useState("");
+	const [highlights, setHighlights] = useState<Highlight[] | null>(null);
 
 	const matches = useMemo(
 		() => findPhraseMatches({ words: words ?? [], query }),
@@ -140,6 +143,7 @@ function TranscriptTabBody({
 			setWords(nextWords);
 			setDeleted(new Set());
 			setLastClicked(null);
+			setHighlights(null);
 			remember({ words: nextWords, deleted: new Set() });
 		} catch (error) {
 			toast.error("Could not transcribe this clip.");
@@ -149,12 +153,13 @@ function TranscriptTabBody({
 		}
 	};
 
-	const cut = () => {
-		if (!words || deleted.size === 0) return;
+	/** One command for the whole selection, so one undo puts the clip back. */
+	const cutWords = ({ deleted: toCut }: { deleted: ReadonlySet<number> }) => {
+		if (!words || toCut.size === 0) return;
 
 		const plan = planTranscriptCut({
 			words,
-			deleted,
+			deleted: toCut,
 			element,
 			fps: editor.project.getActive().settings.fps,
 		});
@@ -167,7 +172,7 @@ function TranscriptTabBody({
 			}),
 		});
 		toast.success(
-			`Cut ${deleted.size} word${deleted.size === 1 ? "" : "s"} (${(plan.removedTicks / 120_000).toFixed(1)} s)`,
+			`Cut ${toCut.size} word${toCut.size === 1 ? "" : "s"} (${(plan.removedTicks / 120_000).toFixed(1)} s)`,
 		);
 
 		// The clip is now split into pieces: each needs its own transcription.
@@ -176,7 +181,10 @@ function TranscriptTabBody({
 		setDeleted(new Set());
 		setLastClicked(null);
 		setQuery("");
+		setHighlights(null);
 	};
+
+	const cut = () => cutWords({ deleted });
 
 	const copyTranscript = async ({ withTimes }: { withTimes: boolean }) => {
 		try {
@@ -289,232 +297,330 @@ function TranscriptTabBody({
 		editor.playback.seek({ time: mediaTime({ ticks }) });
 	};
 
+	const findHighlightSpans = () => {
+		if (!words) return;
+
+		const found = findHighlights({ words });
+		setHighlights(found);
+		if (found.length === 0) {
+			toast.info("No part between 15 and 60 seconds found.");
+		}
+	};
+
+	/** Marks every word outside the span, then cuts in one command. */
+	const keepOnlyHighlight = ({ highlight }: { highlight: Highlight }) => {
+		const total = words?.length ?? 0;
+		let next = new Set<number>();
+
+		if (highlight.firstWordIndex > 0) {
+			next = toggleRange({
+				deleted: next,
+				from: 0,
+				to: highlight.firstWordIndex - 1,
+			});
+		}
+		if (highlight.lastWordIndex < total - 1) {
+			next = toggleRange({
+				deleted: next,
+				from: highlight.lastWordIndex + 1,
+				to: total - 1,
+			});
+		}
+
+		cutWords({ deleted: next });
+	};
+
 	return (
-		<Section collapsible sectionKey={`${element.id}:transcript`}>
-			<SectionHeader>
-				<SectionTitle>Transcript</SectionTitle>
-			</SectionHeader>
-			<SectionContent>
-				<SectionFields>
-					{words === null ? (
-						<>
-							<p className="text-muted-foreground text-xs">
-								Transcribe this clip, then click any word to cut it out.
-							</p>
-							<div className="flex items-center gap-2">
-								<Button
-									variant="secondary"
-									size="sm"
-									disabled={busy}
-									onClick={transcribe}
-								>
-									{busy ? progressLabel : "Transcribe"}
-								</Button>
-							</div>
-						</>
-					) : (
-						<>
-							<Input
-								placeholder="Find words…"
-								value={query}
-								onChange={(event) => setQuery(event.target.value)}
-								className="h-8 text-xs"
-							/>
-							{query.trim() !== "" && (
+		<>
+			<Section collapsible sectionKey={`${element.id}:transcript`}>
+				<SectionHeader>
+					<SectionTitle>Transcript</SectionTitle>
+				</SectionHeader>
+				<SectionContent>
+					<SectionFields>
+						{words === null ? (
+							<>
 								<p className="text-muted-foreground text-xs">
-									{matches.length} match{matches.length === 1 ? "" : "es"}
+									Transcribe this clip, then click any word to cut it out.
 								</p>
-							)}
-							<p className="text-muted-foreground text-xs">
-								{transcriptStatsLabel({
-									stats: transcriptStats({ words, deleted }),
-								})}
-							</p>
-							<div className="flex flex-wrap gap-x-1 gap-y-1.5 text-sm leading-6">
-								{words.map((word, index) => (
-									<button
-										key={index}
-										type="button"
-										className={cn(
-											"rounded px-0.5",
-											deleted.has(index)
-												? "text-muted-foreground line-through bg-destructive/15"
-												: "hover:bg-accent",
-											matched.has(index) &&
-												!deleted.has(index) &&
-												"bg-primary/20",
-										)}
-										onClick={(event) =>
-											selectWord({
-												index,
-												extend: event.shiftKey && lastClicked !== null,
-											})
-										}
-										onDoubleClick={() => jumpToWord({ index })}
+								<div className="flex items-center gap-2">
+									<Button
+										variant="secondary"
+										size="sm"
+										disabled={busy}
+										onClick={transcribe}
 									>
-										{word.text.trim()}
-									</button>
-								))}
-							</div>
+										{busy ? progressLabel : "Transcribe"}
+									</Button>
+								</div>
+							</>
+						) : (
+							<>
+								<Input
+									placeholder="Find words…"
+									value={query}
+									onChange={(event) => setQuery(event.target.value)}
+									className="h-8 text-xs"
+								/>
+								{query.trim() !== "" && (
+									<p className="text-muted-foreground text-xs">
+										{matches.length} match{matches.length === 1 ? "" : "es"}
+									</p>
+								)}
+								<p className="text-muted-foreground text-xs">
+									{transcriptStatsLabel({
+										stats: transcriptStats({ words, deleted }),
+									})}
+								</p>
+								<div className="flex flex-wrap gap-x-1 gap-y-1.5 text-sm leading-6">
+									{words.map((word, index) => (
+										<button
+											key={index}
+											type="button"
+											className={cn(
+												"rounded px-0.5",
+												deleted.has(index)
+													? "text-muted-foreground line-through bg-destructive/15"
+													: "hover:bg-accent",
+												matched.has(index) &&
+													!deleted.has(index) &&
+													"bg-primary/20",
+											)}
+											onClick={(event) =>
+												selectWord({
+													index,
+													extend: event.shiftKey && lastClicked !== null,
+												})
+											}
+											onDoubleClick={() => jumpToWord({ index })}
+										>
+											{word.text.trim()}
+										</button>
+									))}
+								</div>
+								<div className="flex items-center gap-2">
+									<Button
+										variant="ghost"
+										size="sm"
+										disabled={busy || matches.length === 0}
+										onClick={() => {
+											const next = new Set([
+												...deleted,
+												...flattenMatches({ matches }),
+											]);
+											setDeleted(next);
+											remember({ words, deleted: next });
+											toast.success(
+												`Selected ${matched.size} word${matched.size === 1 ? "" : "s"}`,
+											);
+										}}
+									>
+										Select matches
+									</Button>
+									<Button
+										variant="ghost"
+										size="sm"
+										disabled={busy}
+										onClick={() => {
+											const found = findFillerIndices({ words });
+											if (found.length === 0) {
+												toast.info("No filler words found.");
+												return;
+											}
+											const next = new Set([...deleted, ...found]);
+											setDeleted(next);
+											remember({ words, deleted: next });
+											toast.success(
+												`Selected ${found.length} filler word${found.length === 1 ? "" : "s"}`,
+											);
+										}}
+									>
+										Select filler words
+									</Button>
+									<Button
+										variant="ghost"
+										size="sm"
+										disabled={busy || !words || words.length === 0}
+										onClick={() => {
+											const next = invertSelection({
+												count: words.length,
+												deleted,
+											});
+											setDeleted(next);
+											remember({ words, deleted: next });
+											toast.success(
+												`${next.size} word${next.size === 1 ? "" : "s"} marked`,
+											);
+										}}
+									>
+										Invert selection
+									</Button>
+									<Button
+										variant="secondary"
+										size="sm"
+										disabled={busy || deleted.size === 0}
+										onClick={cut}
+									>
+										{deleted.size === 0
+											? "Cut selected words"
+											: `Cut ${deleted.size} word${deleted.size === 1 ? "" : "s"}`}
+									</Button>
+									<Button
+										variant="ghost"
+										size="sm"
+										disabled={deleted.size === 0}
+										onClick={() => {
+											const nextDeleted = new Set<number>();
+											setDeleted(nextDeleted);
+											setLastClicked(null);
+											setQuery("");
+											remember({ words, deleted: nextDeleted });
+										}}
+									>
+										Clear
+									</Button>
+									<Button
+										variant="ghost"
+										size="sm"
+										disabled={deleted.size === 0}
+										onClick={async () => {
+											try {
+												await navigator.clipboard.writeText(
+													markedWordsText({ words: words ?? [], deleted }),
+												);
+												toast.success(
+													`Copied ${deleted.size} word${deleted.size === 1 ? "" : "s"}`,
+												);
+											} catch {
+												toast.error("Could not copy the words.");
+											}
+										}}
+									>
+										Copy marked words
+									</Button>
+								</div>
+								<p className="text-muted-foreground text-xs">
+									Shift-click to select a run of words. Double-click a word to
+									jump to it.
+								</p>
+								<div className="flex items-center gap-2">
+									<Button
+										variant="ghost"
+										size="sm"
+										disabled={busy}
+										onClick={() => copyTranscript({ withTimes: false })}
+									>
+										Copy text
+									</Button>
+									<Button
+										variant="ghost"
+										size="sm"
+										disabled={busy}
+										onClick={() => copyTranscript({ withTimes: true })}
+									>
+										Copy with times
+									</Button>
+									<Button
+										variant="ghost"
+										size="sm"
+										disabled={busy}
+										onClick={downloadTranscript}
+									>
+										Download .txt
+									</Button>
+									<Button
+										variant="ghost"
+										size="sm"
+										disabled={busy}
+										onClick={downloadSubtitles}
+									>
+										Download .srt
+									</Button>
+									<Button
+										variant="ghost"
+										size="sm"
+										disabled={busy}
+										onClick={downloadSubtitlesVtt}
+									>
+										Download .vtt
+									</Button>
+									<Button
+										variant="ghost"
+										size="sm"
+										disabled={busy}
+										onClick={addCaptions}
+									>
+										Add as captions
+									</Button>
+								</div>
+							</>
+						)}
+					</SectionFields>
+				</SectionContent>
+			</Section>
+			{words !== null && (
+				<Section collapsible sectionKey={`${element.id}:highlights`}>
+					<SectionHeader>
+						<SectionTitle>Highlights</SectionTitle>
+					</SectionHeader>
+					<SectionContent>
+						<SectionFields>
 							<div className="flex items-center gap-2">
-								<Button
-									variant="ghost"
-									size="sm"
-									disabled={busy || matches.length === 0}
-									onClick={() => {
-										const next = new Set([
-											...deleted,
-											...flattenMatches({ matches }),
-										]);
-										setDeleted(next);
-										remember({ words, deleted: next });
-										toast.success(
-											`Selected ${matched.size} word${matched.size === 1 ? "" : "s"}`,
-										);
-									}}
-								>
-									Select matches
-								</Button>
-								<Button
-									variant="ghost"
-									size="sm"
-									disabled={busy}
-									onClick={() => {
-										const found = findFillerIndices({ words });
-										if (found.length === 0) {
-											toast.info("No filler words found.");
-											return;
-										}
-										const next = new Set([...deleted, ...found]);
-										setDeleted(next);
-										remember({ words, deleted: next });
-										toast.success(
-											`Selected ${found.length} filler word${found.length === 1 ? "" : "s"}`,
-										);
-									}}
-								>
-									Select filler words
-								</Button>
-								<Button
-									variant="ghost"
-									size="sm"
-									disabled={busy || !words || words.length === 0}
-									onClick={() => {
-										const next = invertSelection({
-											count: words.length,
-											deleted,
-										});
-										setDeleted(next);
-										remember({ words, deleted: next });
-										toast.success(
-											`${next.size} word${next.size === 1 ? "" : "s"} marked`,
-										);
-									}}
-								>
-									Invert selection
-								</Button>
 								<Button
 									variant="secondary"
 									size="sm"
-									disabled={busy || deleted.size === 0}
-									onClick={cut}
+									disabled={busy}
+									onClick={findHighlightSpans}
 								>
-									{deleted.size === 0
-										? "Cut selected words"
-										: `Cut ${deleted.size} word${deleted.size === 1 ? "" : "s"}`}
-								</Button>
-								<Button
-									variant="ghost"
-									size="sm"
-									disabled={deleted.size === 0}
-									onClick={() => {
-										const nextDeleted = new Set<number>();
-										setDeleted(nextDeleted);
-										setLastClicked(null);
-										setQuery("");
-										remember({ words, deleted: nextDeleted });
-									}}
-								>
-									Clear
-								</Button>
-								<Button
-									variant="ghost"
-									size="sm"
-									disabled={deleted.size === 0}
-									onClick={async () => {
-										try {
-											await navigator.clipboard.writeText(
-												markedWordsText({ words: words ?? [], deleted }),
-											);
-											toast.success(
-												`Copied ${deleted.size} word${deleted.size === 1 ? "" : "s"}`,
-											);
-										} catch {
-											toast.error("Could not copy the words.");
-										}
-									}}
-								>
-									Copy marked words
+									Find highlights
 								</Button>
 							</div>
-							<p className="text-muted-foreground text-xs">
-								Shift-click to select a run of words. Double-click a word to
-								jump to it.
-							</p>
-							<div className="flex items-center gap-2">
-								<Button
-									variant="ghost"
-									size="sm"
-									disabled={busy}
-									onClick={() => copyTranscript({ withTimes: false })}
-								>
-									Copy text
-								</Button>
-								<Button
-									variant="ghost"
-									size="sm"
-									disabled={busy}
-									onClick={() => copyTranscript({ withTimes: true })}
-								>
-									Copy with times
-								</Button>
-								<Button
-									variant="ghost"
-									size="sm"
-									disabled={busy}
-									onClick={downloadTranscript}
-								>
-									Download .txt
-								</Button>
-								<Button
-									variant="ghost"
-									size="sm"
-									disabled={busy}
-									onClick={downloadSubtitles}
-								>
-									Download .srt
-								</Button>
-								<Button
-									variant="ghost"
-									size="sm"
-									disabled={busy}
-									onClick={downloadSubtitlesVtt}
-								>
-									Download .vtt
-								</Button>
-								<Button
-									variant="ghost"
-									size="sm"
-									disabled={busy}
-									onClick={addCaptions}
-								>
-									Add as captions
-								</Button>
-							</div>
-						</>
-					)}
-				</SectionFields>
-			</SectionContent>
-		</Section>
+							{highlights !== null && highlights.length > 0 && (
+								<div className="flex flex-col gap-1.5">
+									{highlights.map((highlight) => (
+										<div
+											key={highlight.firstWordIndex}
+											className="flex items-center gap-2"
+										>
+											<p className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
+												{clockText({ seconds: highlight.start })} -{" "}
+												{clockText({ seconds: highlight.end })} ·{" "}
+												{highlight.text}
+											</p>
+											<Button
+												variant="ghost"
+												size="sm"
+												disabled={busy}
+												onClick={() =>
+													jumpToWord({ index: highlight.firstWordIndex })
+												}
+											>
+												Jump
+											</Button>
+											<Button
+												variant="ghost"
+												size="sm"
+												disabled={busy}
+												onClick={() => keepOnlyHighlight({ highlight })}
+											>
+												Keep only this
+											</Button>
+										</div>
+									))}
+								</div>
+							)}
+						</SectionFields>
+					</SectionContent>
+				</Section>
+			)}
+		</>
 	);
+}
+
+/** "0:42" for a source second — the shape the highlight rows read in. */
+function clockText({ seconds }: { seconds: number }): string {
+	const total = Math.max(0, Math.round(seconds));
+	const minutes = Math.floor(total / 60);
+	const remainder = total % 60;
+	return `${minutes}:${String(remainder).padStart(2, "0")}`;
 }
