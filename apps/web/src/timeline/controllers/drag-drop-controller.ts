@@ -14,8 +14,14 @@ import {
 	buildElementFromMedia,
 	buildEffectElement,
 } from "@/timeline/element-utils";
-import { AddTrackCommand, InsertElementCommand } from "@/commands/timeline";
+import { AddTrackCommand, InsertElementCommand, UpdateElementsCommand } from "@/commands/timeline";
 import { BatchCommand } from "@/commands";
+import { findElement } from "@/editing/stage";
+import {
+	replacementPatch,
+	REPLACE_REFUSAL_MESSAGES,
+} from "@/timeline/replace-media";
+import { toast } from "sonner";
 import type { Command } from "@/commands/base-command";
 import { computeDropTarget } from "@/timeline/components/drop-target";
 import type { TimelineDragSource } from "@/timeline/drag-source";
@@ -433,7 +439,36 @@ export class DragDropController {
 		dragData: Extract<TimelineDragData, { type: "media" }>;
 	}): void {
 		if (target.targetElement) {
-			// Replace media source — not yet implemented
+			const asset = this.config
+				.getMediaAssets()
+				.find((candidate) => candidate.id === dragData.id);
+			if (!asset) return;
+
+			const found = findElement({
+				tracks: this.config.getSceneTracks(),
+				trackId: target.targetElement.trackId,
+				elementId: target.targetElement.elementId,
+			});
+			if (!found) return;
+
+			const result = replacementPatch({ element: found.element, asset });
+			if ("refused" in result) {
+				toast.error(REPLACE_REFUSAL_MESSAGES[result.refused]);
+				return;
+			}
+
+			this.config.executeCommand(
+				new UpdateElementsCommand({
+					updates: [
+						{
+							trackId: target.targetElement.trackId,
+							elementId: target.targetElement.elementId,
+							patch: result.patch,
+						},
+					],
+				}),
+			);
+			toast.success("Replaced with " + asset.name);
 			return;
 		}
 
