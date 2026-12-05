@@ -73,7 +73,9 @@ describe("transcriptFileName", () => {
 	});
 
 	test("falls back to the timeline base for an unnamed clip", () => {
-		expect(transcriptFileName({ clipName: "" })).toBe("timeline transcript.txt");
+		expect(transcriptFileName({ clipName: "" })).toBe(
+			"timeline transcript.txt",
+		);
 	});
 
 	test("sanitizes the clip base before adding the suffix", () => {
