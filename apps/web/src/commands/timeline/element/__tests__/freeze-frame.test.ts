@@ -38,12 +38,16 @@ function mount({ elements }: { elements: VideoElement[] }) {
 	return setup;
 }
 
-function stillElement() {
+function stillElement({
+	ticks = FREEZE_FRAME_TICKS,
+}: {
+	ticks?: number;
+} = {}) {
 	return buildElementFromMedia({
 		mediaId: "media_still",
 		mediaType: "image",
 		name: "Freeze frame",
-		duration: mediaTime({ ticks: FREEZE_FRAME_TICKS }),
+		duration: mediaTime({ ticks }),
 		startTime: mediaTime({ ticks: 2 * s }),
 	});
 }
@@ -83,6 +87,42 @@ test("splits the clip, inserts a 3 s still between the halves, and ripples the r
 		[240_000, 360_000, "image"],
 		[600_000, 240_000, "video"],
 		[840_000, 240_000, "video"],
+	]);
+});
+
+test("a 5 s still holds for 5 s and pushes the rest right by the same length", () => {
+	const setup = mount({
+		elements: [
+			videoClip({ id: "a", start: 0, duration: 4 }),
+			videoClip({ id: "b", start: 4, duration: 2 }),
+		],
+	});
+	const splitTime = 2 * s;
+
+	setup.command.execute({
+		command: new FreezeFrameCommand({
+			trackId: "main",
+			elementId: "a",
+			splitTime: mediaTimeFromSeconds({ seconds: 2 }),
+			imageElement: stillElement({ ticks: 600_000 }),
+		}),
+	});
+
+	const elements = setup.state.tracks.main.elements;
+	const still = elements.find((element) => element.type === "image");
+	const afterCut = elements.filter(
+		(element) => element.type === "video" && element.startTime > splitTime,
+	);
+
+	expect(still?.duration).toBe(mediaTime({ ticks: 600_000 }));
+	expect(
+		afterCut.every((element) => element.startTime >= splitTime + 600_000),
+	).toBe(true);
+	expect(shape({ elements })).toEqual([
+		[0, 240_000, "video"],
+		[240_000, 600_000, "image"],
+		[840_000, 240_000, "video"],
+		[1_080_000, 240_000, "video"],
 	]);
 });
 
