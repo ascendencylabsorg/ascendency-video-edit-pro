@@ -46,6 +46,7 @@ import {
 	writeSrt,
 	writeVtt,
 } from "@/subtitles/write";
+import { chaptersFromBookmarks } from "@/timeline/bookmarks";
 
 function isExportFormat(value: string): value is ExportFormat {
 	return EXPORT_FORMAT_VALUES.some((formatValue) => formatValue === value);
@@ -217,6 +218,34 @@ function ExportPopover({
 			);
 		} catch (error) {
 			toast.error("Could not save the captions.");
+			console.error(error);
+		}
+	};
+
+	const handleCopyChapters = async () => {
+		try {
+			const scene = editor.scenes.getActiveScene();
+			const totalSeconds = editor.timeline.getTotalDuration() / 120_000;
+			const { lines, warnings } = chaptersFromBookmarks({
+				bookmarks: scene.bookmarks.map((bookmark) => ({
+					time: bookmark.time / 120_000,
+					note: bookmark.note,
+				})),
+				totalSeconds,
+			});
+
+			if (lines.length === 0) {
+				toast.info(warnings[0]);
+				return;
+			}
+
+			await navigator.clipboard.writeText(lines.join("\n"));
+			toast.success(`Copied ${lines.length} chapters`);
+			if (warnings.length > 0) {
+				toast.warning(warnings.join(" "));
+			}
+		} catch (error) {
+			toast.error("Could not copy the chapters.");
 			console.error(error);
 		}
 	};
@@ -416,6 +445,28 @@ function ExportPopover({
 														WebVTT
 													</Button>
 												</div>
+											</div>
+										</SectionContent>
+									</Section>
+
+									<Section collapsible defaultOpen={false}>
+										<SectionHeader>
+											<SectionTitle>Chapters</SectionTitle>
+										</SectionHeader>
+										<SectionContent>
+											<div className="flex flex-col gap-2">
+												<p className="text-muted-foreground text-xs">
+													Copy the bookmarks as YouTube chapters for the video
+													description.
+												</p>
+												<Button
+													variant="outline"
+													size="sm"
+													className="h-8 w-full text-xs"
+													onClick={handleCopyChapters}
+												>
+													Copy chapters
+												</Button>
 											</div>
 										</SectionContent>
 									</Section>

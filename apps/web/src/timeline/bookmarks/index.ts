@@ -1,4 +1,10 @@
 export {
+	MIN_CHAPTER_SECONDS,
+	MIN_CHAPTERS,
+	formatChapterTime,
+	chaptersFromBookmarks,
+} from "./chapters";
+export {
 	findBookmarkIndex,
 	isBookmarkAtTime,
 	toggleBookmarkInArray,
