@@ -35,6 +35,20 @@ export const KEN_BURNS_SCALE = 1.15;
 /** How far a pan travels either side of rest, in canvas px. */
 export const KEN_BURNS_PAN = 60;
 
+/** How hard the user wants a Ken Burns move to travel. */
+export type KenBurnsStrengthId = "subtle" | "normal" | "strong";
+
+export const KEN_BURNS_STRENGTHS: readonly {
+	id: KenBurnsStrengthId;
+	label: string;
+	scale: number;
+	pan: number;
+}[] = [
+	{ id: "subtle", label: "Subtle", scale: 1.08, pan: 30 },
+	{ id: "normal", label: "Normal", scale: KEN_BURNS_SCALE, pan: KEN_BURNS_PAN },
+	{ id: "strong", label: "Strong", scale: 1.3, pan: 120 },
+];
+
 /** The animated property paths, in the order plans are returned. */
 const KEN_BURNS_PATH_ORDER: readonly MotionPath[] = [
 	"transform.positionX",
@@ -55,16 +69,18 @@ export function planKenBurns({
 	presetId,
 	elementDuration,
 	resting,
+	strength = "normal",
 }: {
 	presetId: KenBurnsPresetId;
 	elementDuration: number;
 	resting: RestingValues;
+	strength?: KenBurnsStrengthId;
 }): MotionPlan[] {
 	if (!Number.isFinite(elementDuration) || elementDuration <= 0) {
 		throw new RangeError("elementDuration must be a finite number above 0");
 	}
 
-	const moved = movedValues({ presetId, resting });
+	const moved = movedValues({ presetId, resting, strength });
 
 	const plans: MotionPlan[] = [];
 	for (const path of KEN_BURNS_PATH_ORDER) {
@@ -84,12 +100,18 @@ export function planKenBurns({
 function movedValues({
 	presetId,
 	resting,
+	strength,
 }: {
 	presetId: KenBurnsPresetId;
 	resting: RestingValues;
+	strength: KenBurnsStrengthId;
 }): Partial<Record<MotionPath, { from: number; to: number }>> {
-	const zoomedScaleX = resting.scaleX * KEN_BURNS_SCALE;
-	const zoomedScaleY = resting.scaleY * KEN_BURNS_SCALE;
+	const { scale, pan } = KEN_BURNS_STRENGTHS.find(
+		(option) => option.id === strength,
+	) ?? { scale: KEN_BURNS_SCALE, pan: KEN_BURNS_PAN };
+
+	const zoomedScaleX = resting.scaleX * scale;
+	const zoomedScaleY = resting.scaleY * scale;
 
 	switch (presetId) {
 		case "zoom-in":
@@ -105,8 +127,8 @@ function movedValues({
 		case "pan-left":
 			return {
 				"transform.positionX": {
-					from: resting.positionX + KEN_BURNS_PAN,
-					to: resting.positionX - KEN_BURNS_PAN,
+					from: resting.positionX + pan,
+					to: resting.positionX - pan,
 				},
 				"transform.scaleX": { from: zoomedScaleX, to: zoomedScaleX },
 				"transform.scaleY": { from: zoomedScaleY, to: zoomedScaleY },
@@ -114,8 +136,8 @@ function movedValues({
 		case "pan-right":
 			return {
 				"transform.positionX": {
-					from: resting.positionX - KEN_BURNS_PAN,
-					to: resting.positionX + KEN_BURNS_PAN,
+					from: resting.positionX - pan,
+					to: resting.positionX + pan,
 				},
 				"transform.scaleX": { from: zoomedScaleX, to: zoomedScaleX },
 				"transform.scaleY": { from: zoomedScaleY, to: zoomedScaleY },
@@ -124,8 +146,8 @@ function movedValues({
 		case "pan-up":
 			return {
 				"transform.positionY": {
-					from: resting.positionY + KEN_BURNS_PAN,
-					to: resting.positionY - KEN_BURNS_PAN,
+					from: resting.positionY + pan,
+					to: resting.positionY - pan,
 				},
 				"transform.scaleX": { from: zoomedScaleX, to: zoomedScaleX },
 				"transform.scaleY": { from: zoomedScaleY, to: zoomedScaleY },
@@ -133,8 +155,8 @@ function movedValues({
 		case "pan-down":
 			return {
 				"transform.positionY": {
-					from: resting.positionY - KEN_BURNS_PAN,
-					to: resting.positionY + KEN_BURNS_PAN,
+					from: resting.positionY - pan,
+					to: resting.positionY + pan,
 				},
 				"transform.scaleX": { from: zoomedScaleX, to: zoomedScaleX },
 				"transform.scaleY": { from: zoomedScaleY, to: zoomedScaleY },
