@@ -2,6 +2,7 @@ export { InsertElementCommand } from "./insert-element";
 export { DeleteElementsCommand } from "./delete-elements";
 export { DuplicateElementsCommand } from "./duplicate-elements";
 export { SplitElementsCommand } from "./split-elements";
+export { FreezeFrameCommand } from "./freeze-frame";
 export { CutOnBeatsCommand } from "./cut-on-beats";
 export { RemoveSilencesCommand } from "./remove-silences";
 export { SplitAtCutsCommand } from "./split-at-cuts";
