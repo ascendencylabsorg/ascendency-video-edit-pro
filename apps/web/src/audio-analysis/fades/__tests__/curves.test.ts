@@ -89,10 +89,7 @@ describe("crossfadeGains", () => {
 
 describe("fade shapes", () => {
 	it("logarithmic sits 30 dB down halfway through", () => {
-		expect(fadeInGain("logarithmic", 0.5)).toBeCloseTo(
-			10 ** (-30 / 20),
-			12,
-		);
+		expect(fadeInGain("logarithmic", 0.5)).toBeCloseTo(10 ** (-30 / 20), 12);
 	});
 
 	it("s-curve eases in at a quarter of the way", () => {
