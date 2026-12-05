@@ -78,6 +78,11 @@ import {
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { uppercase } from "@/utils/string";
+import { toast } from "sonner";
+import {
+	REPLACE_ACCEPT,
+	replaceElementFromFile,
+} from "@/timeline/replace-from-file";
 import { useMemo, type ComponentProps, type ReactNode } from "react";
 import type { SelectedKeyframeRef, ElementKeyframe } from "@/animation/types";
 import { cn } from "@/utils/ui";
@@ -507,7 +512,27 @@ export function TimelineElement({
 							</ContextMenuItem>
 							<ContextMenuItem
 								icon={<HugeiconsIcon icon={Exchange01Icon} />}
-								disabled
+								disabled={element.type !== "video" && element.type !== "image"}
+								onClick={(event: React.MouseEvent) => {
+									event.stopPropagation();
+									if (element.type !== "video" && element.type !== "image") return;
+									const input = document.createElement("input");
+									input.type = "file";
+									input.accept = REPLACE_ACCEPT[element.type];
+									input.onchange = async () => {
+										const file = input.files?.[0];
+										if (!file) return;
+										const r = await replaceElementFromFile({
+											editor,
+											trackId: track.id,
+											element,
+											file,
+										});
+										if (r.ok) toast.success("Replaced with " + r.name);
+										else toast.error(r.message);
+									};
+									input.click();
+								}}
 							>
 								Replace media
 							</ContextMenuItem>
