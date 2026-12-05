@@ -31,7 +31,19 @@ export type MotionPresetId =
 	| "diagonal-in-br"
 	| "zoom-bounce"
 	| "tilt-in"
-	| "fade-zoom";
+	| "fade-zoom"
+	| "squeeze-tall"
+	| "roll-left"
+	| "roll-right"
+	| "grow"
+	| "shrink"
+	| "tilt-in-right"
+	| "diagonal-in-tr"
+	| "diagonal-in-bl"
+	| "half-spin"
+	| "stretch"
+	| "corner-zoom"
+	| "slide-zoom";
 
 export interface MotionPreset {
 	id: MotionPresetId;
@@ -63,6 +75,18 @@ export const MOTION_PRESETS: readonly MotionPreset[] = [
 	{ id: "zoom-bounce", label: "Zoom bounce" },
 	{ id: "tilt-in", label: "Tilt in" },
 	{ id: "fade-zoom", label: "Fade zoom" },
+	{ id: "squeeze-tall", label: "Squeeze tall" },
+	{ id: "roll-left", label: "Roll left" },
+	{ id: "roll-right", label: "Roll right" },
+	{ id: "grow", label: "Grow" },
+	{ id: "shrink", label: "Shrink" },
+	{ id: "tilt-in-right", label: "Tilt in (right)" },
+	{ id: "diagonal-in-tr", label: "Diagonal in (top right)" },
+	{ id: "diagonal-in-bl", label: "Diagonal in (bottom left)" },
+	{ id: "half-spin", label: "Half spin" },
+	{ id: "stretch", label: "Stretch" },
+	{ id: "corner-zoom", label: "Zoom from corner" },
+	{ id: "slide-zoom", label: "Slide zoom" },
 ];
 
 /** How long an animation runs when the caller does not say. */
