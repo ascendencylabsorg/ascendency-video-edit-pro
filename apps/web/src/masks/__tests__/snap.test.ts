@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Canvas } from "@napi-rs/canvas";
 import {
 	findClosestPointOnFreeformSegment,
 	getFreeformPathClosedStateAfterPointRemoval,
@@ -21,6 +22,11 @@ import type {
 	SplitMaskParams,
 	TextMaskParams,
 } from "@/masks/types";
+
+// Text mask snapping measures with a 2D context, and bun has no OffscreenCanvas.
+// Native Canvas supplies that one call for this suite, as the text tests do.
+// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+globalThis.OffscreenCanvas = Canvas as unknown as typeof OffscreenCanvas;
 
 const bounds: ElementBounds = {
 	cx: 200,
@@ -356,8 +362,13 @@ describe("mask snapping", () => {
 			snapThreshold,
 		});
 
+		// At scale 2.5 both edges land on the frame edges, so both snap lines are
+		// reported (the left edge at -100 and the right edge at 100).
 		expect(result.params.scale).toBe(2.5);
-		expect(result.activeLines).toEqual([{ type: "vertical", position: 100 }]);
+		expect(result.activeLines).toEqual([
+			{ type: "vertical", position: -100 },
+			{ type: "vertical", position: 100 },
+		]);
 	});
 
 	test("snaps text mask movement using intrinsic text bounds", () => {
@@ -495,13 +506,15 @@ describe("custom mask point insertion", () => {
 		});
 
 		expect(nextPoints.map((point) => point.id)).toEqual(["a", "new", "b", "c"]);
+		// de Casteljau subdivision of the straight a-b segment keeps both halves
+		// collinear: the new midpoint carries ±half the segment as its handles.
 		expect(nextPoints[1]).toMatchObject({
 			id: "new",
 			x: 0,
 			y: -0.1,
-			inX: 0,
+			inX: -0.1,
 			inY: 0,
-			outX: 0,
+			outX: 0.1,
 			outY: 0,
 		});
 	});

@@ -2,6 +2,7 @@ import { loadFonts } from "@/fonts/google-fonts";
 import { mediaTimeToSeconds, roundMediaTime } from "@/wasm";
 import { getElementLocalTime } from "@/animation";
 import { resolveEffectParamsAtTime } from "@/animation/effect-param-channel";
+import { resolveMaskParamsAtTime } from "@/animation/mask-param-channel";
 import { buildGaussianBlurPasses, intensityToSigma } from "@/effects/definitions/blur";
 import { effectsRegistry, resolveEffectPasses } from "@/effects";
 import type { Effect, EffectPass } from "@/effects/types";
@@ -215,6 +216,23 @@ function resolveVisualState({
 	const effectHeight = Math.round(
 		Math.abs(sourceHeight * containScale * transform.scaleY),
 	);
+	// Masks reach the frame descriptor through the node params, so their animated
+	// numbers are resolved here, at the same local time the effect params use.
+	// A mask without keyframes comes back as the same object, which leaves the
+	// node's own array untouched.
+	const masks = params.masks;
+	if (masks && masks.length > 0) {
+		const resolvedMasks = masks.map((mask) =>
+			resolveMaskParamsAtTime({
+				mask,
+				animations: params.animations,
+				localTime,
+			}),
+		);
+		if (resolvedMasks.some((mask, index) => mask !== masks[index])) {
+			params.masks = resolvedMasks;
+		}
+	}
 
 	return {
 		localTime,
