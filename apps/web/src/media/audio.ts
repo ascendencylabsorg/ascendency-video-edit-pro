@@ -8,6 +8,7 @@ import type {
 import { shouldMaintainPitch } from "@/retime/rate";
 import type { MediaAsset } from "@/media/types";
 import { applyAudioMasteringToBuffer } from "@/media/audio-mastering";
+import { denoisedCopy, shouldReduceClipNoise } from "@/media/clip-noise";
 import type { AudioCapableElement } from "@/timeline/audio-state";
 import {
 	hasAnimatedVolume,
@@ -654,13 +655,19 @@ export async function createTimelineAudioBuffer({
 	for (const element of audioElements) {
 		if (element.muted) continue;
 
+		const sourceBuffer = shouldReduceClipNoise({
+			params: element.timelineElement.params,
+		})
+			? denoisedCopy({ context, buffer: element.buffer })
+			: element.buffer;
+
 		const renderedBuffer = shouldMaintainPitch({
 			rate: element.retime?.rate ?? 1,
 			maintainPitch: element.retime?.maintainPitch,
 		})
 			? await renderRetimedBuffer({
 					audioContext: context,
-					sourceBuffer: element.buffer,
+					sourceBuffer,
 					trimStart: element.trimStart,
 					clipDuration: element.duration,
 					retime: element.retime,
@@ -670,7 +677,7 @@ export async function createTimelineAudioBuffer({
 
 		mixAudioChannels({
 			element,
-			buffer: renderedBuffer ?? element.buffer,
+			buffer: renderedBuffer ?? sourceBuffer,
 			trimStart: renderedBuffer ? 0 : element.trimStart,
 			retime: renderedBuffer ? undefined : element.retime,
 			outputBuffer,
