@@ -39,7 +39,11 @@ import {
 import { writeSrt, writeVtt } from "@/subtitles/write";
 import { insertCaptionChunksAsTextTrack } from "@/subtitles/insert";
 import { toggleRange, toggleWord, wordsFromResult } from "../words";
-import { findHighlights } from "@/shorts";
+import {
+	buildShortCommand,
+	findHighlights,
+	wordsOutsideHighlight,
+} from "@/shorts";
 import type { Highlight } from "@/shorts";
 
 interface CachedTranscript {
@@ -153,6 +157,16 @@ function TranscriptTabBody({
 		}
 	};
 
+	/** The clip is now split into pieces: each needs its own transcription. */
+	const forgetWords = () => {
+		remember({ words: null, deleted: new Set() });
+		setWords(null);
+		setDeleted(new Set());
+		setLastClicked(null);
+		setQuery("");
+		setHighlights(null);
+	};
+
 	/** One command for the whole selection, so one undo puts the clip back. */
 	const cutWords = ({ deleted: toCut }: { deleted: ReadonlySet<number> }) => {
 		if (!words || toCut.size === 0) return;
@@ -175,13 +189,7 @@ function TranscriptTabBody({
 			`Cut ${toCut.size} word${toCut.size === 1 ? "" : "s"} (${(plan.removedTicks / 120_000).toFixed(1)} s)`,
 		);
 
-		// The clip is now split into pieces: each needs its own transcription.
-		remember({ words: null, deleted: new Set() });
-		setWords(null);
-		setDeleted(new Set());
-		setLastClicked(null);
-		setQuery("");
-		setHighlights(null);
+		forgetWords();
 	};
 
 	const cut = () => cutWords({ deleted });
@@ -309,25 +317,34 @@ function TranscriptTabBody({
 
 	/** Marks every word outside the span, then cuts in one command. */
 	const keepOnlyHighlight = ({ highlight }: { highlight: Highlight }) => {
-		const total = words?.length ?? 0;
-		let next = new Set<number>();
+		cutWords({
+			deleted: wordsOutsideHighlight({
+				highlight,
+				wordCount: words?.length ?? 0,
+			}),
+		});
+	};
 
-		if (highlight.firstWordIndex > 0) {
-			next = toggleRange({
-				deleted: next,
-				from: 0,
-				to: highlight.firstWordIndex - 1,
-			});
-		}
-		if (highlight.lastWordIndex < total - 1) {
-			next = toggleRange({
-				deleted: next,
-				from: highlight.lastWordIndex + 1,
-				to: total - 1,
-			});
-		}
+	/** The same cut plus the 9:16 canvas, in one undo step. */
+	const makeShort = ({ highlight }: { highlight: Highlight }) => {
+		if (!words) return;
 
-		cutWords({ deleted: next });
+		const { canvasSize, fps } = editor.project.getActive().settings;
+		editor.command.execute({
+			command: buildShortCommand({
+				highlight,
+				words,
+				clip: element,
+				trackId,
+				fps,
+				canvas: canvasSize,
+			}),
+		});
+		toast.success(
+			`Short made: 9:16, ${Math.round(highlight.end - highlight.start)} s`,
+		);
+
+		forgetWords();
 	};
 
 	return (
@@ -605,9 +622,23 @@ function TranscriptTabBody({
 											>
 												Keep only this
 											</Button>
+											<Button
+												variant="ghost"
+												size="sm"
+												disabled={busy}
+												onClick={() => makeShort({ highlight })}
+											>
+												Make a short
+											</Button>
 										</div>
 									))}
 								</div>
+							)}
+							{highlights !== null && highlights.length > 0 && (
+								<p className="text-muted-foreground text-xs">
+									Tip: use History, Save a copy of this version, first, to keep
+									the long video.
+								</p>
 							)}
 						</SectionFields>
 					</SectionContent>
