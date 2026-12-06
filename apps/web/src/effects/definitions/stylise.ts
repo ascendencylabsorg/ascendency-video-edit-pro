@@ -143,6 +143,62 @@ export function buildKaleidoscopePasses({
 	];
 }
 
+/** Maps the 0-100 tint strength onto one sepia pass. */
+export function buildSepiaPasses({
+	effectParams,
+}: {
+	effectParams: ParamValues;
+}): EffectPass[] {
+	const tint = amount({ effectParams, key: "amount", fallback: 100 });
+	return [{ shader: STYLISE_SHADER, uniforms: { u_stylise: [7, tint, 0, 0] } }];
+}
+
+/** Maps the 1-4 row height and 0-100 darkness onto one scanlines pass. */
+export function buildScanlinesPasses({
+	effectParams,
+}: {
+	effectParams: ParamValues;
+}): EffectPass[] {
+	const height = ranged({
+		effectParams,
+		key: "height",
+		fallback: 1,
+		min: 1,
+		max: 4,
+	});
+	const darkness = ranged({
+		effectParams,
+		key: "darkness",
+		fallback: 50,
+		min: 0,
+		max: 100,
+	});
+	return [
+		{
+			shader: STYLISE_SHADER,
+			uniforms: { u_stylise: [8, height, darkness, 0] },
+		},
+	];
+}
+
+/** Maps the 0-100 relief strength onto one emboss pass. */
+export function buildEmbossPasses({
+	effectParams,
+}: {
+	effectParams: ParamValues;
+}): EffectPass[] {
+	const strength = ranged({
+		effectParams,
+		key: "strength",
+		fallback: 50,
+		min: 0,
+		max: 100,
+	});
+	return [
+		{ shader: STYLISE_SHADER, uniforms: { u_stylise: [9, strength, 0, 0] } },
+	];
+}
+
 const slider = ({
 	key,
 	label,
@@ -246,4 +302,45 @@ export const kaleidoscopeEffectDefinition: EffectDefinition = {
 		}),
 	],
 	renderer: { passes: [], buildPasses: buildKaleidoscopePasses },
+};
+
+export const sepiaEffectDefinition: EffectDefinition = {
+	type: "sepia",
+	name: "Sepia",
+	keywords: [
+		"sepia",
+		"brown",
+		"vintage",
+		"old photo",
+		"warm",
+		"tint",
+		"monochrome",
+	],
+	params: [slider({ key: "amount", label: "Amount", defaultValue: 100 })],
+	renderer: { passes: [], buildPasses: buildSepiaPasses },
+};
+
+export const scanlinesEffectDefinition: EffectDefinition = {
+	type: "scanlines",
+	name: "Scanlines",
+	keywords: ["scanlines", "crt", "tv", "retro", "vhs", "interlace", "lines"],
+	params: [
+		slider({
+			key: "height",
+			label: "Line height",
+			defaultValue: 1,
+			min: 1,
+			max: 4,
+		}),
+		slider({ key: "darkness", label: "Darkness", defaultValue: 50 }),
+	],
+	renderer: { passes: [], buildPasses: buildScanlinesPasses },
+};
+
+export const embossEffectDefinition: EffectDefinition = {
+	type: "emboss",
+	name: "Emboss",
+	keywords: ["emboss", "relief", "edge", "grey", "carve", "metal"],
+	params: [slider({ key: "strength", label: "Strength", defaultValue: 50 })],
+	renderer: { passes: [], buildPasses: buildEmbossPasses },
 };

@@ -1423,7 +1423,7 @@ fn stylise_uniform_validation() {
     let mut bad_mode = valid();
     bad_mode.uniforms.insert(
         "u_stylise".into(),
-        UniformValue::Vector(vec![7., 0., 0., 0.]),
+        UniformValue::Vector(vec![10., 0., 0., 0.]),
     );
     assert!(matches!(
         pack_effect_uniforms(&bad_mode, 1, 1),
@@ -1618,6 +1618,114 @@ fn native_gpu_stylise() {
         "kaleidoscope changed only {changed} of {} pixels",
         ramp.len()
     );
+
+    // Sepia at full strength warms a mid-grey frame into r >= g >= b; at zero it
+    // is a pass-through.
+    let grey: Vec<[u8; 4]> = vec![[128, 128, 128, 255]; (side * side) as usize];
+    let grey_source = write_texture(&grey, side, side, "stylise-grey");
+    let sepia = render(&grey_source, side, side, [7., 1., 0., 0.]);
+    for (index, pixel) in sepia.iter().enumerate() {
+        assert!(
+            pixel[0] >= pixel[1] && pixel[1] >= pixel[2],
+            "sepia pixel {index}: {pixel:?}"
+        );
+        assert_eq!(pixel[3], 255, "sepia alpha at {index}");
+    }
+    let centre_sepia = sepia[(side * side / 2) as usize];
+    assert!(
+        centre_sepia[0] > centre_sepia[2],
+        "sepia red {} is not above blue {}",
+        centre_sepia[0],
+        centre_sepia[2]
+    );
+    let sepia_off = render(&grey_source, side, side, [7., 0., 0., 0.]);
+    for (index, pixel) in sepia_off.iter().enumerate() {
+        for channel in 0..4 {
+            let error = (pixel[channel] as i32 - grey[index][channel] as i32).abs();
+            assert!(
+                error <= 2,
+                "sepia at zero pixel {index} channel {channel}: {pixel:?} vs {:?}",
+                grey[index]
+            );
+        }
+    }
+
+    // Scanlines darken every odd row and leave even rows alone, so a uniform
+    // frame keeps exactly two values per channel.
+    let scanned = render(&grey_source, side, side, [8., 1., 50., 0.]);
+    for x in 0..side as usize {
+        let top = scanned[x];
+        for channel in 0..4 {
+            let error = (top[channel] as i32 - grey[x][channel] as i32).abs();
+            assert!(
+                error <= 2,
+                "scanlines row 0 column {x} channel {channel}: {top:?} vs {:?}",
+                grey[x]
+            );
+        }
+        let second = scanned[side as usize + x];
+        for channel in 0..3 {
+            assert!(
+                second[channel] < top[channel],
+                "scanlines row 1 column {x} channel {channel} not darker: {second:?} vs {top:?}"
+            );
+        }
+        assert_eq!(second[3], 255, "scanlines alpha at column {x}");
+    }
+    for channel in 0..3 {
+        let mut values: Vec<u8> = scanned.iter().map(|pixel| pixel[channel]).collect();
+        values.sort_unstable();
+        values.dedup_by(|a, b| a.abs_diff(*b) <= 2);
+        assert_eq!(
+            values.len(),
+            2,
+            "scanlines channel {channel} kept {} values: {values:?}",
+            values.len()
+        );
+    }
+    let scanned_off = render(&grey_source, side, side, [8., 1., 0., 0.]);
+    for (index, pixel) in scanned_off.iter().enumerate() {
+        for channel in 0..4 {
+            let error = (pixel[channel] as i32 - grey[index][channel] as i32).abs();
+            assert!(
+                error <= 2,
+                "scanlines at zero pixel {index} channel {channel}: {pixel:?} vs {:?}",
+                grey[index]
+            );
+        }
+    }
+
+    // Emboss flattens a uniform frame onto mid-grey away from the borders.
+    let embossed = render(&grey_source, side, side, [9., 50., 0., 0.]);
+    for y in 1..side - 1 {
+        for x in 1..side - 1 {
+            let pixel = embossed[(y * side + x) as usize];
+            for channel in 0..3 {
+                let value = pixel[channel] as i32;
+                assert!(
+                    (value - 127).abs() <= 2 || (value - 128).abs() <= 2,
+                    "emboss inner pixel ({x}, {y}) channel {channel}: {pixel:?}"
+                );
+            }
+            assert_eq!(pixel[3], 255, "emboss alpha at ({x}, {y})");
+        }
+    }
+
+    // Emboss lights up a hard edge instead of leaving the frame flat.
+    let half: Vec<[u8; 4]> = (0..side * side)
+        .map(|index| {
+            let x = index % side;
+            let level = if x < side / 2 { 0 } else { 255 };
+            [level, level, level, 255]
+        })
+        .collect();
+    let half_source = write_texture(&half, side, side, "stylise-half");
+    let raised = render(&half_source, side, side, [9., 50., 0., 0.]);
+    let extreme = raised
+        .iter()
+        .filter(|pixel| (0..3).any(|channel| (pixel[channel] as i32 - 128).abs() > 40))
+        .count();
+    assert!(extreme > 0, "emboss left the hard edge flat");
 
     println!("stylise GPU checks passed");
 }

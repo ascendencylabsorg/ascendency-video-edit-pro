@@ -9,12 +9,15 @@ import { curvesEffectDefinition } from "./curves";
 import { colourAdjustEffectDefinition } from "./colour-adjust";
 import { denoiseEffectDefinition } from "./denoise";
 import {
+	embossEffectDefinition,
 	invertEffectDefinition,
 	kaleidoscopeEffectDefinition,
 	mirrorEffectDefinition,
 	pixelateEffectDefinition,
 	posterizeEffectDefinition,
 	rgbSplitEffectDefinition,
+	scanlinesEffectDefinition,
+	sepiaEffectDefinition,
 	thresholdEffectDefinition,
 } from "./stylise";
 import { chromaKeyEffectDefinition } from "./chroma-key";
@@ -36,6 +39,9 @@ const defaultEffects = [
 	posterizeEffectDefinition,
 	thresholdEffectDefinition,
 	kaleidoscopeEffectDefinition,
+	sepiaEffectDefinition,
+	scanlinesEffectDefinition,
+	embossEffectDefinition,
 	chromaKeyEffectDefinition,
 ];
 

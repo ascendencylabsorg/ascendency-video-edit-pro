@@ -6,22 +6,29 @@ import type {
 	SelectParamDefinition,
 } from "@/params";
 import {
+	buildEmbossPasses,
 	buildInvertPasses,
 	buildKaleidoscopePasses,
 	buildMirrorPasses,
 	buildPixelatePasses,
 	buildPosterizePasses,
 	buildRgbSplitPasses,
+	buildScanlinesPasses,
+	buildSepiaPasses,
 	buildThresholdPasses,
+	embossEffectDefinition,
 	invertEffectDefinition,
 	kaleidoscopeEffectDefinition,
 	mirrorEffectDefinition,
 	pixelateEffectDefinition,
 	posterizeEffectDefinition,
 	rgbSplitEffectDefinition,
+	scanlinesEffectDefinition,
+	sepiaEffectDefinition,
 	STYLISE_SHADER,
 	thresholdEffectDefinition,
 } from "../definitions/stylise";
+import { finishingEffectDefinition } from "../definitions/finishing";
 
 const mirrorPassesFor = ({ params }: { params: ParamValues }) =>
 	buildMirrorPasses({ effectParams: params });
@@ -40,6 +47,15 @@ const thresholdPassesFor = ({ params }: { params: ParamValues }) =>
 
 const kaleidoscopePassesFor = ({ params }: { params: ParamValues }) =>
 	buildKaleidoscopePasses({ effectParams: params });
+
+const sepiaPassesFor = ({ params }: { params: ParamValues }) =>
+	buildSepiaPasses({ effectParams: params });
+
+const scanlinesPassesFor = ({ params }: { params: ParamValues }) =>
+	buildScanlinesPasses({ effectParams: params });
+
+const embossPassesFor = ({ params }: { params: ParamValues }) =>
+	buildEmbossPasses({ effectParams: params });
 
 describe("buildMirrorPasses", () => {
 	test("defaults to a horizontal mirror", () => {
@@ -95,7 +111,7 @@ describe("buildRgbSplitPasses", () => {
 });
 
 describe("styliseEffectDefinitions", () => {
-	test("register the seven stylise types", () => {
+	test("register the ten stylise types", () => {
 		registerDefaultEffects();
 		for (const type of [
 			"mirror",
@@ -105,9 +121,20 @@ describe("styliseEffectDefinitions", () => {
 			"posterize",
 			"threshold",
 			"kaleidoscope",
+			"sepia",
+			"scanlines",
+			"emboss",
 		]) {
 			expect(effectsRegistry.has(type)).toBe(true);
 		}
+	});
+
+	test("leaves vignette to the Finishing effect's vignette slider", () => {
+		const vignette = finishingEffectDefinition.params.find(
+			(candidate) => candidate.key === "vignette",
+		);
+		expect(vignette).toBeDefined();
+		expect(effectsRegistry.has("vignette")).toBe(false);
 	});
 
 	test("mirror exposes the direction choice", () => {
@@ -276,5 +303,131 @@ describe("newStyliseEffectDefinitions", () => {
 		expect(segments.min).toBe(2);
 		expect(segments.max).toBe(12);
 		expect(segments.step).toBe(1);
+	});
+
+	test("sepia exposes Amount 0-100 defaulting to 100", () => {
+		expect(sepiaEffectDefinition.type).toBe("sepia");
+		expect(sepiaEffectDefinition.name).toBe("Sepia");
+		expect(sepiaEffectDefinition.keywords.length).toBeGreaterThan(0);
+		const [amount] = sepiaEffectDefinition.params.filter(
+			(candidate): candidate is NumberParamDefinition =>
+				candidate.type === "number",
+		);
+		expect(amount.key).toBe("amount");
+		expect(amount.label).toBe("Amount");
+		expect(amount.default).toBe(100);
+		expect(amount.min).toBe(0);
+		expect(amount.max).toBe(100);
+		expect(amount.step).toBe(1);
+	});
+
+	test("scanlines exposes Line height 1-4 defaulting to 1 and Darkness 0-100 defaulting to 50", () => {
+		expect(scanlinesEffectDefinition.type).toBe("scanlines");
+		expect(scanlinesEffectDefinition.name).toBe("Scanlines");
+		expect(scanlinesEffectDefinition.keywords.length).toBeGreaterThan(0);
+		const params = scanlinesEffectDefinition.params.filter(
+			(candidate): candidate is NumberParamDefinition =>
+				candidate.type === "number",
+		);
+		expect(params).toHaveLength(2);
+
+		const [height, darkness] = params;
+		expect(height.key).toBe("height");
+		expect(height.label).toBe("Line height");
+		expect(height.default).toBe(1);
+		expect(height.min).toBe(1);
+		expect(height.max).toBe(4);
+		expect(height.step).toBe(1);
+
+		expect(darkness.key).toBe("darkness");
+		expect(darkness.label).toBe("Darkness");
+		expect(darkness.default).toBe(50);
+		expect(darkness.min).toBe(0);
+		expect(darkness.max).toBe(100);
+		expect(darkness.step).toBe(1);
+	});
+
+	test("emboss exposes Strength 0-100 defaulting to 50", () => {
+		expect(embossEffectDefinition.type).toBe("emboss");
+		expect(embossEffectDefinition.name).toBe("Emboss");
+		expect(embossEffectDefinition.keywords.length).toBeGreaterThan(0);
+		const [strength] = embossEffectDefinition.params.filter(
+			(candidate): candidate is NumberParamDefinition =>
+				candidate.type === "number",
+		);
+		expect(strength.key).toBe("strength");
+		expect(strength.label).toBe("Strength");
+		expect(strength.default).toBe(50);
+		expect(strength.min).toBe(0);
+		expect(strength.max).toBe(100);
+		expect(strength.step).toBe(1);
+	});
+});
+
+describe("buildSepiaPasses", () => {
+	test("defaults to a full-strength sepia", () => {
+		const passes = sepiaPassesFor({ params: {} });
+		expect(passes).toHaveLength(1);
+		expect(passes[0].shader).toBe(STYLISE_SHADER);
+		expect(passes[0].uniforms.u_stylise).toEqual([7, 1, 0, 0]);
+	});
+
+	test("maps the 0-100 amount onto the 0..1 uniform", () => {
+		expect(
+			sepiaPassesFor({ params: { amount: 40 } })[0].uniforms.u_stylise,
+		).toEqual([7, 0.4, 0, 0]);
+		expect(
+			sepiaPassesFor({ params: { amount: 0 } })[0].uniforms.u_stylise,
+		).toEqual([7, 0, 0, 0]);
+	});
+
+	test("clamps the amount to the top of the range", () => {
+		expect(
+			sepiaPassesFor({ params: { amount: 250 } })[0].uniforms.u_stylise,
+		).toEqual([7, 1, 0, 0]);
+	});
+});
+
+describe("buildScanlinesPasses", () => {
+	test("defaults to one-pixel rows at half darkness", () => {
+		const passes = scanlinesPassesFor({ params: {} });
+		expect(passes).toHaveLength(1);
+		expect(passes[0].shader).toBe(STYLISE_SHADER);
+		expect(passes[0].uniforms.u_stylise).toEqual([8, 1, 50, 0]);
+	});
+
+	test("passes the chosen line height and darkness through", () => {
+		expect(
+			scanlinesPassesFor({ params: { height: 3, darkness: 80 } })[0].uniforms
+				.u_stylise,
+		).toEqual([8, 3, 80, 0]);
+	});
+
+	test("clamps the line height to 1-4 and the darkness to 0-100", () => {
+		expect(
+			scanlinesPassesFor({ params: { height: 0, darkness: 250 } })[0].uniforms
+				.u_stylise,
+		).toEqual([8, 1, 100, 0]);
+		expect(
+			scanlinesPassesFor({ params: { height: 9 } })[0].uniforms.u_stylise,
+		).toEqual([8, 4, 50, 0]);
+	});
+});
+
+describe("buildEmbossPasses", () => {
+	test("defaults to a strength of 50", () => {
+		const passes = embossPassesFor({ params: {} });
+		expect(passes).toHaveLength(1);
+		expect(passes[0].shader).toBe(STYLISE_SHADER);
+		expect(passes[0].uniforms.u_stylise).toEqual([9, 50, 0, 0]);
+	});
+
+	test("passes the chosen strength through and clamps it", () => {
+		expect(
+			embossPassesFor({ params: { strength: 20 } })[0].uniforms.u_stylise,
+		).toEqual([9, 20, 0, 0]);
+		expect(
+			embossPassesFor({ params: { strength: 250 } })[0].uniforms.u_stylise,
+		).toEqual([9, 100, 0, 0]);
 	});
 });
