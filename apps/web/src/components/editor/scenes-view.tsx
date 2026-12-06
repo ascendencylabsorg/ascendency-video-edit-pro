@@ -27,7 +27,7 @@ import { useEditor } from "@/editor/use-editor";
 import { ImportSceneCommand } from "@/commands/scene";
 import {
 	importTimelineFileText,
-	kindFromFileName,
+	kindFromFile,
 	MAX_TIMELINE_FILE_BYTES,
 } from "@/interchange/import-timeline-file";
 import { generateUUID } from "@/utils/id";
@@ -79,11 +79,6 @@ export function ScenesView({ children }: { children: React.ReactNode }) {
 			return;
 		}
 
-		const kind = kindFromFileName({ name: file.name });
-		if (!kind) {
-			toast.error("Choose an .otio or .fcpxml file.");
-			return;
-		}
 		if (file.size > MAX_TIMELINE_FILE_BYTES) {
 			toast.error("File is too large to import.");
 			return;
@@ -91,6 +86,11 @@ export function ScenesView({ children }: { children: React.ReactNode }) {
 
 		try {
 			const text = await file.text();
+			const kind = kindFromFile({ name: file.name, text });
+			if (!kind) {
+				toast.error("Choose an .otio or .fcpxml file.");
+				return;
+			}
 			const result = importTimelineFileText({
 				text,
 				kind,

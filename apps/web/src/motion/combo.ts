@@ -24,7 +24,15 @@ export type ComboPresetId =
 	| "rise-fall"
 	| "pulse-once"
 	| "tilt-in-out"
-	| "slide-through";
+	| "slide-through"
+	| "fade-in-out"
+	| "zoom-through"
+	| "slide-up-through"
+	| "pop-in-out"
+	| "squeeze-in-out"
+	| "drift"
+	| "heartbeat"
+	| "diagonal-through";
 
 export interface ComboPreset {
 	id: ComboPresetId;
@@ -40,6 +48,14 @@ export const COMBO_PRESETS: readonly ComboPreset[] = [
 	{ id: "pulse-once", label: "Pulse once" },
 	{ id: "tilt-in-out", label: "Tilt in-out" },
 	{ id: "slide-through", label: "Slide through" },
+	{ id: "fade-in-out", label: "Fade in-out" },
+	{ id: "zoom-through", label: "Zoom through" },
+	{ id: "slide-up-through", label: "Slide up through" },
+	{ id: "pop-in-out", label: "Pop in-out" },
+	{ id: "squeeze-in-out", label: "Squeeze in-out" },
+	{ id: "drift", label: "Drift" },
+	{ id: "heartbeat", label: "Heartbeat" },
+	{ id: "diagonal-through", label: "Diagonal through" },
 ];
 
 /** Which clips a combo lands on. */
@@ -82,6 +98,36 @@ const TILT_ANGLE = 15;
 
 /** How far the slide combo travels at either end, as a fraction of canvas width. */
 const SLIDE_WIDTH = 0.6;
+
+/** How far the zoom-through combo pulls back before it arrives, as a fraction of rest. */
+const ZOOM_THROUGH_PULL_BACK = 0.8;
+
+/** How far the zoom-through combo pushes past rest as it leaves. */
+const ZOOM_THROUGH_PUSH_IN = 1.2;
+
+/** How far the slide-up-through combo starts below and ends above rest, as a fraction of canvas height. */
+const SLIDE_UP_HEIGHT = 0.3;
+
+/** How small the pop combo starts and ends, as a fraction of rest. */
+const POP_SCALE = 0.3;
+
+/** How far the pop combo overshoots rest on the way in and out. */
+const POP_OVERSHOOT = 1.1;
+
+/** How thin the squeeze combo starts and ends, as a fraction of rest. */
+const SQUEEZE_SCALE = 0.1;
+
+/** How far the drift combo wanders at either end, as a fraction of canvas width. */
+const DRIFT_WIDTH = 0.05;
+
+/** How far the heartbeat combo swells above rest on each beat. */
+const HEARTBEAT_SCALE = 1.12;
+
+/** How far the diagonal-through combo travels at either end, as a fraction of canvas width. */
+const DIAGONAL_WIDTH = 0.3;
+
+/** How far the diagonal-through combo travels at either end, as a fraction of canvas height. */
+const DIAGONAL_HEIGHT = 0.3;
 
 /** The animated property paths, in the order plans are returned. */
 const COMBO_PATH_ORDER: readonly MotionPath[] = [
@@ -165,6 +211,26 @@ function comboValues({
 	const riseStartY = resting.positionY + RISE_HEIGHT * canvasSize.height;
 	const slideStartX = resting.positionX - SLIDE_WIDTH * canvasSize.width;
 	const slideEndX = resting.positionX + SLIDE_WIDTH * canvasSize.width;
+	const zoomThroughPullBackX = resting.scaleX * ZOOM_THROUGH_PULL_BACK;
+	const zoomThroughPullBackY = resting.scaleY * ZOOM_THROUGH_PULL_BACK;
+	const zoomThroughPushInX = resting.scaleX * ZOOM_THROUGH_PUSH_IN;
+	const zoomThroughPushInY = resting.scaleY * ZOOM_THROUGH_PUSH_IN;
+	const slideUpStartY = resting.positionY + SLIDE_UP_HEIGHT * canvasSize.height;
+	const slideUpEndY = resting.positionY - SLIDE_UP_HEIGHT * canvasSize.height;
+	const popStartX = resting.scaleX * POP_SCALE;
+	const popStartY = resting.scaleY * POP_SCALE;
+	const popOvershootX = resting.scaleX * POP_OVERSHOOT;
+	const popOvershootY = resting.scaleY * POP_OVERSHOOT;
+	const squeezeStartX = resting.scaleX * SQUEEZE_SCALE;
+	const driftStartX = resting.positionX - DRIFT_WIDTH * canvasSize.width;
+	const driftEndX = resting.positionX + DRIFT_WIDTH * canvasSize.width;
+	const heartbeatPeakX = resting.scaleX * HEARTBEAT_SCALE;
+	const heartbeatPeakY = resting.scaleY * HEARTBEAT_SCALE;
+	const diagonalStartX = resting.positionX - DIAGONAL_WIDTH * canvasSize.width;
+	const diagonalEndX = resting.positionX + DIAGONAL_WIDTH * canvasSize.width;
+	const diagonalStartY =
+		resting.positionY - DIAGONAL_HEIGHT * canvasSize.height;
+	const diagonalEndY = resting.positionY + DIAGONAL_HEIGHT * canvasSize.height;
 
 	switch (preset) {
 		case "zoom-in-out":
@@ -284,6 +350,120 @@ function comboValues({
 					{ at: 0.3, value: resting.positionX },
 					{ at: 0.7, value: resting.positionX },
 					{ at: 1, value: slideEndX },
+				],
+			};
+		case "fade-in-out":
+			return {
+				opacity: [
+					{ at: 0, value: 0 },
+					{ at: 0.25, value: 1 },
+					{ at: 0.75, value: 1 },
+					{ at: 1, value: 0 },
+				],
+			};
+		case "zoom-through":
+			return {
+				"transform.scaleX": [
+					{ at: 0, value: zoomThroughPullBackX },
+					{ at: 0.3, value: resting.scaleX },
+					{ at: 0.7, value: resting.scaleX },
+					{ at: 1, value: zoomThroughPushInX },
+				],
+				"transform.scaleY": [
+					{ at: 0, value: zoomThroughPullBackY },
+					{ at: 0.3, value: resting.scaleY },
+					{ at: 0.7, value: resting.scaleY },
+					{ at: 1, value: zoomThroughPushInY },
+				],
+				opacity: [
+					{ at: 0, value: 0 },
+					{ at: 0.3, value: 1 },
+					{ at: 0.7, value: 1 },
+					{ at: 1, value: 0 },
+				],
+			};
+		case "slide-up-through":
+			return {
+				"transform.positionY": [
+					{ at: 0, value: slideUpStartY },
+					{ at: 0.3, value: resting.positionY },
+					{ at: 0.7, value: resting.positionY },
+					{ at: 1, value: slideUpEndY },
+				],
+			};
+		case "pop-in-out":
+			return {
+				"transform.scaleX": [
+					{ at: 0, value: popStartX },
+					{ at: 0.2, value: popOvershootX },
+					{ at: 0.3, value: resting.scaleX },
+					{ at: 0.7, value: resting.scaleX },
+					{ at: 0.8, value: popOvershootX },
+					{ at: 1, value: popStartX },
+				],
+				"transform.scaleY": [
+					{ at: 0, value: popStartY },
+					{ at: 0.2, value: popOvershootY },
+					{ at: 0.3, value: resting.scaleY },
+					{ at: 0.7, value: resting.scaleY },
+					{ at: 0.8, value: popOvershootY },
+					{ at: 1, value: popStartY },
+				],
+			};
+		case "squeeze-in-out":
+			return {
+				"transform.scaleX": [
+					{ at: 0, value: squeezeStartX },
+					{ at: 0.3, value: resting.scaleX },
+					{ at: 0.7, value: resting.scaleX },
+					{ at: 1, value: squeezeStartX },
+				],
+				opacity: [
+					{ at: 0, value: 0 },
+					{ at: 0.3, value: 1 },
+					{ at: 0.7, value: 1 },
+					{ at: 1, value: 0 },
+				],
+			};
+		case "drift":
+			return {
+				"transform.positionX": [
+					{ at: 0, value: driftStartX },
+					{ at: 1, value: driftEndX },
+				],
+			};
+		case "heartbeat":
+			return {
+				"transform.scaleX": [
+					{ at: 0, value: resting.scaleX },
+					{ at: 0.15, value: heartbeatPeakX },
+					{ at: 0.3, value: resting.scaleX },
+					{ at: 0.45, value: heartbeatPeakX },
+					{ at: 0.6, value: resting.scaleX },
+					{ at: 1, value: resting.scaleX },
+				],
+				"transform.scaleY": [
+					{ at: 0, value: resting.scaleY },
+					{ at: 0.15, value: heartbeatPeakY },
+					{ at: 0.3, value: resting.scaleY },
+					{ at: 0.45, value: heartbeatPeakY },
+					{ at: 0.6, value: resting.scaleY },
+					{ at: 1, value: resting.scaleY },
+				],
+			};
+		case "diagonal-through":
+			return {
+				"transform.positionX": [
+					{ at: 0, value: diagonalStartX },
+					{ at: 0.3, value: resting.positionX },
+					{ at: 0.7, value: resting.positionX },
+					{ at: 1, value: diagonalEndX },
+				],
+				"transform.positionY": [
+					{ at: 0, value: diagonalStartY },
+					{ at: 0.3, value: resting.positionY },
+					{ at: 0.7, value: resting.positionY },
+					{ at: 1, value: diagonalEndY },
 				],
 			};
 	}

@@ -1,13 +1,31 @@
 "use client";
 
 import type { MaskableElement } from "@/timeline";
+import type { TimelineElement } from "@/timeline";
 import type { Mask, MaskType, TextMask } from "@/masks/types";
 import type { NumberParamDefinition, SelectParamDefinition } from "@/params";
+import type { AnimationPath, ElementAnimations } from "@/animation/types";
+import type { MediaTime } from "@/wasm";
+import {
+	buildMaskParamPath,
+	parseMaskParamPath,
+	resolveMaskParamsAtTime,
+} from "@/animation";
+import { getElementKeyframes } from "@/animation/keyframe-query";
+import { BatchCommand } from "@/commands";
+import { RemoveMaskCommand } from "@/commands/timeline/element/masks";
+import {
+	RemoveMaskParamKeyframeCommand,
+	UpsertMaskParamKeyframeCommand,
+} from "@/commands/timeline/element/keyframes";
 import {
 	buildDefaultMaskInstance,
 	getMaskDefinition,
 	getMaskDefinitionsForMenu,
 } from "@/masks";
+import { KeyframeToggle } from "@/components/editor/panels/properties/components/keyframe-toggle";
+import { useKeyframedParamProperty } from "@/components/editor/panels/properties/hooks/use-keyframed-param-property";
+import { useElementPlayhead } from "@/components/editor/panels/properties/hooks/use-element-playhead";
 import { useEditor } from "@/editor/use-editor";
 import { useElementPreview } from "@/timeline/hooks/use-element-preview";
 import { useMenuPreview } from "@/editor/use-menu-preview";
@@ -77,6 +95,11 @@ type MaskItemProps = {
 	trackId: string;
 	elementId: string;
 	mask: Mask;
+	maskIndex: number;
+	baseMasks: Mask[];
+	animations: ElementAnimations | undefined;
+	localTime: MediaTime;
+	isPlayheadWithinElementRange: boolean;
 	previewParam: (key: string) => (value: number | string | boolean) => void;
 	onCommit: () => void;
 };
@@ -135,6 +158,10 @@ export function MasksTab({ element, trackId }: MasksTabProps) {
 			fallback: element,
 		});
 	const maskDefs = getMaskDefinitionsForMenu();
+	const { localTime, isPlayheadWithinElementRange } = useElementPlayhead({
+		startTime: element.startTime,
+		duration: element.duration,
+	});
 	const tracks = useEditor(
 		(e) => e.timeline.getPreviewTracks() ?? e.scenes.getActiveScene().tracks,
 	);
@@ -305,18 +332,32 @@ export function MasksTab({ element, trackId }: MasksTabProps) {
 			{masks.length === 0 ? (
 				<EmptyView onAddMask={() => setIsDropdownOpen(true)} />
 			) : (
-				masks.map((mask, index) => (
-					<MaskItem
-						key={mask.id}
-						trackId={trackId}
-						elementId={element.id}
-						mask={renderMasks[index] ?? mask}
-						previewParam={(paramKey) =>
-							previewMaskParam({ index, key: paramKey })
-						}
-						onCommit={commit}
-					/>
-				))
+				masks.map((mask, index) => {
+					const baseMask = renderMasks[index] ?? mask;
+					const displayMask = resolveMaskParamsAtTime({
+						mask: baseMask,
+						animations: renderElement.animations,
+						localTime,
+					});
+
+					return (
+						<MaskItem
+							key={mask.id}
+							trackId={trackId}
+							elementId={element.id}
+							mask={displayMask}
+							maskIndex={index}
+							baseMasks={renderMasks}
+							animations={renderElement.animations}
+							localTime={localTime}
+							isPlayheadWithinElementRange={isPlayheadWithinElementRange}
+							previewParam={(paramKey) =>
+								previewMaskParam({ index, key: paramKey })
+							}
+							onCommit={commit}
+						/>
+					);
+				})
 			)}
 		</div>
 	);
@@ -326,11 +367,46 @@ function MaskItem({
 	trackId,
 	elementId,
 	mask,
+	maskIndex,
+	baseMasks,
+	animations,
+	localTime,
+	isPlayheadWithinElementRange,
 	previewParam,
 	onCommit,
 }: MaskItemProps) {
 	const editor = useEditor();
 	const definition = getMaskDefinition(mask.type);
+
+	const removeMask = () => {
+		const keyframeCommands = getElementKeyframes({ animations }).flatMap(
+			(keyframe) => {
+				const target = parseMaskParamPath({
+					propertyPath: keyframe.propertyPath,
+				});
+				if (target?.maskId !== mask.id) {
+					return [];
+				}
+
+				return [
+					new RemoveMaskParamKeyframeCommand({
+						trackId,
+						elementId,
+						maskId: mask.id,
+						paramKey: target.paramKey,
+						keyframeId: keyframe.id,
+					}),
+				];
+			},
+		);
+
+		editor.command.execute({
+			command: new BatchCommand([
+				...keyframeCommands,
+				new RemoveMaskCommand({ trackId, elementId, maskId: mask.id }),
+			]),
+		});
+	};
 
 	return (
 		<Section sectionKey={`mask-item:${mask.id}`} showTopBorder={false}>
@@ -357,13 +433,7 @@ function MaskItem({
 							variant="ghost"
 							size="icon"
 							aria-label={`Remove ${definition.name} mask`}
-							onClick={() =>
-								editor.timeline.removeMask({
-									trackId,
-									elementId,
-									maskId: mask.id,
-								})
-							}
+							onClick={removeMask}
 						>
 							<HugeiconsIcon icon={Delete02Icon} />
 						</Button>
@@ -383,6 +453,13 @@ function MaskItem({
 					definition={definition}
 					previewParam={previewParam}
 					onCommit={onCommit}
+					trackId={trackId}
+					elementId={elementId}
+					baseMasks={baseMasks}
+					maskIndex={maskIndex}
+					animations={animations}
+					localTime={localTime}
+					isPlayheadWithinElementRange={isPlayheadWithinElementRange}
 				/>
 			</SectionContent>
 		</Section>
@@ -394,11 +471,25 @@ function MaskParamsFields({
 	definition,
 	previewParam,
 	onCommit,
+	trackId,
+	elementId,
+	baseMasks,
+	maskIndex,
+	animations,
+	localTime,
+	isPlayheadWithinElementRange,
 }: {
 	mask: Mask;
 	definition: RegisteredMaskDefinition;
 	previewParam: PreviewParamHandler;
 	onCommit: () => void;
+	trackId: string;
+	elementId: string;
+	baseMasks: Mask[];
+	maskIndex: number;
+	animations: ElementAnimations | undefined;
+	localTime: MediaTime;
+	isPlayheadWithinElementRange: boolean;
 }) {
 	const featherParam = getNumberParamDefinition({
 		definition,
@@ -414,6 +505,46 @@ function MaskParamsFields({
 	const strokeAlignParam = definition.params.find(
 		(param): param is SelectParamDefinition<string> =>
 			param.key === "strokeAlign" && param.type === "select",
+	);
+
+	const buildBaseUpdates =
+		(key: string) =>
+		({ value }: { value: number | string | boolean }) => ({
+			masks: baseMasks.map((existingMask, index) =>
+				index === maskIndex
+					? withPreviewedMaskParam({ mask: existingMask, key, value })
+					: existingMask,
+			),
+		});
+
+	const numberField = ({
+		param,
+		value,
+		icon,
+		className,
+	}: {
+		param: NumberParamDefinition;
+		value: number;
+		icon?: React.ReactNode;
+		className?: string;
+	}) => (
+		<KeyframedMaskNumberField
+			param={param}
+			value={value}
+			icon={icon}
+			className={className}
+			maskId={mask.id}
+			keyframePath={buildMaskParamPath({
+				maskId: mask.id,
+				paramKey: param.key,
+			})}
+			animations={animations}
+			localTime={localTime}
+			isPlayheadWithinElementRange={isPlayheadWithinElementRange}
+			trackId={trackId}
+			elementId={elementId}
+			buildBaseUpdates={buildBaseUpdates(param.key)}
+		/>
 	);
 
 	return (
@@ -434,34 +565,30 @@ function MaskParamsFields({
 				"centerY" in mask.params && (
 					<SectionField label="Position">
 						<div className="flex items-center gap-2">
-							<MaskNumberField
-								className="flex-1"
-								icon="X"
-								param={getNumberParamDefinition({
+							{numberField({
+								className: "flex-1",
+								icon: "X",
+								param: getNumberParamDefinition({
 									definition,
 									key: "centerX",
-								})}
-								value={getMaskNumber({
+								}),
+								value: getMaskNumber({
 									params: mask.params,
 									key: "centerX",
-								})}
-								onPreview={previewNumberParam("centerX")}
-								onCommit={onCommit}
-							/>
-							<MaskNumberField
-								className="flex-1"
-								icon="Y"
-								param={getNumberParamDefinition({
+								}),
+							})}
+							{numberField({
+								className: "flex-1",
+								icon: "Y",
+								param: getNumberParamDefinition({
 									definition,
 									key: "centerY",
-								})}
-								value={getMaskNumber({
+								}),
+								value: getMaskNumber({
 									params: mask.params,
 									key: "centerY",
-								})}
-								onPreview={previewNumberParam("centerY")}
-								onCommit={onCommit}
-							/>
+								}),
+							})}
 						</div>
 					</SectionField>
 				)}
@@ -471,34 +598,30 @@ function MaskParamsFields({
 				"height" in mask.params && (
 					<SectionField label="Size">
 						<div className="flex items-center gap-2">
-							<MaskNumberField
-								className="flex-1"
-								icon="W"
-								param={getNumberParamDefinition({
+							{numberField({
+								className: "flex-1",
+								icon: "W",
+								param: getNumberParamDefinition({
 									definition,
 									key: "width",
-								})}
-								value={getMaskNumber({
+								}),
+								value: getMaskNumber({
 									params: mask.params,
 									key: "width",
-								})}
-								onPreview={previewNumberParam("width")}
-								onCommit={onCommit}
-							/>
-							<MaskNumberField
-								className="flex-1"
-								icon="H"
-								param={getNumberParamDefinition({
+								}),
+							})}
+							{numberField({
+								className: "flex-1",
+								icon: "H",
+								param: getNumberParamDefinition({
 									definition,
 									key: "height",
-								})}
-								value={getMaskNumber({
+								}),
+								value: getMaskNumber({
 									params: mask.params,
 									key: "height",
-								})}
-								onPreview={previewNumberParam("height")}
-								onCommit={onCommit}
-							/>
+								}),
+							})}
 						</div>
 					</SectionField>
 				)}
@@ -506,90 +629,82 @@ function MaskParamsFields({
 			{definition.features.sizeMode === "height-only" &&
 				"height" in mask.params && (
 					<SectionField label="Height">
-						<MaskNumberField
-							icon="H"
-							param={getNumberParamDefinition({
+						{numberField({
+							icon: "H",
+							param: getNumberParamDefinition({
 								definition,
 								key: "height",
-							})}
-							value={getMaskNumber({
+							}),
+							value: getMaskNumber({
 								params: mask.params,
 								key: "height",
-							})}
-							onPreview={previewNumberParam("height")}
-							onCommit={onCommit}
-						/>
+							}),
+						})}
 					</SectionField>
 				)}
 
 			{definition.features.sizeMode === "width-only" &&
 				"width" in mask.params && (
 					<SectionField label="Width">
-						<MaskNumberField
-							icon="W"
-							param={getNumberParamDefinition({
+						{numberField({
+							icon: "W",
+							param: getNumberParamDefinition({
 								definition,
 								key: "width",
-							})}
-							value={getMaskNumber({
+							}),
+							value: getMaskNumber({
 								params: mask.params,
 								key: "width",
-							})}
-							onPreview={previewNumberParam("width")}
-							onCommit={onCommit}
-						/>
+							}),
+						})}
 					</SectionField>
 				)}
 
 			{definition.features.sizeMode === "uniform" && "scale" in mask.params && (
 				<SectionField label="Scale">
-					<MaskNumberField
-						icon={
-							isTextMask(mask) ? <HugeiconsIcon icon={ArrowExpandIcon} /> : "S"
-						}
-						param={getNumberParamDefinition({
+					{numberField({
+						icon: isTextMask(mask) ? (
+							<HugeiconsIcon icon={ArrowExpandIcon} />
+						) : (
+							"S"
+						),
+						param: getNumberParamDefinition({
 							definition,
 							key: "scale",
-						})}
-						value={getMaskNumber({
+						}),
+						value: getMaskNumber({
 							params: mask.params,
 							key: "scale",
-						})}
-						onPreview={previewNumberParam("scale")}
-						onCommit={onCommit}
-					/>
+						}),
+					})}
 				</SectionField>
 			)}
 
 			{definition.features.hasRotation && "rotation" in mask.params && (
 				<SectionField label="Rotation">
-					<MaskNumberField
-						icon={<HugeiconsIcon icon={RotateClockwiseIcon} />}
-						param={getNumberParamDefinition({
+					{numberField({
+						icon: <HugeiconsIcon icon={RotateClockwiseIcon} />,
+						param: getNumberParamDefinition({
 							definition,
 							key: "rotation",
-						})}
-						value={getMaskNumber({
+						}),
+						value: getMaskNumber({
 							params: mask.params,
 							key: "rotation",
-						})}
-						onPreview={previewNumberParam("rotation")}
-						onCommit={onCommit}
-					/>
+						}),
+					})}
 				</SectionField>
 			)}
 
 			<SectionField label="Feather">
-				<MaskNumberField
-					icon={<HugeiconsIcon icon={FeatherIcon} />}
-					param={featherParam}
-					value={getMaskNumber({
+				{numberField({
+					icon: <HugeiconsIcon icon={FeatherIcon} />,
+					param: featherParam,
+					value: getMaskNumber({
 						params: mask.params,
 						key: "feather",
-					})}
-					onPreview={previewNumberParam("feather")}
-					onCommit={onCommit}
-				/>
+					}),
+				})}
 			</SectionField>
 
 			<SectionField label="Stroke">
@@ -831,6 +946,103 @@ function MaskNumberField({
 			onScrub={previewFromDisplay}
 			onScrubEnd={onCommit}
 		/>
+	);
+}
+
+function KeyframedMaskNumberField({
+	param,
+	value,
+	maskId,
+	keyframePath,
+	animations,
+	localTime,
+	isPlayheadWithinElementRange,
+	trackId,
+	elementId,
+	buildBaseUpdates,
+	icon,
+	className,
+}: {
+	param: NumberParamDefinition;
+	value: number;
+	maskId: string;
+	keyframePath: AnimationPath;
+	animations: ElementAnimations | undefined;
+	localTime: MediaTime;
+	isPlayheadWithinElementRange: boolean;
+	trackId: string;
+	elementId: string;
+	buildBaseUpdates: ({
+		value,
+	}: {
+		value: number | string | boolean;
+	}) => Partial<TimelineElement>;
+	icon?: React.ReactNode;
+	className?: string;
+}) {
+	const editor = useEditor();
+	const animatedParam = useKeyframedParamProperty({
+		param,
+		trackId,
+		elementId,
+		animations,
+		propertyPath: keyframePath,
+		localTime,
+		isPlayheadWithinElementRange,
+		resolvedValue: value,
+		buildBaseUpdates,
+	});
+
+	// Mask paths have their own keyframe commands, so the toggle does not go
+	// through the generic keyframe command (which only resolves element,
+	// graphic and effect paths).
+	const toggleKeyframe = () => {
+		if (!isPlayheadWithinElementRange) {
+			return;
+		}
+
+		if (animatedParam.keyframeIdAtTime) {
+			editor.command.execute({
+				command: new RemoveMaskParamKeyframeCommand({
+					trackId,
+					elementId,
+					maskId,
+					paramKey: param.key,
+					keyframeId: animatedParam.keyframeIdAtTime,
+				}),
+			});
+			return;
+		}
+
+		editor.command.execute({
+			command: new UpsertMaskParamKeyframeCommand({
+				trackId,
+				elementId,
+				maskId,
+				paramKey: param.key,
+				time: localTime,
+				value,
+			}),
+		});
+	};
+
+	return (
+		<div className={cn("flex min-w-0 items-center gap-1", className)}>
+			<KeyframeToggle
+				isActive={animatedParam.isKeyframedAtTime}
+				isDisabled={!isPlayheadWithinElementRange}
+				title={`Toggle ${param.label.toLowerCase()} keyframe`}
+				onToggle={toggleKeyframe}
+			/>
+			<MaskNumberField
+				className="flex-1"
+				param={param}
+				value={value}
+				icon={icon}
+				onPreview={animatedParam.onPreview}
+				onCommit={animatedParam.onCommit}
+			/>
+		</div>
 	);
 }
 

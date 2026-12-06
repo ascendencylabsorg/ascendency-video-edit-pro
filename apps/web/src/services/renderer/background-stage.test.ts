@@ -132,6 +132,67 @@ test("real canvas blur preserves a solid background at image edges", () => {
 	}
 });
 
+test("removal returns a canvas whose background is transparent, not an opaque fill", () => {
+	const source = sourceCanvas({ width: 2, height: 1 });
+	const result = compositeBackground({
+		source, mask: { data: new Float32Array([1, 0]), width: 2, height: 1 },
+		params: { ...DEFAULT_BACKGROUND_PARAMETERS, remove: 1 },
+	});
+	const context = result.getContext("2d");
+	if (!context) throw new Error("Test needs a 2D canvas");
+	const pixels = context.getImageData(0, 0, 2, 1).data;
+	expect([pixels[3], pixels[7]]).toEqual([255, 0]);
+});
+
+test("removal alone is not bypassed by the resolve stage, and the canvas it returns keeps its transparency", async () => {
+	registerDefaultEffects();
+	// Person on pixel 0, background on pixel 1.
+	infer.mockResolvedValue({ data: new Float32Array([1, 0]), width: 2, height: 1 });
+	const frame = sourceCanvas({ width: 2, height: 1 });
+	const file = new File([], "clip.mp4");
+	const decoded = spyOn(videoCache, "getFrameAt").mockResolvedValue({
+		canvas: frame, timestamp: 0.1, duration: 1, contentVersion: 7,
+	});
+	const effect = {
+		id: "background",
+		type: "background",
+		enabled: true,
+		// Every other amount is neutral, so only removal is work here.
+		params: {
+			remove: 1,
+			blur: 0,
+			dim: 0,
+			desaturate: 0,
+			subjectExposure: 0,
+			subjectContrast: 0,
+		},
+	};
+	const video = new VideoNode({
+		mediaId: "clip", file, url: "blob:clip", duration: 10, timeOffset: 0,
+		trimStart: 0, trimEnd: 0, opacity: 1, effects: [effect],
+		transform: { scaleX: 1, scaleY: 1, position: { x: 0, y: 0 }, rotate: 0 },
+	});
+	const root = new RootNode({ duration: 10 }).add(video);
+	// Resolution/descriptor code only needs dimensions, not a GPU instance.
+	// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+	const renderer = { width: 2, height: 1 } as CanvasRenderer;
+	try {
+		await resolveRenderTree({ node: root, renderer, time: 0.1 });
+		const source = video.resolved?.source;
+		if (!(source instanceof OffscreenCanvas)) throw new Error("Expected a composited canvas");
+		expect(source).not.toBe(frame);
+		expect(infer).toHaveBeenCalledTimes(1);
+		const context = source.getContext("2d");
+		if (!context) throw new Error("Test needs a 2D canvas");
+		const pixels = context.getImageData(0, 0, 2, 1).data;
+		// Not painted over an opaque fill: the background pixel is fully transparent.
+		expect([pixels[3], pixels[7]]).toEqual([255, 0]);
+		expect([...pixels.subarray(0, 3)]).toEqual([200, 0, 0]);
+	} finally {
+		decoded.mockRestore();
+	}
+});
+
 test("shared render resolution passes treated pixels to the WASM texture descriptor and bypasses disabled effects", async () => {
 	registerDefaultEffects();
 	const source = sourceCanvas();
@@ -139,7 +200,7 @@ test("shared render resolution passes treated pixels to the WASM texture descrip
 	const decoded = spyOn(videoCache, "getFrameAt").mockResolvedValue({
 		canvas: source, timestamp: 0.1, duration: 1, contentVersion: 7,
 	});
-	const effect = { id: "background", type: "background", enabled: true, params: { dim: 0.5 } };
+	const effect = { id: "background", type: "background", enabled: true, params: { dim: 0.5, remove: 0 } };
 	const video = new VideoNode({
 		mediaId: "clip", file, url: "blob:clip", duration: 10, timeOffset: 0,
 		trimStart: 0, trimEnd: 0, opacity: 1, effects: [effect],
@@ -171,6 +232,10 @@ test("shared render resolution passes treated pixels to the WASM texture descrip
 		await resolveRenderTree({ node: root, renderer, time: 0.2 });
 		expect(video.resolved?.source).toBe(source);
 		expect(infer).toHaveBeenCalledTimes(1);
+		// Removal alone is work for the stage even when every other amount is zero.
+		effect.params.remove = 1;
+		await resolveRenderTree({ node: root, renderer, time: 0.2 });
+		expect(video.resolved?.source).not.toBe(source);
 	} finally {
 		decoded.mockRestore();
 	}
