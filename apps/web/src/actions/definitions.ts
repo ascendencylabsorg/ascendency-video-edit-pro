@@ -146,6 +146,10 @@ export const ACTIONS = {
 		description: "Freeze frame",
 		category: "selection",
 	},
+	"extend-shot": {
+		description: "Extend",
+		category: "selection",
+	},
 	"toggle-elements-muted-selected": {
 		description: "Mute/unmute selected elements",
 		category: "selection",

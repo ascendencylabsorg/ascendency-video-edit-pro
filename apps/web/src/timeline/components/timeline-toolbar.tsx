@@ -65,6 +65,7 @@ import {
 	Chart03Icon,
 	Unlink02Icon,
 	Clock01Icon,
+	ArrowRight01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { OcRippleIcon } from "@/components/icons";
@@ -280,6 +281,14 @@ function ToolbarLeftSection() {
 							action="freeze-frame"
 							onClick={({ event }) =>
 								handleAction({ action: "freeze-frame", event })
+							}
+						/>
+						<ToolbarButton
+							icon={<HugeiconsIcon icon={ArrowRight01Icon} />}
+							tooltip="Extend: hold the last frame"
+							action="extend-shot"
+							onClick={({ event }) =>
+								handleAction({ action: "extend-shot", event })
 							}
 						/>
 						<FreezeLengthSelect />
