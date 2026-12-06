@@ -30,6 +30,12 @@ import {
 	saveRecipes,
 	type Recipe,
 } from "@/recipes/recipes";
+import {
+	filterGallery,
+	GALLERY_RECIPES,
+	RECIPE_CATEGORIES,
+	type RecipeCategoryId,
+} from "@/recipes/gallery";
 
 /**
  * A recipe is a look plus the animations that come with it, saved as an open file. This lists the
@@ -48,6 +54,14 @@ export function RecipesSection({
 	const [recipes, setRecipes] = useState<Recipe[]>(() => loadRecipes());
 	const effects = element.effects ?? [];
 	const canSave = effects.length > 0 && name.trim().length > 0;
+	const [galleryCategory, setGalleryCategory] =
+		useState<RecipeCategoryId | null>(null);
+	const [gallerySearch, setGallerySearch] = useState("");
+	const galleryRecipes = filterGallery({
+		recipes: GALLERY_RECIPES,
+		categoryId: galleryCategory,
+		search: gallerySearch,
+	});
 
 	const trackTargets = () => {
 		const track = findTrackInSceneTracks({
@@ -151,6 +165,69 @@ export function RecipesSection({
 				<SectionTitle>Recipes</SectionTitle>
 			</SectionHeader>
 			<SectionContent className="flex flex-col gap-3">
+				<SectionField label="Gallery">
+					<div className="flex flex-wrap gap-1">
+						<Button
+							type="button"
+							variant={galleryCategory === null ? "secondary" : "ghost"}
+							size="sm"
+							onClick={() => setGalleryCategory(null)}
+						>
+							All
+						</Button>
+						{RECIPE_CATEGORIES.map((category) => (
+							<Button
+								key={category.id}
+								type="button"
+								variant={
+									galleryCategory === category.id ? "secondary" : "ghost"
+								}
+								size="sm"
+								onClick={() => setGalleryCategory(category.id)}
+							>
+								{category.label}
+							</Button>
+						))}
+					</div>
+				</SectionField>
+				<Input
+					aria-label="Search looks"
+					placeholder="Search looks"
+					value={gallerySearch}
+					onChange={(event) => setGallerySearch(event.target.value)}
+					className="h-8"
+				/>
+				{galleryRecipes.length === 0 ? (
+					<p className="text-muted-foreground text-xs">No looks match.</p>
+				) : (
+					<ul className="flex flex-col gap-1">
+						{galleryRecipes.map((recipe) => (
+							<li key={recipe.id} className="flex items-center gap-2">
+								<span className="min-w-0 flex-1 truncate text-xs">
+									{recipe.name}
+								</span>
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									className="h-8 text-xs"
+									onClick={() => handleApply({ recipe, scope: "clip" })}
+								>
+									This clip
+								</Button>
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									className="h-8 text-xs"
+									onClick={() => handleApply({ recipe, scope: "track" })}
+								>
+									Whole track
+								</Button>
+							</li>
+						))}
+					</ul>
+				)}
 				<ul className="flex flex-col gap-1">
 					{[...BUILT_IN_RECIPES, ...recipes].map((recipe) => {
 						const isSaved = recipes.some(
