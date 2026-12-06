@@ -24,8 +24,26 @@ pub struct CanvasClearDescriptor {
 pub enum FrameItemDescriptor {
     Layer(LayerDescriptor),
     SceneEffect {
+        // The web app sends camelCase; the snake_case alias keeps older JSON readable.
+        #[serde(rename = "effectPassGroups", alias = "effect_pass_groups")]
         effect_pass_groups: Vec<Vec<EffectPassDescriptor>>,
     },
+    Transition {
+        #[serde(rename = "presetId")]
+        preset_id: String,
+        progress: f32,
+        #[serde(default)]
+        params: Vec<TransitionParamDescriptor>,
+        from: Vec<LayerDescriptor>,
+        to: Vec<LayerDescriptor>,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TransitionParamDescriptor {
+    pub name: String,
+    pub value: Vec<f32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -50,6 +68,13 @@ pub struct QuadTransformDescriptor {
     pub rotation_degrees: f32,
     pub flip_x: bool,
     pub flip_y: bool,
+    /// Source-texture-space crop bounds `[u0, v0, u1, v1]`.
+    #[serde(default = "full_crop")]
+    pub crop: [f32; 4],
+}
+
+fn full_crop() -> [f32; 4] {
+    [0.0, 0.0, 1.0, 1.0]
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

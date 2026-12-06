@@ -55,7 +55,7 @@ export const cinematicLookEffectDefinition: EffectDefinition = {
 			default: DEFAULT_LOOK,
 			options: LOOKS.map((look) => ({ value: lookKey(look), label: look.name })),
 		},
-		{ key: "strength", label: "Strength", type: "number", default: 1, min: 0, max: 1, step: 0.01, unit: "percent" },
+		{ key: "strength", label: "Intensity", type: "number", default: 1, min: 0, max: 100, step: 1, displayMultiplier: 100 },
 		slider({ key: "exposure", label: "Exposure", min: -2, max: 2 }),
 		slider({ key: "temperature", label: "Temperature", min: -1, max: 1 }),
 		slider({ key: "tint", label: "Tint", min: -1, max: 1 }),

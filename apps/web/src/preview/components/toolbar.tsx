@@ -4,15 +4,25 @@ import { useState, useEffect } from "react";
 import { useEditor } from "@/editor/use-editor";
 import { formatTimecode } from "opencut-wasm";
 import { invokeAction } from "@/actions";
+import { tooltipWithShortcut } from "@/actions/shortcut-label";
 import { EditableTimecode } from "@/components/editable-timecode";
 import { Button } from "@/components/ui/button";
 import {
+	CursorIcon,
 	FullScreenIcon,
+	HandGripIcon,
+	MagnetIcon,
 	PauseIcon,
 	PlayIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Separator } from "@/components/ui/separator";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipProvider,
+	TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
 	Select,
 	SelectTrigger,
@@ -24,6 +34,7 @@ import { PREVIEW_ZOOM_PRESETS } from "@/preview/zoom";
 import { usePreviewViewport } from "./preview-viewport";
 import { GridPopover } from "./guide-popover";
 import { usePreviewStore } from "@/preview/preview-store";
+import { WIPE_DEFAULT } from "@/preview/wipe";
 import type { MediaTime } from "@/wasm";
 
 export function PreviewToolbar({
@@ -36,6 +47,9 @@ export function PreviewToolbar({
 			<TimecodeDisplay />
 			<PlayPauseButton />
 			<div className="justify-self-end flex items-center gap-2.5">
+				<CompareToggle />
+				<SplitToggle />
+				<CanvasToolToggle />
 				<ZoomSelect />
 				<Separator orientation="vertical" className="h-4" />
 				{/* v0.4.0 */}
@@ -95,6 +109,104 @@ function TimecodeDisplay() {
 				})}
 			</span>
 		</div>
+	);
+}
+
+function CompareToggle() {
+	const showOriginal = usePreviewStore((state) => state.showOriginal);
+	const setShowOriginal = usePreviewStore((state) => state.setShowOriginal);
+
+	return (
+		<div className="flex items-center gap-1.5">
+			<Button
+				variant={showOriginal ? "secondary" : "ghost"}
+				size="sm"
+				aria-pressed={showOriginal}
+				title="Show the original without effects"
+				onClick={() => setShowOriginal({ value: !showOriginal })}
+			>
+				Compare
+			</Button>
+			{showOriginal && (
+				<span className="text-muted-foreground text-xs">Original</span>
+			)}
+		</div>
+	);
+}
+
+function SplitToggle() {
+	const wipe = usePreviewStore((state) => state.wipe);
+	const setWipe = usePreviewStore((state) => state.setWipe);
+	const isSplit = wipe !== null;
+
+	return (
+		<Button
+			variant={isSplit ? "secondary" : "ghost"}
+			size="sm"
+			aria-pressed={isSplit}
+			title="Drag the line to compare before and after"
+			onClick={() => setWipe({ value: isSplit ? null : WIPE_DEFAULT })}
+		>
+			Split
+		</Button>
+	);
+}
+
+function CanvasToolToggle() {
+	const canvasTool = usePreviewStore((state) => state.canvasTool);
+	const snapToAxis = usePreviewStore((state) => state.snapToAxis);
+	const previewAxisTooltip = tooltipWithShortcut({
+		label: "Preview axis",
+		keys: ["shift+s"],
+	});
+
+	return (
+		<TooltipProvider delayDuration={500}>
+			<div className="flex items-center gap-1">
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<Button
+							variant={canvasTool === "move" ? "secondary" : "ghost"}
+							size="icon"
+							aria-pressed={canvasTool === "move"}
+							aria-label="Move (V)"
+							onClick={() => invokeAction("canvas-tool-move")}
+						>
+							<HugeiconsIcon icon={CursorIcon} />
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>Move (V)</TooltipContent>
+				</Tooltip>
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<Button
+							variant={canvasTool === "hand" ? "secondary" : "ghost"}
+							size="icon"
+							aria-pressed={canvasTool === "hand"}
+							aria-label="Hand (H)"
+							onClick={() => invokeAction("canvas-tool-hand")}
+						>
+							<HugeiconsIcon icon={HandGripIcon} />
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>Hand (H)</TooltipContent>
+				</Tooltip>
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<Button
+							variant={snapToAxis ? "secondary" : "ghost"}
+							size="icon"
+							aria-pressed={snapToAxis}
+							aria-label={previewAxisTooltip}
+							onClick={() => invokeAction("toggle-preview-axis")}
+						>
+							<HugeiconsIcon icon={MagnetIcon} />
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>{previewAxisTooltip}</TooltipContent>
+				</Tooltip>
+			</div>
+		</TooltipProvider>
 	);
 }
 

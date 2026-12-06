@@ -1,4 +1,5 @@
 import { parseTextRuns } from "./runs";
+import { applyTextCase, readTextCase } from "./case";
 import { readTextAppearance } from "./appearance";
 import { CORNER_RADIUS_MIN } from "@/text/background";
 import { DEFAULTS } from "@/timeline/defaults";
@@ -124,18 +125,20 @@ export function measureTextElement({
 		fontSizeRatio: measuredLayout.fontSizeRatio,
 	});
 
-	const { stroke, shadow } = readTextAppearance({ params: element.params });
+	const { stroke, shadow, glow } = readTextAppearance({ params: element.params });
 	const maxRunScale = Math.max(1, ...(measuredLayout.lineRuns ?? []).flat().map((run) => run.scale ?? 1));
 	const size = measuredLayout.scaledFontSize * maxRunScale;
 	const outline = stroke.enabled ? stroke.width * size / 2 : 0;
 	const blur = shadow.enabled ? shadow.blur * size * 2 : 0;
+	const glowPad = glow?.enabled ? glow.size * size * 2 : 0;
+	const pad = Math.max(blur, glowPad);
 	const dx = shadow.enabled ? shadow.offsetX * size : 0;
 	const dy = shadow.enabled ? shadow.offsetY * size : 0;
-	const left = outline + blur + Math.max(0, -dx) + measuredLayout.runPadding.x;
-	const top = outline + blur + Math.max(0, -dy) + measuredLayout.runPadding.y;
+	const left = outline + pad + Math.max(0, -dx) + measuredLayout.runPadding.x;
+	const top = outline + pad + Math.max(0, -dy) + measuredLayout.runPadding.y;
 	const visualRect = { left: baseRect.left - left, top: baseRect.top - top,
-		width: baseRect.width + left + outline + blur + Math.max(0, dx) + measuredLayout.runPadding.x,
-		height: baseRect.height + top + outline + blur + Math.max(0, dy) + measuredLayout.runPadding.y };
+		width: baseRect.width + left + outline + pad + Math.max(0, dx) + measuredLayout.runPadding.x,
+		height: baseRect.height + top + outline + pad + Math.max(0, dy) + measuredLayout.runPadding.y };
 	return {
 		...measuredLayout,
 		resolvedBackground,
@@ -149,14 +152,12 @@ export function buildTextLayoutParamsFromElement({
 	element: TextElement;
 }): TextLayoutParams {
 	const content = readStringParam({ params: element.params, key: "content", fallback: "Default text" });
+	const textCase = readTextCase({ value: element.params.textCase });
+	const shown = applyTextCase({ text: content, textCase });
 	return {
-		runs: parseTextRuns({ value: element.params.runs, content }) ?? [],
+		runs: parseTextRuns({ value: element.params.runs, content: shown }) ?? [],
 		wrapWidth: readNumberParam({ params: element.params, key: "wrapWidth", fallback: 0 }),
-		content: readStringParam({
-			params: element.params,
-			key: "content",
-			fallback: "Default text",
-		}),
+		content: shown,
 		fontSize: readNumberParam({
 			params: element.params,
 			key: "fontSize",

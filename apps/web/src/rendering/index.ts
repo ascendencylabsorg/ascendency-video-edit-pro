@@ -8,7 +8,18 @@ export interface Transform {
 		y: number;
 	};
 	rotate: number;
+	flipX?: boolean;
+	flipY?: boolean;
+	crop?: CropFractions;
 }
+
+/** Crop insets as fractions of the source picture, each in `0..0.9`. */
+export type CropFractions = {
+	left: number;
+	right: number;
+	top: number;
+	bottom: number;
+};
 
 export type BlendMode =
 	| "normal"
@@ -42,7 +53,70 @@ export function buildTransformFromParams({
 			y: readNumberParam({ params, key: "transform.positionY", fallback: 0 }),
 		},
 		rotate: readNumberParam({ params, key: "transform.rotate", fallback: 0 }),
+		flipX: params["transform.flipX"] === true,
+		flipY: params["transform.flipY"] === true,
+		crop: normaliseCrop({
+			left: readNumberParam({ params, key: "transform.cropLeft", fallback: 0 }),
+			right: readNumberParam({
+				params,
+				key: "transform.cropRight",
+				fallback: 0,
+			}),
+			top: readNumberParam({ params, key: "transform.cropTop", fallback: 0 }),
+			bottom: readNumberParam({
+				params,
+				key: "transform.cropBottom",
+				fallback: 0,
+			}),
+		}),
 	};
+}
+
+const MAX_CROP_SIDE = 0.9;
+
+/**
+ * Crop params are edited as percentages; the renderer needs fractions. Each
+ * inset is clamped to 90% and opposing insets are scaled back so they never
+ * sum past 95% (which would invert the picture).
+ */
+export function normaliseCrop({
+	left,
+	right,
+	top,
+	bottom,
+}: CropFractions): CropFractions {
+	const clamp = (percent: number) =>
+		Number.isFinite(percent)
+			? Math.min(Math.max(percent / 100, 0), MAX_CROP_SIDE)
+			: 0;
+	const clampPair = ({ a, b }: { a: number; b: number }) => {
+		const clampedA = clamp(a);
+		const clampedB = clamp(b);
+		if (clampedA + clampedB <= 0.95) {
+			return { a: clampedA, b: clampedB };
+		}
+		const scale = 0.95 / (clampedA + clampedB);
+		return { a: clampedA * scale, b: clampedB * scale };
+	};
+	const horizontal = clampPair({ a: left, b: right });
+	const vertical = clampPair({ a: top, b: bottom });
+	return {
+		left: horizontal.a,
+		right: horizontal.b,
+		top: vertical.a,
+		bottom: vertical.b,
+	};
+}
+
+/** A clip shows mirrored when exactly one of a negative scale and its flip switch applies. */
+export function combineFlip({
+	negativeScale,
+	flipped,
+}: {
+	negativeScale: boolean;
+	flipped: boolean;
+}): boolean {
+	return negativeScale !== flipped;
 }
 
 export function readOpacityFromParams({

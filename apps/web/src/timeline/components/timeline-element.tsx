@@ -74,15 +74,22 @@ import {
 	Exchange01Icon,
 	KeyframeIcon,
 	MagicWand05Icon,
+	GitMergeIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { uppercase } from "@/utils/string";
+import { toast } from "sonner";
+import {
+	REPLACE_ACCEPT,
+	replaceElementFromFile,
+} from "@/timeline/replace-from-file";
 import { useMemo, type ComponentProps, type ReactNode } from "react";
 import type { SelectedKeyframeRef, ElementKeyframe } from "@/animation/types";
 import { cn } from "@/utils/ui";
 import { usePropertiesStore } from "@/components/editor/panels/properties/stores/properties-store";
 import { getTrackTypeForElementType } from "@/timeline/placement/compatibility";
 import { useTimelineStore } from "@/timeline/timeline-store";
+import { jobText, useClipJob } from "@/timeline/clip-jobs";
 import { KEYFRAME_LANE_HEIGHT_PX } from "./layout";
 import {
 	getExpandedRows,
@@ -232,6 +239,7 @@ export function TimelineElement({
 }: TimelineElementProps) {
 	const mediaAssets = useEditor((e) => e.media.getAssets());
 	const { selectedElements } = useElementSelection();
+	const editor = useEditor();
 	const requestRevealMedia = useAssetsPanelStore((s) => s.requestRevealMedia);
 	const { renderElement } = useElementPreview({
 		trackId: track.id,
@@ -429,6 +437,19 @@ export function TimelineElement({
 					>
 						Split
 					</ActionMenuItem>
+					{element.type === "text" && selectedElements.length > 1 && (
+						<ContextMenuItem
+							icon={<HugeiconsIcon icon={GitMergeIcon} />}
+							onClick={(event: React.MouseEvent) => {
+								event.stopPropagation();
+								editor.timeline.mergeTextElements({
+									elements: selectedElements,
+								});
+							}}
+						>
+							Merge captions
+						</ContextMenuItem>
+					)}
 					<CopyMenuItem />
 					{selectedElements.length === 1 && (
 						<ActionMenuItem
@@ -492,7 +513,27 @@ export function TimelineElement({
 							</ContextMenuItem>
 							<ContextMenuItem
 								icon={<HugeiconsIcon icon={Exchange01Icon} />}
-								disabled
+								disabled={element.type !== "video" && element.type !== "image"}
+								onClick={(event: React.MouseEvent) => {
+									event.stopPropagation();
+									if (element.type !== "video" && element.type !== "image") return;
+									const input = document.createElement("input");
+									input.type = "file";
+									input.accept = REPLACE_ACCEPT[element.type];
+									input.onchange = async () => {
+										const file = input.files?.[0];
+										if (!file) return;
+										const r = await replaceElementFromFile({
+											editor,
+											trackId: track.id,
+											element,
+											file,
+										});
+										if (r.ok) toast.success("Replaced with " + r.name);
+										else toast.error(r.message);
+									};
+									input.click();
+								}}
 							>
 								Replace media
 							</ContextMenuItem>
@@ -551,6 +592,7 @@ function ElementInner({
 	const isReducedOpacity =
 		(canElementBeHidden(visibleElement) && visibleElement.hidden) ||
 		isDropTarget;
+	const job = useClipJob({ elementId: element.id });
 	return (
 		<div
 			className="absolute top-0 bottom-0"
@@ -602,6 +644,20 @@ function ElementInner({
 					</button>
 				</div>
 			</div>
+
+			{job && (
+				<div className="pointer-events-none absolute inset-x-0 bottom-0 overflow-hidden">
+					<span className="block truncate px-1.5 text-[0.6rem] leading-tight text-white/75">
+						{jobText({ job })}
+					</span>
+					<div className="h-[3px] w-full bg-black/30">
+						<div
+							className="h-full bg-primary"
+							style={{ width: `${job.progress * 100}%` }}
+						/>
+					</div>
+				</div>
+			)}
 
 			{isSelected && (
 				<>

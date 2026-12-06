@@ -15,6 +15,7 @@ import {
 import {
 	SNAP_THRESHOLD_SCREEN_PIXELS,
 	snapPosition,
+	shouldSnapToAxis,
 	type SnapLine,
 } from "@/preview/preview-snap";
 import type { TCanvasSize } from "@/project/types";
@@ -96,6 +97,7 @@ export interface PreviewViewportAdapter {
 
 export interface InputAdapter {
 	isShiftHeld: () => boolean;
+	snapToAxisEnabled: () => boolean;
 }
 
 export interface SceneReader {
@@ -543,7 +545,9 @@ export class PreviewInteractionController {
 			y: firstElement.initialTransform.position.y + deltaY,
 		};
 
-		const shouldSnap = !this.deps.input.isShiftHeld();
+		const shouldSnap =
+			!this.deps.input.isShiftHeld() &&
+			shouldSnapToAxis({ snapToAxis: this.deps.input.snapToAxisEnabled() });
 		const snapThreshold = this.deps.viewport.screenPixelsToLogicalThreshold({
 			screenPixels: SNAP_THRESHOLD_SCREEN_PIXELS,
 		});

@@ -91,7 +91,7 @@ test("all reel toolkit lanes stage and accept in one undo step, restoring timeli
 			expect(element.effects?.find((effect) => effect.type === "cinematic-look")?.params)
 				.toMatchObject({ look: "warm_analogue@1", strength: 0.7 });
 			expect(element.effects?.find((effect) => effect.type === "background")?.params)
-				.toEqual({ blur: 0.6, dim: 0.3, desaturate: 0.2, subjectExposure: 0.1, subjectContrast: 0.2 });
+				.toEqual({ remove: 0, blur: 0.6, dim: 0.3, desaturate: 0.2, subjectExposure: 0.1, subjectContrast: 0.2 });
 		}
 		const punched = proposal.after.main.elements.find((element) => element.trimStart === 0);
 		if (!punched) throw new Error("Missing punched source fragment");

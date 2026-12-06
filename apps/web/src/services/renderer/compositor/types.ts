@@ -23,7 +23,21 @@ export type FrameItemDescriptor =
 	| {
 			type: "sceneEffect";
 			effectPassGroups: EffectPass[][];
+	  }
+	| {
+			type: "transition";
+			presetId: string;
+			progress: number;
+			params: { name: string; value: number[] }[];
+			from: LayerItemDescriptor[];
+			to: LayerItemDescriptor[];
 	  };
+
+/** The layer shape defined once in the union above, reused by transition sides. */
+export type LayerItemDescriptor = Extract<
+	FrameItemDescriptor,
+	{ type: "layer" }
+>;
 
 export type QuadTransformDescriptor = {
 	centerX: number;
@@ -33,6 +47,8 @@ export type QuadTransformDescriptor = {
 	rotationDegrees: number;
 	flipX: boolean;
 	flipY: boolean;
+	/** Source-texture-space crop bounds `[u0, v0, u1, v1]`. */
+	crop: [number, number, number, number];
 };
 
 export type LayerMaskDescriptor = {
@@ -75,5 +91,4 @@ export type RenderedTextureDescriptor = {
 };
 
 export type TextureUploadDescriptor =
-	| ExternalTextureDescriptor
-	| RenderedTextureDescriptor;
+	ExternalTextureDescriptor | RenderedTextureDescriptor;

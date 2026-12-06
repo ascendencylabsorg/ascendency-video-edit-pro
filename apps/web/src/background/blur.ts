@@ -4,6 +4,7 @@ export const BACKGROUND_BLUR_INTENSITY_PRESETS: Array<{
 }> = [
 	{ label: "Light", value: 100 },
 	{ label: "Medium", value: 200 },
+	{ label: "Strong", value: 350 },
 	{ label: "Heavy", value: 500 },
 ] as const;
 

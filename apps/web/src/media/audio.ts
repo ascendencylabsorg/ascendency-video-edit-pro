@@ -8,6 +8,12 @@ import type {
 import { shouldMaintainPitch } from "@/retime/rate";
 import type { MediaAsset } from "@/media/types";
 import { applyAudioMasteringToBuffer } from "@/media/audio-mastering";
+import { denoisedCopy, shouldReduceClipNoise } from "@/media/clip-noise";
+import {
+	shouldChangeVoice,
+	voiceChangedCopy,
+	voiceOf,
+} from "@/media/voice";
 import type { AudioCapableElement } from "@/timeline/audio-state";
 import {
 	hasAnimatedVolume,
@@ -18,13 +24,10 @@ import { doesElementHaveEnabledAudio } from "@/timeline/audio-separation";
 import { canElementHaveAudio, hasMediaId } from "@/timeline/element-utils";
 import { canTrackHaveAudio } from "@/timeline";
 import { mediaSupportsAudio } from "@/media/media-utils";
-import { getSourceTimeAtClipTime, renderRetimedBuffer } from "@/retime";
+import { getSourceSecondsAtClipSeconds, renderRetimedBuffer } from "@/retime";
 import { Input, ALL_FORMATS, BlobSource, AudioBufferSink } from "mediabunny";
 import { TICKS_PER_SECOND } from "@/wasm";
-import {
-	computeRmsBuckets,
-	type SampleBucket,
-} from "@/media/waveform-summary";
+import { computeRmsBuckets, type SampleBucket } from "@/media/waveform-summary";
 
 const MAX_AUDIO_CHANNELS = 2;
 const EXPORT_SAMPLE_RATE = 44100;
@@ -657,13 +660,29 @@ export async function createTimelineAudioBuffer({
 	for (const element of audioElements) {
 		if (element.muted) continue;
 
+		const sourceBuffer = shouldReduceClipNoise({
+			params: element.timelineElement.params,
+		})
+			? denoisedCopy({ context, buffer: element.buffer })
+			: element.buffer;
+
+		const voicedBuffer = shouldChangeVoice({
+			params: element.timelineElement.params,
+		})
+			? await voiceChangedCopy({
+					context,
+					buffer: sourceBuffer,
+					voice: voiceOf({ params: element.timelineElement.params }),
+				})
+			: sourceBuffer;
+
 		const renderedBuffer = shouldMaintainPitch({
 			rate: element.retime?.rate ?? 1,
 			maintainPitch: element.retime?.maintainPitch,
 		})
 			? await renderRetimedBuffer({
 					audioContext: context,
-					sourceBuffer: element.buffer,
+					sourceBuffer: voicedBuffer,
 					trimStart: element.trimStart,
 					clipDuration: element.duration,
 					retime: element.retime,
@@ -673,7 +692,7 @@ export async function createTimelineAudioBuffer({
 
 		mixAudioChannels({
 			element,
-			buffer: renderedBuffer ?? element.buffer,
+			buffer: renderedBuffer ?? voicedBuffer,
 			trimStart: renderedBuffer ? 0 : element.trimStart,
 			retime: renderedBuffer ? undefined : element.retime,
 			outputBuffer,
@@ -845,7 +864,8 @@ function mixAudioChannels({
 
 			const clipTime = i / sampleRate;
 			const sourceTime =
-				trimStart + getSourceTimeAtClipTime({ clipTime, retime });
+				trimStart +
+				getSourceSecondsAtClipSeconds({ clipSeconds: clipTime, retime });
 			const sourceIndex = sourceTime * buffer.sampleRate;
 			if (sourceIndex >= sourceData.length) break;
 

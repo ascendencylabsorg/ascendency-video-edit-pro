@@ -1,6 +1,9 @@
 mod build_info;
 pub use build_info::*;
 
+mod transitions;
+pub use transitions::*;
+
 #[cfg(target_arch = "wasm32")]
 mod compositor;
 #[cfg(target_arch = "wasm32")]

@@ -23,6 +23,9 @@ import { decodeAudioToFloat32 } from "@/media/audio";
 import { buildCaptionChunks } from "@/transcription/caption";
 import { insertCaptionChunksAsTextTrack } from "@/subtitles/insert";
 import { parseSubtitleFile } from "@/subtitles/parse";
+import { FindReplaceSection } from "@/subtitles/components/find-replace-section";
+import { CaptionListSection } from "@/subtitles/components/caption-list-section";
+import { TranslateSection } from "@/subtitles/components/translate-section";
 import { Spinner } from "@/components/ui/spinner";
 import {
 	Section,
@@ -282,7 +285,7 @@ export function Captions() {
 			<input
 				ref={fileInputRef}
 				type="file"
-				accept=".srt,.ass"
+				accept=".srt,.ass,.vtt,.lrc"
 				className="hidden"
 				onChange={(event) => void handleFileChange({ event })}
 			/>
@@ -338,6 +341,9 @@ export function Captions() {
 					)}
 				</SectionContent>
 			</Section>
+			<FindReplaceSection />
+			<CaptionListSection />
+			<TranslateSection />
 		</PanelView>
 	);
 }

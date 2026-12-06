@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -66,7 +66,8 @@ import { DeleteProjectDialog } from "@/project/components/delete-project-dialog"
 import { ProjectInfoDialog } from "@/project/components/project-info-dialog";
 import { RenameProjectDialog } from "@/project/components/rename-project-dialog";
 import { cn } from "@/utils/ui";
-import { editorHref } from "@/editor/routes";
+import { editorToolHref } from "@/editor/tool-link";
+import { defaultProjectName } from "@/project/default-name";
 const formatProjectDuration = ({
 	duration,
 }: {
@@ -89,6 +90,7 @@ const VIEW_MODE_OPTIONS = [
 /** The projects list itself: it needs the editor engine, so the route (page.tsx) loads it after the brand bar. */
 export function ProjectsView() {
 	const { searchQuery, sortKey, sortOrder, viewMode } = useProjectsStore();
+	const tool = useSearchParams().get("tool");
 	const editor = useEditor();
 	const sortOption: TProjectSortOption = `${sortKey}-${sortOrder}`;
 
@@ -108,13 +110,13 @@ export function ProjectsView() {
 		<div className="bg-background">
 			<MigrationDialog />
 			<StoragePersistenceDialog />
-			<ProjectsHeader />
+			<ProjectsHeader tool={tool} />
 			<ProjectsToolbar projectIds={projectsToDisplay.map((p) => p.id)} />
 			<main className="mx-auto px-4 pt-2 pb-6 flex flex-col gap-4">
 				{isLoading || !isInitialized ? (
 					<ProjectsSkeleton />
 				) : projectsToDisplay.length === 0 ? (
-					<EmptyState />
+					<EmptyState tool={tool} />
 				) : (
 					<div
 						className={
@@ -128,6 +130,7 @@ export function ProjectsView() {
 								key={project.id}
 								project={project}
 								allProjectIds={projectsToDisplay.map((p) => p.id)}
+								tool={tool}
 							/>
 						))}
 					</div>
@@ -137,7 +140,7 @@ export function ProjectsView() {
 	);
 }
 
-function ProjectsHeader() {
+function ProjectsHeader({ tool }: { tool: string | null }) {
 	const { viewMode, isHydrated, setViewMode } = useProjectsStore();
 
 	return (
@@ -184,7 +187,7 @@ function ProjectsHeader() {
 
 				<div className="flex items-center gap-3 md:gap-4">
 					<SearchBar className="hidden md:block" />
-					<NewProjectButton />
+					<NewProjectButton tool={tool} />
 				</div>
 			</div>
 			<SearchBar className="block md:hidden mb-4" />
@@ -504,15 +507,15 @@ function SortDropdown({ children }: { children: React.ReactNode }) {
 	);
 }
 
-function NewProjectButton() {
+function NewProjectButton({ tool }: { tool: string | null }) {
 	const editor = useEditor();
 	const router = useRouter();
 
 	const handleCreateProject = async () => {
 		const projectId = await editor.project.createNewProject({
-			name: "New project",
+			name: defaultProjectName({ at: new Date() }),
 		});
-		router.push(editorHref(projectId));
+		router.push(editorToolHref({ projectId, tool }));
 	};
 
 	return (
@@ -530,9 +533,11 @@ function NewProjectButton() {
 function ProjectItem({
 	project,
 	allProjectIds,
+	tool,
 }: {
 	project: TProjectMetadata;
 	allProjectIds: string[];
+	tool: string | null;
 }) {
 	const {
 		selectedProjectIds,
@@ -664,7 +669,10 @@ function ProjectItem({
 				className="size-5 shrink-0"
 			/>
 
-			<Link href={editorHref(project.id)} className="flex-1 min-w-0">
+			<Link
+				href={editorToolHref({ projectId: project.id, tool })}
+				className="flex-1 min-w-0"
+			>
 				{listRowContent}
 			</Link>
 
@@ -689,7 +697,10 @@ function ProjectItem({
 					<div className="group relative">
 						{isGridView ? (
 							<>
-								<Link href={editorHref(project.id)} className="block">
+								<Link
+									href={editorToolHref({ projectId: project.id, tool })}
+									className="block"
+								>
 									{gridContent}
 								</Link>
 
@@ -947,7 +958,7 @@ function ProjectsSkeleton() {
 	);
 }
 
-function EmptyState() {
+function EmptyState({ tool }: { tool: string | null }) {
 	const { searchQuery, setSearchQuery } = useProjectsStore();
 	const router = useRouter();
 	const editor = useEditor();
@@ -956,9 +967,9 @@ function EmptyState() {
 	const handleCreateProject = async () => {
 		try {
 			const projectId = await editor.project.createNewProject({
-				name: "New project",
+				name: defaultProjectName({ at: new Date() }),
 			});
-			router.push(editorHref(projectId));
+			router.push(editorToolHref({ projectId, tool }));
 		} catch (error) {
 			toast.error("Failed to create project", {
 				description:

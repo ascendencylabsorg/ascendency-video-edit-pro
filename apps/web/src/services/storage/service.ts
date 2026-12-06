@@ -522,12 +522,14 @@ class StorageService {
 		}
 	}
 
-	async removeSavedSound({ soundId }: { soundId: number }): Promise<void> {
+	async removeSavedSound({ soundId }: { soundId: string }): Promise<void> {
 		try {
 			const currentData = await this.loadSavedSounds();
 
 			const updatedData: SavedSoundsData = {
-				sounds: currentData.sounds.filter((sound) => sound.id !== soundId),
+				sounds: currentData.sounds.filter(
+					(sound) => String(sound.id) !== soundId,
+				),
 				lastModified: new Date().toISOString(),
 			};
 
@@ -541,10 +543,10 @@ class StorageService {
 		}
 	}
 
-	async isSoundSaved({ soundId }: { soundId: number }): Promise<boolean> {
+	async isSoundSaved({ soundId }: { soundId: string }): Promise<boolean> {
 		try {
 			const currentData = await this.loadSavedSounds();
-			return currentData.sounds.some((sound) => sound.id === soundId);
+			return currentData.sounds.some((sound) => String(sound.id) === soundId);
 		} catch (error) {
 			console.error("Failed to check if sound is saved:", error);
 			return false;

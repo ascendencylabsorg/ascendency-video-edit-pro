@@ -12,6 +12,7 @@ use wasm_bindgen::{JsCast, JsValue, prelude::wasm_bindgen};
 pub(crate) struct GpuRuntime {
     pub(crate) context: GpuContext,
     pub(crate) effects: EffectPipeline,
+    pub(crate) transitions: effects::TransitionPipeline,
     pub(crate) masks: MaskFeatherPipeline,
 }
 
@@ -49,12 +50,14 @@ pub async fn initialize_gpu() -> Result<(), JsValue> {
         .await
         .map_err(|error| JsValue::from_str(&error.to_string()))?;
     let effects = EffectPipeline::new(&context);
+    let transitions = effects::TransitionPipeline::new(&context);
     let masks = MaskFeatherPipeline::new(&context);
 
     GPU_RUNTIME.with(|runtime| {
         runtime.replace(Some(GpuRuntime {
             context,
             effects,
+            transitions,
             masks,
         }));
     });

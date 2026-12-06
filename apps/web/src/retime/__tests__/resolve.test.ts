@@ -50,12 +50,12 @@ describe("retime resolve", () => {
 		).toBe(5);
 	});
 
-	test("caps retime rates above 5x", () => {
-		expect(getSourceTimeAtClipTime({ clipTime: 5, retime: { rate: 100 } })).toBe(
-			25,
+	test("caps retime rates above 100x", () => {
+		expect(getSourceTimeAtClipTime({ clipTime: 5, retime: { rate: 150 } })).toBe(
+			500,
 		);
 		expect(
-			getTimelineDurationForSourceSpan({ sourceSpan: 10, retime: { rate: 100 } }),
-		).toBe(2);
+			getTimelineDurationForSourceSpan({ sourceSpan: 1000, retime: { rate: 150 } }),
+		).toBe(10);
 	});
 });
