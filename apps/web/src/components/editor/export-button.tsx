@@ -86,6 +86,7 @@ import {
 } from "@/timeline/bookmarks/csv";
 import { chaptersFileName } from "@/timeline/bookmarks/chapters";
 import { reviewPageHtml } from "@/review/page";
+import { presentationPageHtml } from "@/review/presentation";
 import { ImportBookmarksCommand } from "@/commands/scene";
 
 function isExportFormat(value: string): value is ExportFormat {
@@ -820,6 +821,29 @@ function ExportPopover({
 		}
 	};
 
+	const handleDownloadPresentationPage = () => {
+		if (!activeProject) return;
+
+		try {
+			const fileBase = safeFileBase(activeProject.metadata.name);
+
+			downloadBuffer({
+				buffer: new TextEncoder().encode(
+					presentationPageHtml({
+						title: activeProject.metadata.name,
+						videoFileName: `${fileBase}.mp4`,
+						chapters: editor.scenes.getActiveScene().bookmarks,
+					}),
+				).buffer as ArrayBuffer,
+				filename: `${fileBase}-presentation.html`,
+				mimeType: "text/html",
+			});
+		} catch (error) {
+			toast.error("Could not save the presentation page.");
+			console.error(error);
+		}
+	};
+
 	const handleCommentsFileChange = async ({
 		file,
 	}: {
@@ -1290,6 +1314,14 @@ function ExportPopover({
 													onClick={handleDownloadReviewPage}
 												>
 													Review page (.html)
+												</Button>
+												<Button
+													variant="outline"
+													size="sm"
+													className="h-8 w-full text-xs"
+													onClick={handleDownloadPresentationPage}
+												>
+													Presentation page (.html)
 												</Button>
 												<Button
 													variant="outline"
