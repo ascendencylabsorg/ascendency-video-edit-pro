@@ -666,7 +666,10 @@ fn pack_effect_uniforms(
                     uniform: "u_stylise".to_string(),
                 });
             }
-            if !matches!(values[0], 0.0 | 1.0 | 2.0 | 3.0 | 4.0 | 5.0 | 6.0) {
+            if !matches!(
+                values[0],
+                0.0 | 1.0 | 2.0 | 3.0 | 4.0 | 5.0 | 6.0 | 7.0 | 8.0 | 9.0
+            ) {
                 return Err(EffectsError::InvalidUniformValue {
                     shader: pass.shader.clone(),
                     uniform: "u_stylise".to_string(),
