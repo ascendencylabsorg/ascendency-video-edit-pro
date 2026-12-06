@@ -15,6 +15,7 @@ import {
 	DeleteSceneCommand,
 	DuplicateElementsCommand,
 	FreezeFrameCommand,
+	ImportBookmarksCommand,
 	ImportSceneCommand,
 	InsertElementCommand,
 	MoveElementCommand,
@@ -92,6 +93,7 @@ const COMMAND_LABELS: ReadonlyMap<CommandClass, string> = new Map<
 	[DeleteSceneCommand, "Delete scene"],
 	[RenameSceneCommand, "Rename scene"],
 	[ImportSceneCommand, "Import scene"],
+	[ImportBookmarksCommand, "Import comments"],
 	[UpdateProjectSettingsCommand, "Change settings"],
 ]);
 
