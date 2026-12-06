@@ -49,6 +49,7 @@ import { TranscriptTab } from "@/transcript-edit/components/transcript-tab";
 import { LoudnessTools } from "@/audio-analysis/components/loudness-tools";
 import { GraphicTab } from "@/graphics/components/graphic-tab";
 import { ReframeSection } from "@/reframe/components/reframe-section";
+import { LayoutSection } from "@/media/components/layout-section";
 import { UpscaleSection } from "@/upscale/components/upscale-section";
 import { OcShapesIcon } from "@/components/icons";
 
@@ -381,7 +382,10 @@ function getVideoConfig({
 			buildTransformTab({
 				element,
 				after: ({ trackId }) => (
-					<ReframeSection element={element} trackId={trackId} />
+					<>
+						<ReframeSection element={element} trackId={trackId} />
+						<LayoutSection element={element} trackId={trackId} />
+					</>
 				),
 			}),
 			buildAnimationsTab({ element }),
@@ -405,7 +409,12 @@ function getImageConfig({
 	return {
 		defaultTab: "transform",
 		tabs: [
-			buildTransformTab({ element }),
+			buildTransformTab({
+				element,
+				after: ({ trackId }) => (
+					<LayoutSection element={element} trackId={trackId} />
+				),
+			}),
 			buildAnimationsTab({ element }),
 			buildBlendingTab({ element }),
 			buildMasksTab({ element }),
