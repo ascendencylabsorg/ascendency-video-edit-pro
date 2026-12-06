@@ -16,7 +16,7 @@ import {
 	ZERO_MEDIA_TIME,
 } from "@/wasm";
 import { useKeyframeSelection } from "@/timeline/hooks/element/use-keyframe-selection";
-import { getElementsAtTime, hasMediaId } from "@/timeline";
+import { getElementsAtTime, hasMediaId, isRetimableElement } from "@/timeline";
 import { clipEdges, clipEdgeJumpTarget } from "@/timeline/clip-edges";
 import { bookmarkJumpTarget } from "@/timeline/bookmarks/jump";
 import { cancelInteraction } from "@/editor/cancel-interaction";
@@ -32,6 +32,7 @@ import { toast } from "sonner";
 import { BatchCommand } from "@/commands";
 import { AddMediaAssetCommand } from "@/commands/media";
 import { FreezeFrameCommand } from "@/commands/timeline";
+import { ExtendShotCommand } from "@/commands/timeline/element/extend-shot";
 import { buildElementFromMedia } from "@/timeline/element-utils";
 import {
 	FREEZE_REFUSALS,
@@ -39,6 +40,9 @@ import {
 	loadFreezeSeconds,
 	planFreezeFrame,
 } from "@/timeline/freeze-frame";
+import { EXTEND_REFUSALS, planExtendShot } from "@/timeline/extend-shot";
+import { getSourceTimeAtClipTime } from "@/retime";
+import { frameRateToFloat } from "@/fps/utils";
 import { grabVideoFrame } from "@/media/freeze-frame-grab";
 import { processMediaAssets } from "@/media/processing";
 import { usePreviewStore } from "@/preview/preview-store";
@@ -606,6 +610,106 @@ export function useEditorActions() {
 							}),
 						]),
 					});
+				} catch (error) {
+					toast.error(
+						error instanceof Error
+							? error.message
+							: "That frame could not be read",
+					);
+				}
+			})();
+		},
+		undefined,
+	);
+
+	useActionHandler(
+		"extend-shot",
+		() => {
+			void (async () => {
+				if (selectedElements.length !== 1) {
+					toast.error(EXTEND_REFUSALS["no-selection"]);
+					return;
+				}
+
+				const selected = editor.timeline.getElementsWithTracks({
+					elements: selectedElements,
+				})[0];
+				if (!selected) {
+					toast.error(EXTEND_REFUSALS["no-selection"]);
+					return;
+				}
+
+				const { element, track } = selected;
+				const plan = planExtendShot({
+					element,
+					fps: frameRateToFloat(editor.project.getActive().settings.fps),
+				});
+				if (!plan.ok) {
+					toast.error(EXTEND_REFUSALS[plan.reason]);
+					return;
+				}
+
+				try {
+					const mediaAsset = hasMediaId(element)
+						? (editor.media
+								.getAssets()
+								.find((asset) => asset.id === element.mediaId) ?? null)
+						: null;
+					if (!mediaAsset) {
+						toast.error("The media for this clip is not available.");
+						return;
+					}
+
+					const clipTime = plan.frameTime - element.startTime;
+					const sourceSeconds =
+						(element.trimStart +
+							getSourceTimeAtClipTime({
+								clipTime,
+								retime: isRetimableElement(element)
+									? element.retime
+									: undefined,
+							})) /
+						TICKS_PER_SECOND;
+
+					const stillFile = await grabVideoFrame({
+						file: mediaAsset.file,
+						seconds: sourceSeconds,
+					});
+					const [processed] = await processMediaAssets({
+						files: [stillFile],
+					});
+					if (!processed) {
+						toast.error("That frame could not be read");
+						return;
+					}
+
+					const project = editor.project.getActive();
+					const addMediaCmd = new AddMediaAssetCommand({
+						projectId: project.metadata.id,
+						asset: processed,
+					});
+					const seconds = loadFreezeSeconds();
+					const imageElement = buildElementFromMedia({
+						mediaId: addMediaCmd.getAssetId(),
+						mediaType: "image",
+						name: "Extend",
+						duration: mediaTime({
+							ticks: freezeTicksFor({ seconds }),
+						}),
+						startTime: plan.insertAt,
+					});
+
+					editor.command.execute({
+						command: new BatchCommand([
+							addMediaCmd,
+							new ExtendShotCommand({
+								trackId: track.id,
+								elementId: element.id,
+								imageElement,
+							}),
+						]),
+					});
+					toast.success(`Extended by ${seconds} s`);
 				} catch (error) {
 					toast.error(
 						error instanceof Error
