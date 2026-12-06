@@ -36,6 +36,7 @@ import { measureClipFrame } from "@/colour/clip-frame-stats";
 import { RELIGHT_EFFECT_TYPE } from "@/effects/definitions/relight";
 import { RelightPresets } from "@/relight/components/relight-presets";
 import { MyPresetsSection } from "@/effects/components/my-presets-section";
+import { RecipesSection } from "@/recipes/components/recipes-section";
 
 const NO_EYEDROPPER_TOOLTIP =
 	"Your browser has no eyedropper; use Chrome or Edge.";
@@ -314,6 +315,7 @@ export function ClipEffectsTab({
 				</ul>
 			)}
 			<MyPresetsSection element={element} trackId={trackId} />
+			<RecipesSection element={element} trackId={trackId} />
 		</div>
 	);
 }
